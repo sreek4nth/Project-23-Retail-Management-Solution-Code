@@ -1,0 +1,145 @@
+﻿// C3 DEC-05: scanner fast-path input.
+// USB keyboard-emulation scanners send the full barcode string rapidly then
+// Enter. This input captures that, calls onScan(barcode), clears the buffer,
+// and keeps focus. It's deliberately separate from ProductSearchPanel's
+// debounced search input so a scan never triggers partial-match lookups.
+//
+// The component is presentation + local buffer only. The parent supplies the
+// onScan callback, which owns the API lookup and cart mutation.
+
+import { useRef, useState, useEffect, forwardRef, useImperativeHandle, type FormEvent, type ChangeEvent } from 'react';
+
+export interface ScannerInputHandle {
+  focus: () => void;
+}
+
+export interface ScanResult {
+  ok: boolean;
+  message?: string;
+}
+
+interface Props {
+  onScan: (barcode: string) => Promise<ScanResult>;
+  disabled?: boolean;
+}
+
+const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput(
+  { onScan, disabled },
+  ref
+) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [buffer, setBuffer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<ScanResult | null>(null);
+  const feedbackTimeout = useRef<number | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    focus: () => inputRef.current?.focus(),
+  }), []);
+
+  // Auto-focus on mount - scanners fire immediately without a click.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // Clear the feedback indicator after a few seconds.
+  useEffect(() => {
+    if (!feedback) return;
+    if (feedbackTimeout.current) window.clearTimeout(feedbackTimeout.current);
+    feedbackTimeout.current = window.setTimeout(() => setFeedback(null), 2500);
+    return () => {
+      if (feedbackTimeout.current) window.clearTimeout(feedbackTimeout.current);
+    };
+  }, [feedback]);
+
+  const submit = async (barcode: string) => {
+    if (!barcode || busy) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const result = await onScan(barcode);
+      setFeedback(result);
+      if (result.ok) setBuffer('');
+    } catch {
+      setFeedback({ ok: false, message: 'Scan failed.' });
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submit(buffer.trim());
+  };
+
+  const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      await submit(buffer.trim());
+    }
+  };
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setBuffer(e.target.value);
+    if (feedback) setFeedback(null);
+  };
+
+  const borderColor = feedback
+    ? feedback.ok
+      ? '#1a7f37'
+      : 'var(--rs-danger)'
+    : 'var(--rs-neutral-300)';
+
+  return (
+    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>
+          Scan barcode
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          value={buffer}
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Scan or type a barcode, then press Enter"
+          disabled={disabled || busy}
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="scanner-input"
+          style={{
+            flex: 1,
+            padding: '8px 12px',
+            borderRadius: 'var(--rs-radius)',
+            border: `1px solid ${borderColor}`,
+            fontSize: '13px',
+            color: 'var(--rs-neutral-900)',
+            background: 'var(--rs-white)',
+            outline: 'none',
+            fontFamily: 'monospace',
+            transition: 'border-color 0.15s',
+          }}
+        />
+        {feedback && (
+          <span
+            data-testid="scanner-feedback"
+            style={{
+              fontSize: '12px',
+              fontWeight: 500,
+              color: feedback.ok ? '#1a7f37' : 'var(--rs-danger)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {feedback.ok ? 'Added' : (feedback.message ?? 'Not found')}
+          </span>
+        )}
+      </div>
+      <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0 }}>
+        Scanner sends Enter automatically. Press F4 from anywhere on this page to focus.
+      </p>
+    </form>
+  );
+});
+
+export default ScannerInput;

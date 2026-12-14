@@ -1,0 +1,13 @@
+=== CASE 1: 11% discount, no token -> expect manager_approval_required ===
+Rejected: Status=400 Body={"error":"Manager approval required: Combined effective discount of 11% (line + invoice) exceeds the 10% cashier limit."}
+
+=== CASE 2: 10% discount, no token -> expect SUCCESS (boundary) ===
+SUCCESS (expected): saleId=fbfb31a1-a0b1-49f0-ada1-371ad20523c1 invoice=INV/26-27/0011 total=1485.00
+
+=== CASE 3: 11% discount, with manager token -> expect SUCCESS ===
+Approved: tokenId=30b3bab6-242f-4790-8459-4fce62028e16
+SALE COMMITTED: saleId=7d9deb54-c401-4dac-ad1f-b7edd4bd00da invoice=INV/26-27/0012
+
+=== CASE 4: approve qty=1, submit qty=2 -> expect manager_approval_payload_mismatch ===
+Approved for qty=1: tokenId=a504148b-84a3-4ade-8b73-bfb10c961edb
+Rejected (expected): Status=400 Body={"error":"The cart has changed since manager approval. Request fresh approval."}

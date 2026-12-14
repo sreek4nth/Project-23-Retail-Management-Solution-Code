@@ -1,0 +1,678 @@
+﻿import { useState, useEffect, useRef } from 'react';
+import ProductSearchPanel from '../../components/billing/ProductSearchPanel';
+import BillingCartPanel from '../../components/billing/BillingCartPanel';
+import DiscountControls from '../../components/billing/DiscountControls';
+import GstSummaryPanel from '../../components/billing/GstSummaryPanel';
+import PaymentCapturePanel from '../../components/billing/PaymentCapturePanel';
+import InvoiceView from '../../components/billing/InvoiceView';
+import { CustomerSearchWidget } from '../../components/customers/CustomerSearchWidget';
+import { calculateSale } from '../../services/billing/saleCalculator';
+import { getReconciliationError, getCreditSaleError } from '../../services/billing/paymentValidator';
+import { creditLimitService } from '../../services/customer/creditLimitService';
+import type { CreditCheckResult } from '../../types/creditLimit';
+import { useAuth } from '../../auth/useAuth';
+import { validateCartForCheckout } from '../../services/billing/cartValidator';
+import { salesService } from '../../services/billing/salesService';
+import { scanToCart } from '../../services/billing/scannerService';
+import ManagerApprovalDialog from '../../components/billing/ManagerApprovalDialog';
+import ShiftStatusBanner from '../../components/shifts/ShiftStatusBanner';
+import { CASHIER_DISCOUNT_PCT_LIMIT } from '../../services/billing/discountThreshold';
+import { effectiveUnitPrice } from '../../services/billing/priceOverride';
+import apiClient from '../../api/apiClient';
+import type {
+  SellableProductSearchResult,
+  CartItem,
+  DiscountType,
+  PaymentSplitEntry,
+  InvoicePreview,
+} from '../../types/billing';
+import type { Customer } from '../../types/customer';
+
+import ScannerInput from '../../components/billing/ScannerInput';
+import type { ScannerInputHandle, ScanResult } from '../../components/billing/ScannerInput';
+import type { ProductSearchPanelHandle } from '../../components/billing/ProductSearchPanel';
+import { useKeyboardShortcuts, type ShortcutMap } from '../../hooks/useKeyboardShortcuts';
+import { productSearchService } from '../../services/billing/productSearchService';
+
+export default function POSBillingPage() {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [invoiceDiscountType, setInvoiceDiscountType] = useState<DiscountType | undefined>();
+  const [invoiceDiscountValue, setInvoiceDiscountValue] = useState<number | undefined>();
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplitEntry[]>([]);
+  const [invoice, setInvoice] = useState<InvoicePreview | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  // C4 P0-6: re-check the shift banner after the server refuses cash for no open shift.
+  const [shiftCheck, setShiftCheck] = useState(0);
+  // C3: shown when the server rejects the sale because the bill total changed.
+  const [repriceMessage, setRepriceMessage] = useState<string | null>(null);
+  const [holding, setHolding] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  // C4 final run, G-02: owner/manager credit sale. Off by default; only offered when
+  // a customer is selected; the server re-checks role, customer, limit and exposure.
+  const { user } = useAuth();
+  const canSellOnCredit =
+    user?.role === 'BoutiqueOwner' || user?.role === 'StoreManager' || user?.role === 'SuperAdmin';
+  const [sellOnCredit, setSellOnCredit] = useState(false);
+  const [creditInfo, setCreditInfo] = useState<CreditCheckResult | null>(null);
+  // Tracks which draft (if any) the current cart was resumed from. Cleared after a successful post.
+  const [resumedDraftId, setResumedDraftId] = useState<string | null>(null);
+  // C2 (Item 1): revision of the draft the current cart was resumed from.
+  // Sent as expectedRevision on subsequent saves so the backend can reject stale writes.
+  const [resumedDraftRevision, setResumedDraftRevision] = useState<number | null>(null);
+  // C2 (Item 1): warnings produced by /api/Drafts/{id}/validate on resume.
+  // Complete Sale is disabled while draftIsValid is false.
+  const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
+  const [draftIsValid, setDraftIsValid] = useState<boolean>(true);
+  // C2 (Item 1): multi-draft picker.
+  const [draftPickerOpen, setDraftPickerOpen] = useState(false);
+  // C2 (Item 2): pending checkout resolution state.
+  const [pendingOperationMessage, setPendingOperationMessage] = useState<string | null>(null);
+  const [pendingOperationBlocksSale, setPendingOperationBlocksSale] = useState(false);
+  const [availableDrafts, setAvailableDrafts] = useState<any[]>([]);
+
+  // C3 DEC-05: refs for F2 (search focus) and F4 (scanner focus).
+  const scannerRef = useRef<ScannerInputHandle>(null);
+  const searchPanelRef = useRef<ProductSearchPanelHandle>(null);
+
+  // C3 DEC-06: manager approval gate for discounts over 10%.
+  // Set when a threshold check fails; the dialog captures approval before the
+  // sale is submitted. In item 8 the dialog will verify a manager PIN; today it
+  // records an acknowledgement so the flow is testable end to end.
+  const [pendingApproval, setPendingApproval] = useState<{ reason: string; proceed: (tokenId: string) => void; cartPayload: { items: { productVariantId: string; quantity: number; lineDiscountType?: "Percentage" | "Fixed"; lineDiscountValue?: number; overrideUnitPrice?: number }[]; invoiceDiscountType?: "Percentage" | "Fixed"; invoiceDiscountValue?: number; acknowledgedGrandTotal: number } } | null>(null);
+
+  const handleSelect = (item: SellableProductSearchResult) => {
+    setCartItems((prev) => {
+      const existing = prev.find((c) => c.productVariantId === item.productVariantId);
+      if (existing) {
+        return prev.map((c) =>
+          c.productVariantId === item.productVariantId
+            ? { ...c, quantity: Math.min(c.quantity + 1, c.quantityAvailable) }
+            : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          productVariantId: item.productVariantId,
+          productName: item.productName,
+          sku: item.sku,
+          size: item.size,
+          color: item.color,
+          sellingPrice: item.sellingPrice,
+          gstRate: item.gstRate,
+          quantityAvailable: item.quantityAvailable,
+          quantity: 1,
+          isTaxInclusive: item.isTaxInclusive,
+        },
+      ];
+    });
+  };
+
+  const handleUpdateQuantity = (productVariantId: string, quantity: number) => {
+    setCartItems((prev) => prev.map((c) => (c.productVariantId === productVariantId ? { ...c, quantity } : c)));
+  };
+
+  const handleRemove = (productVariantId: string) => {
+    setCartItems((prev) => prev.filter((c) => c.productVariantId !== productVariantId));
+  };
+
+  // C4 P0-5: manual selling price on a line (undefined clears it).
+  const handleUpdatePrice = (productVariantId: string, price: number | undefined) => {
+    setCartItems((prev) =>
+      prev.map((c) => (c.productVariantId === productVariantId ? { ...c, overrideUnitPrice: price } : c))
+    );
+  };
+
+  const handleUpdateLineDiscount = (productVariantId: string, type?: DiscountType, value?: number) => {
+    setCartItems((prev) =>
+      prev.map((c) =>
+        c.productVariantId === productVariantId
+          ? { ...c, lineDiscountType: type, lineDiscountValue: value }
+          : c
+      )
+    );
+  };
+
+  const calc = calculateSale(
+    cartItems.map((i) => ({
+      productVariantId: i.productVariantId,
+      quantity: i.quantity,
+      unitPrice: effectiveUnitPrice(i),
+      gstRate: i.gstRate,
+      taxInclusive: i.isTaxInclusive,
+      lineDiscountType: i.lineDiscountType,
+      lineDiscountValue: i.lineDiscountValue,
+    })),
+    invoiceDiscountType,
+    invoiceDiscountValue
+  );
+
+  // C4 final run, G-02: in credit mode the payment check is the credit-sale rule,
+  // plus customer/limit checks against the latest read of the customer's credit.
+  const tenderedTotal = Math.round(paymentSplits.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+  const creditPortion = Math.round((calc.grandTotal - tenderedTotal) * 100) / 100;
+  const creditError: string | null = !sellOnCredit ? null
+    : !selectedCustomer ? 'Select a customer for a credit sale.'
+    : !creditInfo ? 'Checking the customer\'s credit...'
+    : !creditInfo.creditEnabled ? 'This customer has no approved credit limit. Set one on the customer page first.'
+    : getCreditSaleError(calc.grandTotal, paymentSplits)
+      ?? (creditPortion > creditInfo.availableCredit + 0.005
+          ? `Credit of ₹${creditPortion.toFixed(2)} exceeds the available credit of ₹${creditInfo.availableCredit.toFixed(2)}.`
+          : null);
+  const reconciliationError = sellOnCredit ? creditError : getReconciliationError(calc.grandTotal, paymentSplits);
+  const cartError = validateCartForCheckout(cartItems);
+  const completeBlocked = cartItems.length === 0 || !!reconciliationError || !!cartError || completing || !draftIsValid || pendingOperationBlocksSale;
+
+  // C4 final run, G-02: read the selected customer's credit (limit / exposure /
+  // available) for owners and managers; turn credit mode off when the customer changes.
+  useEffect(() => {
+    setSellOnCredit(false);
+    setCreditInfo(null);
+    if (!selectedCustomer || !canSellOnCredit) return;
+    let cancelled = false;
+    creditLimitService.check(selectedCustomer.id, 0)
+      .then((r) => { if (!cancelled && r && typeof r === 'object' && 'creditEnabled' in r) setCreditInfo(r); })
+      .catch(() => { if (!cancelled) setCreditInfo(null); });
+    return () => { cancelled = true; };
+  }, [selectedCustomer?.id, canSellOnCredit]);
+
+  // C2 (Item 2): on mount, check for a pending checkout from a previous session.
+  useEffect(() => {
+    const pendingKey = salesService.getPendingOperationKey();
+    if (!pendingKey) return;
+    (async () => {
+      try {
+        const res = await apiClient.get(`/sales/by-idempotency-key/${pendingKey}`);
+        const inv = res.data?.invoiceNumber ?? res.data?.InvoiceNumber;
+        setPendingOperationMessage(
+          inv ? `Previous sale completed: Invoice ${inv}. Click Dismiss to continue.`
+              : 'Previous sale completed. Click Dismiss to continue.'
+        );
+        setPendingOperationBlocksSale(true);
+      } catch (err: any) {
+        const code = err?.response?.data?.code;
+        if (code === 'operation_key_pending') {
+          setPendingOperationMessage('Previous checkout is in an unknown state. Contact support before retrying.');
+          setPendingOperationBlocksSale(true);
+        } else if (err?.response?.status === 404) {
+          setPendingOperationMessage('Previous checkout status unknown. Do not retry without manager confirmation.');
+          setPendingOperationBlocksSale(true);
+        } else {
+          setPendingOperationMessage('Could not verify previous checkout status. Contact support before retrying.');
+          setPendingOperationBlocksSale(true);
+        }
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dismissPendingOperation = () => {
+    const typed = window.prompt(
+      'To clear this unresolved checkout, type RESOLVED after verifying in Sales history that no duplicate sale exists:'
+    );
+    if (typed !== 'RESOLVED') return;
+
+    salesService.clearPendingOperation();
+    setPendingOperationMessage(null);
+    setPendingOperationBlocksSale(false);
+  };
+
+  const resetForNextSale = () => {
+    setCartItems([]);
+    setInvoiceDiscountType(undefined);
+    setInvoiceDiscountValue(undefined);
+    setPaymentSplits([]);
+    setSelectedCustomer(null);
+    setResumedDraftId(null);
+    setResumedDraftRevision(null);
+    setDraftWarnings([]);
+    setDraftIsValid(true);
+    setDraftPickerOpen(false);
+    setAvailableDrafts([]);
+    setRepriceMessage(null);
+  };
+
+  // C3 DEC-05: scanner fast-path. Called by ScannerInput on Enter.
+  const handleScan = async (barcode: string): Promise<ScanResult> => {
+    return scanToCart(
+      barcode,
+      (b) => productSearchService.search(b),
+      (item) => handleSelect(item)
+    );
+  };
+
+  // C3 DEC-05: keyboard shortcut map. F2 -> search, F4 -> scanner, F9 -> complete.
+  // Esc closes the topmost open UI; Ctrl+Backspace clears the cart (DEC-06 - no approval).
+  // F8 and Ctrl+Z are deferred to items 7 and a follow-up respectively.
+  const shortcuts: ShortcutMap = {
+    F2: () => searchPanelRef.current?.focus(),
+    F4: () => scannerRef.current?.focus(),
+    F9: () => {
+      if (!completeBlocked) handleCompleteSale();
+    },
+    Escape: () => {
+      if (draftPickerOpen) { setDraftPickerOpen(false); return; }
+      if (invoice) { setInvoice(null); resetForNextSale(); return; }
+    },
+    "Ctrl+Backspace": () => {
+      setCartItems([]);
+    },
+  };
+
+  useKeyboardShortcuts(shortcuts);
+
+  const handleHoldDraft = async () => {
+    if (cartItems.length === 0) return;
+    setHolding(true);
+    try {
+      const payload = JSON.stringify({
+        items: cartItems,
+        invoiceDiscountType,
+        invoiceDiscountValue,
+        payments: paymentSplits,
+      });
+      const body: any = {
+        customerId: selectedCustomer?.id,
+        payloadJson: payload,
+        referenceNote: `Held on ${new Date().toLocaleTimeString()}`
+      };
+      if (resumedDraftId) {
+        body.draftId = resumedDraftId;
+        if (resumedDraftRevision !== null) {
+          body.expectedRevision = resumedDraftRevision;
+        }
+      }
+      const res = await apiClient.post('/drafts', body);
+      const savedId = res?.data?.draftId ?? res?.data?.id ?? resumedDraftId;
+      if (savedId) {
+        setResumedDraftId(savedId);
+        if (resumedDraftRevision !== null) {
+          setResumedDraftRevision(resumedDraftRevision + 1);
+        }
+      }
+      alert(resumedDraftId ? 'Draft updated successfully!' : 'Draft held successfully!');
+      resetForNextSale();
+    } catch (err: any) {
+      const msg = err?.response?.data?.error ?? err.message;
+      if (err?.response?.status === 409 || /revision/i.test(String(msg))) {
+        alert('This draft was changed in another tab. Please reload and try again. ' + msg);
+      } else {
+        alert('Failed to hold draft: ' + msg);
+      }
+    } finally {
+      setHolding(false);
+    }
+  };
+
+
+  const handleResumeDraft = async () => {
+    setResuming(true);
+    try {
+      const res = await apiClient.get('/drafts');
+      const drafts = res.data;
+      if (!drafts || drafts.length === 0) {
+        alert('No saved drafts found for this cashier.');
+        return;
+      }
+      setAvailableDrafts(drafts);
+      setDraftPickerOpen(true);
+    } catch (err: any) {
+      alert('Failed to load drafts: ' + (err?.response?.data?.error ?? err.message));
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  const handlePickDraft = async (draft: any) => {
+    setResuming(true);
+    try {
+      const parsed = JSON.parse(draft.draftPayloadJson);
+      setCartItems(parsed.items || []);
+      setInvoiceDiscountType(parsed.invoiceDiscountType);
+      setInvoiceDiscountValue(parsed.invoiceDiscountValue);
+      setPaymentSplits(parsed.payments || []);
+      setResumedDraftId(draft.id);
+      setResumedDraftRevision(typeof draft.revision === 'number' ? draft.revision : null);
+      if (draft.customerId) {
+        try {
+          const custRes = await apiClient.get(`/customers/${draft.customerId}`);
+          setSelectedCustomer(custRes.data);
+        } catch {
+          setSelectedCustomer(null);
+        }
+      } else {
+        setSelectedCustomer(null);
+      }
+      // C2 (Item 1): validate the draft against current catalogue + inventory
+      // before letting the cashier complete the sale.
+      try {
+        const vres = await apiClient.get(`/drafts/${draft.id}/validate`);
+        const validData = vres.data || {}
+        setDraftIsValid(validData.isValid !== false);
+        setDraftWarnings(Array.isArray(validData.warnings) ? validData.warnings : []);
+      } catch {
+        setDraftIsValid(false);
+        setDraftWarnings(['Could not verify this draft against current prices/stock. Please retry or contact support.']);
+      }
+      setDraftPickerOpen(false);
+      alert('Draft resumed successfully!');
+    } catch (err: any) {
+      alert('Failed to resume draft: ' + (err?.response?.data?.error ?? err.message));
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  // C3 DEC-06: returns the reason the sale requires manager approval, or null
+  // if all discounts are within the cashier threshold. Percentage discounts on
+  // both line items and the invoice are checked.
+  const checkDiscountThreshold = (): string | null => {
+    // C3 follow-up (reviewer 2026-11-09): use the backend-equivalent denominator.
+    // Backend grossSubTotal = Σ(LineSubtotal) — the pure pre-discount subtotal.
+    // calc.subTotal is post-discount/post-tax, so it must NOT be used here.
+    const grossSubTotal = calc.lines.reduce((sum, l) => sum + l.lineSubtotal, 0);
+    if (grossSubTotal <= 0) return null;
+    const totalDiscount = calc.itemDiscountTotal + calc.invoiceDiscountAmount;
+    const effectivePct = (totalDiscount / grossSubTotal) * 100;
+    const reasons: string[] = [];
+    if (effectivePct > CASHIER_DISCOUNT_PCT_LIMIT) {
+      reasons.push(`Combined effective discount of ${effectivePct.toFixed(2)}% exceeds the ${CASHIER_DISCOUNT_PCT_LIMIT}% cashier limit.`);
+    }
+    // C4 P0-5 (DEC-06 #2): any manual price change needs manager approval.
+    const overridden = cartItems.filter((c) => c.overrideUnitPrice !== undefined);
+    if (overridden.length > 0) {
+      reasons.push(
+        `Price changed on ${overridden.length} item(s): ` +
+          overridden.map((c) => `${c.sku} ₹${c.sellingPrice.toFixed(2)} → ₹${c.overrideUnitPrice!.toFixed(2)}`).join(', ') + '.'
+      );
+    }
+    return reasons.length > 0 ? `${reasons.join(' ')} Manager approval required.` : null;
+  };
+
+  // C3 DEC-06: entry point for the Complete Sale button and F9. Runs the
+  // discount threshold check; if the sale needs manager approval, shows the
+  // dialog and only proceeds when approved. Delegates the actual posting to
+  // handleCompleteSaleApproved, which contains the original sale logic.
+  const handleCompleteSale = async () => {
+    if (cartItems.length === 0 || reconciliationError || cartError) return;
+
+    const thresholdReason = checkDiscountThreshold();
+    if (thresholdReason) {
+      const cartPayloadForApproval = {
+        items: cartItems.map((c) => ({
+          productVariantId: c.productVariantId,
+          quantity: c.quantity,
+          lineDiscountType: c.lineDiscountType,
+          lineDiscountValue: c.lineDiscountValue,
+          overrideUnitPrice: c.overrideUnitPrice,
+        })),
+        invoiceDiscountType,
+        invoiceDiscountValue,
+        acknowledgedGrandTotal: calc.grandTotal,
+      };
+      setPendingApproval({
+        reason: thresholdReason,
+        cartPayload: cartPayloadForApproval,
+        proceed: (tokenId) => {
+          setPendingApproval(null);
+          void handleCompleteSaleApproved(tokenId);
+        },
+      });
+      return;
+    }
+
+    await handleCompleteSaleApproved();
+  };
+
+  const handleCompleteSaleApproved = async (managerApprovalTokenId?: string) => {
+    if (cartItems.length === 0 || reconciliationError || cartError) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      const res = await salesService.completeSale({
+        customerId: selectedCustomer?.id,
+        items: cartItems.map((c) => ({
+          productVariantId: c.productVariantId,
+          quantity: c.quantity,
+          lineDiscountType: c.lineDiscountType,
+          lineDiscountValue: c.lineDiscountValue,
+          overrideUnitPrice: c.overrideUnitPrice,
+        })),
+        invoiceDiscountType,
+        invoiceDiscountValue,
+        payments: paymentSplits.map((p) => ({
+          paymentMode: p.paymentMode,
+          amount: p.amount,
+          referenceNumber: p.referenceNumber,
+          cashReceived: p.cashReceived,
+          cashApplied: p.cashApplied,
+          changeGiven: p.changeGiven,
+          operator: p.operator,
+        })),
+        // C3: send the total the cashier's screen currently displays. The server
+        // rejects if its own recomputed total differs.
+        acknowledgedGrandTotal: calc.grandTotal,
+        managerApprovalTokenId,
+        isCreditSale: sellOnCredit,
+      });
+      const data = res.data;
+
+      // C2: If this cart was resumed from a draft, mark the draft as posted so it
+      // cannot be reused. This is best-effort; a failure here does not roll back the
+      // already-committed sale.
+      if (resumedDraftId && data.saleId) {
+        try {
+          await apiClient.post(`/drafts/${resumedDraftId}/mark-posted`, { saleId: data.saleId });
+        } catch {
+          // Log to console, do not fail the sale
+          console.warn('Could not mark draft as posted:', resumedDraftId);
+        }
+      }
+
+      setInvoice({
+        saleId: data.saleId,
+        invoiceNumber: data.invoiceNumber,
+        invoiceDate: data.invoiceDate,
+        customerName: data.customerName,
+        items: data.items,
+        subTotal: data.subTotal,
+        itemDiscountTotal: data.itemDiscountTotal,
+        invoiceDiscountAmount: data.invoiceDiscountAmount,
+        taxableTotal: data.taxableTotal,
+        gstTotal: data.gstTotal,
+        grandTotal: data.grandTotal,
+        payments: paymentSplits,
+        creditAmount: sellOnCredit ? Math.round((data.grandTotal - tenderedTotal) * 100) / 100 : undefined,
+      });
+      setSellOnCredit(false);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const isCertainFailure = status && status < 500;
+
+      // C3: a reprice rejection is a safe, definite failure - the sale was not posted.
+      // Show the reprice banner and do NOT fall through to the pending-operation path.
+      const code = err?.response?.data?.code;
+      if (code === 'no_open_shift') {
+        // Definite failure: nothing was posted. Point the cashier at My Shift.
+        setShiftCheck((n) => n + 1);
+        setCompleteError(err?.response?.data?.error ?? 'Open your shift before taking cash.');
+        return;
+      }
+      if (code === 'credit_limit_exceeded' || code === 'credit_sale_forbidden') {
+        // C4 final run, G-02: definite refusals - nothing was posted.
+        setCompleteError(err?.response?.data?.error ?? 'Credit sale refused.');
+        if (selectedCustomer) creditLimitService.check(selectedCustomer.id, 0).then(setCreditInfo).catch(() => {});
+        return;
+      }
+      if (code === 'reprice_acknowledgement_required') {
+        setRepriceMessage(
+          err?.response?.data?.error ??
+            'The bill total has changed since this bill was opened. Please re-check prices and try again.'
+        );
+        setCompleteError(null);
+        return;
+      }
+
+      if (!isCertainFailure) {
+        setPendingOperationMessage(
+          'Checkout outcome is uncertain. Do not retry. Verify in Sales history, then type RESOLVED to clear.'
+        );
+        setPendingOperationBlocksSale(true);
+      }
+
+      setCompleteError(err?.response?.data?.error ?? 'Failed to complete sale. Please try again.');
+    } finally {
+      setCompleting(false);
+    }
+  };
+
+  return (
+    <div style={{ padding: '24px' }}>
+      <ShiftStatusBanner refreshKey={shiftCheck} />
+      {repriceMessage && (
+        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-danger)', background: '#fff5f5' }}>
+          <div style={{ fontSize: '13px', color: 'var(--rs-danger)', fontWeight: 600, marginBottom: '8px' }}>{repriceMessage}</div>
+          <div style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginBottom: '10px' }}>
+            Prices have changed while this bill was open. Clear the cart and re-search the affected products to load current prices, then try Complete Sale again.
+          </div>
+          <button
+            onClick={() => { setRepriceMessage(null); setCartItems([]); }}
+            style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-danger)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Clear cart and re-search
+          </button>
+        </div>
+      )}
+      {pendingOperationMessage && (
+        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-danger)', background: '#fff5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '13px', color: 'var(--rs-danger)', fontWeight: 600 }}>{pendingOperationMessage}</span>
+          <button onClick={dismissPendingOperation} style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-danger)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <h2 style={{ color: 'var(--rs-neutral-900)' }}>POS Billing</h2>
+        <button onClick={handleResumeDraft} disabled={resuming} style={{ padding: '8px 16px', background: 'var(--rs-primary-tint)', color: 'var(--rs-primary)', border: '1px solid var(--rs-primary)', borderRadius: 'var(--rs-radius)', cursor: 'pointer', fontWeight: 600 }}>
+          {resuming ? 'Resuming...' : 'Resume Last Draft'}
+        </button>
+      </div>
+
+      <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>Customer</span>
+        {selectedCustomer ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--rs-primary-tint)', borderRadius: '20px', padding: '4px 12px 4px 10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-primary)' }}>{selectedCustomer.name}</span>
+            <button onClick={() => setSelectedCustomer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rs-neutral-600)' }}>X</button>
+          </div>
+        ) : null}
+        {/* C4 final run, G-02: credit sale - owner/manager, selected customer only */}
+        {selectedCustomer && canSellOnCredit ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--rs-neutral-600)' }} data-testid="pos-credit-controls">
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, color: 'var(--rs-neutral-900)', cursor: creditInfo?.creditEnabled ? 'pointer' : 'not-allowed' }}>
+              <input
+                type="checkbox"
+                checked={sellOnCredit}
+                disabled={!creditInfo?.creditEnabled}
+                onChange={(e) => setSellOnCredit(e.target.checked)}
+                data-testid="pos-sell-on-credit"
+              />
+              Sell on credit
+            </label>
+            {creditInfo ? (
+              creditInfo.creditEnabled
+                ? <span>Limit ₹{(creditInfo.approvedLimit ?? 0).toFixed(2)} · Owed ₹{creditInfo.currentExposure.toFixed(2)} · Available ₹{creditInfo.availableCredit.toFixed(2)}</span>
+                : <span>No approved credit limit</span>
+            ) : <span>Checking credit...</span>}
+          </div>
+        ) : null}
+        {!selectedCustomer ? (
+          <div style={{ flex: 1, maxWidth: '380px' }}>
+            <CustomerSearchWidget onSelect={(c) => setSelectedCustomer(c)} placeholder="Search customer (optional - skip for walk-in)" />
+          </div>
+        ) : null}
+      </div>
+
+      {/* C3 DEC-05: scanner fast-path - always focusable, Enter submits */}
+      <div style={{ marginBottom: '16px' }}>
+        <ScannerInput ref={scannerRef} onScan={handleScan} />
+      </div>
+
+      <div style={{ display: 'flex', gap: '16px' }}>
+        <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px' }}>
+          <ProductSearchPanel ref={searchPanelRef} onSelect={handleSelect} />
+        </div>
+        <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px', overflowY: 'auto' }}>
+          <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} />
+          <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
+          <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
+          <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} />
+          {/* Tender problems are shown by the payment panel; here only customer/limit ones. */}
+          {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
+            <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }} data-testid="pos-credit-error">{creditError}</p>
+          )}
+
+          {cartError && <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }}>{cartError}</p>}
+
+          {draftWarnings.length > 0 && (
+            <div style={{ marginTop: '12px', padding: '10px 12px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-danger)', background: '#fff5f5' }}>
+              <p style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: 'var(--rs-danger)' }}>
+                Draft warnings — review before completing:
+              </p>
+              <ul style={{ margin: '6px 0 0 0', paddingLeft: '18px', fontSize: '12px', color: 'var(--rs-danger)' }}>
+                {draftWarnings.map((w, i) => (<li key={i}>{w}</li>))}
+              </ul>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+            <button onClick={handleHoldDraft} disabled={cartItems.length === 0 || holding || completing} style={{ flex: 1, padding: '12px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', fontSize: '14px', fontWeight: 600, cursor: (cartItems.length === 0 || holding) ? 'not-allowed' : 'pointer' }}>
+              {holding ? 'Holding...' : 'Hold Draft'}
+            </button>
+            <button onClick={handleCompleteSale} disabled={completeBlocked} style={{ flex: 2, padding: '12px', borderRadius: 'var(--rs-radius)', border: 'none', background: completeBlocked ? 'var(--rs-neutral-300)' : 'var(--rs-success)', color: 'var(--rs-white)', fontSize: '14px', fontWeight: 600, cursor: completeBlocked ? 'not-allowed' : 'pointer' }}>
+              {completing ? 'Completing Sale...' : 'Complete Sale'}
+            </button>
+          </div>
+          {completeError && <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }}>{completeError}</p>}
+        </div>
+      </div>
+      {draftPickerOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px', width: '560px', maxHeight: '70vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, color: 'var(--rs-neutral-900)' }}>Resume a Draft</h3>
+              <button onClick={() => setDraftPickerOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--rs-neutral-600)' }}>X</button>
+            </div>
+            {availableDrafts.length === 0 ? (
+              <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>No drafts available.</p>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {availableDrafts.map((d: any) => (
+                  <li key={d.id} style={{ padding: '10px 12px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{d.referenceNote || '(no note)'}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Last saved: {new Date(d.lastModifiedAt).toLocaleString()} · Revision {d.revision}</div>
+                    </div>
+                    <button onClick={() => handlePickDraft(d)} disabled={resuming} style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-primary)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: resuming ? 'not-allowed' : 'pointer' }}>
+                      {resuming ? 'Loading...' : 'Resume'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+      {pendingApproval && (
+        <ManagerApprovalDialog
+          reason={pendingApproval.reason}
+          cartPayload={pendingApproval.cartPayload}
+          onApprove={(tokenId) => pendingApproval.proceed(tokenId)}
+          onCancel={() => setPendingApproval(null)}
+        />
+      )}
+      {invoice && <InvoiceView invoice={invoice} onClose={() => { setInvoice(null); resetForNextSale(); }} />}
+    </div>
+  );
+}

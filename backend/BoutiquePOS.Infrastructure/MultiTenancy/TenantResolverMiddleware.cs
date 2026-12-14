@@ -1,0 +1,97 @@
+using BoutiquePOS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoutiquePOS.Infrastructure.MultiTenancy;
+
+public class TenantResolverMiddleware
+{
+    private readonly RequestDelegate _next;
+
+    private static readonly PathString[] AnonymousAllowedPaths =
+    {
+        new PathString("/health"),
+        new PathString("/api/auth/login"),
+        new PathString("/api/tenants/signup"),
+        new PathString("/swagger"),
+        new PathString("/openapi"),
+    };
+
+    public TenantResolverMiddleware(RequestDelegate next)
+    {
+        _next = next;
+    }
+
+    public async Task InvokeAsync(HttpContext context, BoutiqueDbContext dbContext, TenantContext tenantContext)
+    {
+        // C2: Only enforce tenant resolution for API requests.
+        // Static assets (js/css/html) and SPA routes (e.g. /login) must pass through
+        // so that the production frontend can be served by the API itself.
+        if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var claimValue = context.User.FindFirst("tenantId")?.Value;
+            if (!Guid.TryParse(claimValue, out var tenantId) || tenantId == Guid.Empty)
+            {
+                await WriteProblemAsync(context, StatusCodes.Status403Forbidden,
+                    "Authenticated token does not contain a valid tenantId claim.");
+                return;
+            }
+
+            var tenant = await dbContext.Tenants
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(t => t.Id == tenantId && t.IsActive);
+
+            if (tenant == null)
+            {
+                await WriteProblemAsync(context, StatusCodes.Status403Forbidden,
+                    "Token tenant is not found or is inactive.");
+                return;
+            }
+
+            var headerSlug = context.Request.Headers["X-Tenant-Slug"].FirstOrDefault();
+            if (!string.IsNullOrEmpty(headerSlug) &&
+                !string.Equals(tenant.Slug, headerSlug, StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteProblemAsync(context, StatusCodes.Status403Forbidden,
+                    "X-Tenant-Slug header does not match the authenticated token.");
+                return;
+            }
+
+            tenantContext.SetTenant(tenant.Id, tenant.Slug);
+            await _next(context);
+            return;
+        }
+
+        if (IsAnonymousAllowed(context.Request.Path))
+        {
+            await _next(context);
+            return;
+        }
+
+        await WriteProblemAsync(context, StatusCodes.Status401Unauthorized,
+            "Authentication required.");
+    }
+
+    private static bool IsAnonymousAllowed(PathString path)
+    {
+        foreach (var allowed in AnonymousAllowedPaths)
+        {
+            if (path.StartsWithSegments(allowed, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static async Task WriteProblemAsync(HttpContext context, int statusCode, string message)
+    {
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { error = message });
+    }
+}

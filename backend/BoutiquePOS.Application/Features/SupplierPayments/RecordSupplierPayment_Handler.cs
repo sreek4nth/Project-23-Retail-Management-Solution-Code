@@ -1,0 +1,176 @@
+using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Application.Common;
+using BoutiquePOS.Domain.Entities.Purchasing;
+using BoutiquePOS.Domain.Enums;
+using BoutiquePOS.Domain.Interfaces;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace BoutiquePOS.Application.Features.SupplierPayments;
+
+public class RecordSupplierPayment_Handler
+    : IRequestHandler<RecordSupplierPayment_Command, Result<RecordSupplierPayment_Response>>
+{
+    private readonly IAppDbContext _db;
+    private readonly ITenantContext _tenant;
+    private readonly ICurrentUserContext _user;
+
+    public RecordSupplierPayment_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user)
+    {
+        _db = db; _tenant = tenant; _user = user;
+    }
+
+    public async Task<Result<RecordSupplierPayment_Response>> Handle(
+        RecordSupplierPayment_Command request, CancellationToken cancellationToken)
+    {
+        var tenantId = _tenant.TenantId;
+
+        if (request.Amount <= 0m)
+            return Result<RecordSupplierPayment_Response>.Failure("Payment amount must be greater than zero.");
+
+        var supplier = await _db.Suppliers
+            .FirstOrDefaultAsync(s => s.Id == request.SupplierId && s.TenantId == tenantId, cancellationToken);
+        if (supplier is null)
+            return Result<RecordSupplierPayment_Response>.Failure("Supplier not found.");
+
+        var tx = _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
+        {
+            // C4 final run (G-11): idempotency claim, mirroring ProcessExchange_Handler /
+            // CompleteSale_Handler. Only engaged when the caller sends Idempotency-Key.
+            // The claim row is inside this transaction, so any failure below rolls it
+            // back and the same key can be retried.
+            var operationKey = string.IsNullOrWhiteSpace(request.OperationKey) ? null : request.OperationKey.Trim();
+            if (operationKey is not null)
+            {
+                var fingerprint = ComputeFingerprint(request);
+                var claimed = await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                    INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+                    VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {tenantId}, {operationKey}, {OperationTypeName}, {fingerprint}, {string.Empty})
+                    ON CONFLICT (""TenantId"", ""OperationKey"") DO NOTHING", cancellationToken);
+
+                if (claimed == 0)
+                {
+                    var existing = await _db.PostedOperations
+                        .AsNoTracking()
+                        .Where(o => o.TenantId == tenantId && o.OperationKey == operationKey)
+                        .Select(o => new { o.OperationType, o.RequestFingerprint, o.ResponseJson })
+                        .FirstAsync(cancellationToken);
+
+                    if (tx is not null) await tx.RollbackAsync(cancellationToken);
+
+                    if (existing.OperationType != OperationTypeName || existing.RequestFingerprint != fingerprint)
+                        return Result<RecordSupplierPayment_Response>.Failure(
+                            "This Idempotency-Key was already used with a different request.", "operation_key_conflict");
+
+                    if (string.IsNullOrEmpty(existing.ResponseJson))
+                        throw new InvalidOperationException("Stored response for this operation key is empty.");
+
+                    var replay = JsonSerializer.Deserialize<RecordSupplierPayment_Response>(existing.ResponseJson)
+                        ?? throw new InvalidOperationException("Stored response for this operation key could not be read.");
+                    replay.IsReplay = true;
+                    return Result<RecordSupplierPayment_Response>.Success(replay);
+                }
+            }
+
+            // C4 P0-6: a cash supplier payment is paid out of the poster's open shift.
+            var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
+                _db, tenantId, _user.UserId,
+                isCash: request.PaymentMode == PaymentMode.Cash,
+                cancellationToken);
+            if (shiftError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                return Result<RecordSupplierPayment_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
+            }
+
+            var payment = new SupplierPayment
+            {
+                TenantId = tenantId,
+                ShiftId = shiftId,
+                SupplierId = request.SupplierId,
+                PaymentDate = request.PaymentDate,
+                Amount = request.Amount,
+                PaymentMode = request.PaymentMode,
+                Reference = request.Reference?.Trim(),
+                Remarks = request.Remarks?.Trim(),
+                PostedAt = DateTime.UtcNow,
+                PostedByUserId = _user.UserId,
+                CreatedAt = DateTime.UtcNow,
+            };
+            _db.SupplierPayments.Add(payment);
+
+            // Balance = existing sum + this payment (negative delta reduces payable).
+            var existingBalance = await _db.SupplierLedgers
+                .Where(l => l.TenantId == tenantId && l.SupplierId == request.SupplierId)
+                .SumAsync(l => (decimal?)l.AmountDelta, cancellationToken) ?? 0m;
+            var newBalance = existingBalance - request.Amount;
+
+            _db.SupplierLedgers.Add(new SupplierLedger
+            {
+                TenantId = tenantId,
+                SupplierId = request.SupplierId,
+                MovementType = SupplierLedgerMovementType.PaymentPosted,
+                ReferenceId = payment.Id,
+                AmountDelta = -request.Amount,
+                BalanceAfter = newBalance,
+                Reason = $"Supplier payment of {request.Amount:0.00}",
+                CreatedByUserId = _user.UserId,
+                OccurredAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow,
+            });
+
+            var response = new RecordSupplierPayment_Response
+            {
+                SupplierPaymentId = payment.Id,
+                Amount = payment.Amount,
+                SupplierBalanceAfter = newBalance,
+            };
+
+            // Store the replayable response in the claimed row before the commit, so a
+            // committed payment always has a response for any retry to replay.
+            if (operationKey is not null)
+            {
+                var stored = await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                    UPDATE posted_operations
+                    SET ""ResponseJson"" = {JsonSerializer.Serialize(response)}, ""UpdatedAt"" = {DateTime.UtcNow}
+                    WHERE ""TenantId"" = {tenantId} AND ""OperationKey"" = {operationKey}", cancellationToken);
+                if (stored != 1)
+                    throw new InvalidOperationException("Operation key row was not found when storing the response.");
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+            if (tx is not null) await tx.CommitAsync(cancellationToken);
+
+            return Result<RecordSupplierPayment_Response>.Success(response);
+        }
+        catch
+        {
+            if (tx is not null) await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    private const string OperationTypeName = "RecordSupplierPayment";
+
+    private static string ComputeFingerprint(RecordSupplierPayment_Command r)
+    {
+        static string Q(string? s) => s is null ? "null" : JsonSerializer.Serialize(s);
+        var sb = new StringBuilder();
+        sb.Append("sup=").Append(r.SupplierId.ToString("D")).Append('|');
+        sb.Append("date=").Append(r.PaymentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|');
+        sb.Append("amt=").Append(r.Amount.ToString("0.############################", CultureInfo.InvariantCulture)).Append('|');
+        sb.Append("mode=").Append((int)r.PaymentMode).Append('|');
+        sb.Append("ref=").Append(Q(r.Reference?.Trim())).Append('|');
+        sb.Append("rem=").Append(Q(r.Remarks?.Trim())).Append('|');
+        // Column is varchar(64): store the SHA-256 hex, as ProcessExchange_Handler does.
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+}

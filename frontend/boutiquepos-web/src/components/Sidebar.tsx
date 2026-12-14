@@ -1,0 +1,258 @@
+// Phase 8 — added Suppliers section (🏭 All Suppliers link → /suppliers)
+// Phase 9 — added Purchasing section (🧾 Purchase Orders link → /purchase-orders)
+// Phase 10 — added Integrations section (🔌 Providers, 📦 Imported Orders, 📊 Sync & Errors, 💬 Notifications)
+// Phase 10 UI/UX — updated to use BoutiquePOS design tokens (--rs-*) instead of
+// hardcoded colors. No links, routes, or role-gating logic changed.
+// Version bumped to v1.0 · Phase 10
+
+import { NavLink } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
+
+export default function Sidebar() {
+  const { user } = useAuth();
+
+  const isOwnerOrManager =
+    user?.role === 'BoutiqueOwner' ||
+    user?.role === 'StoreManager' ||
+    user?.role === 'SuperAdmin';
+
+  // C4 follow-up: ReportsController is [Authorize(Policy = PolicyNames.RequireOwner)]
+  // at the class level (BoutiqueOwner/SuperAdmin only - StoreManager does NOT
+  // satisfy RequireOwner, see Program.cs policy registrations). Every link
+  // under Reports below was previously shown to every role including Cashier,
+  // so a StoreManager or Cashier clicking any of them got a 403 - the same
+  // class of bug NEW-6 fixed for the dashboard. Gated correctly here instead.
+  const isOwner =
+    user?.role === 'BoutiqueOwner' ||
+    user?.role === 'SuperAdmin';
+
+  const getLinkStyle = (isActive: boolean): React.CSSProperties => ({
+    display: 'block',
+    padding: '8px 12px',
+    borderRadius: 'var(--rs-radius)',
+    textDecoration: 'none',
+    fontSize: '14px',
+    color: isActive ? 'var(--rs-primary)' : 'var(--rs-neutral-600)',
+    backgroundColor: isActive ? 'var(--rs-primary-tint)' : 'transparent',
+    fontWeight: isActive ? '500' : 'normal',
+    marginBottom: '2px',
+  });
+
+  const sectionLabel = (marginTop = '16px'): React.CSSProperties => ({
+    fontSize: '11px',
+    fontWeight: '600',
+    color: 'var(--rs-neutral-600)',
+    textTransform: 'uppercase',
+    padding: '0 12px',
+    margin: `${marginTop} 0 8px 0`,
+  });
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        width: '256px',
+        backgroundColor: 'var(--rs-white)',
+      }}
+    >
+      {/* Brand */}
+      <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+        <h1 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--rs-primary)', margin: 0 }}>
+          BoutiquePOS
+        </h1>
+        <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
+          Retail Commerce Platform
+        </p>
+      </div>
+
+      {/* Nav */}
+      <nav style={{ flex: 1, padding: '16px', overflowY: 'auto' }}>
+        <p style={sectionLabel('0')}>Dashboard</p>
+        <NavLink to="/dashboard" style={({ isActive }) => getLinkStyle(isActive)}>
+          📊 Overview
+        </NavLink>
+
+        <p style={sectionLabel()}>Product Master</p>
+        <NavLink to="/catalog/categories" style={({ isActive }) => getLinkStyle(isActive)}>
+          🏷️ Categories
+        </NavLink>
+        <NavLink to="/catalog/brands" style={({ isActive }) => getLinkStyle(isActive)}>
+          🎯 Brands
+        </NavLink>
+        <NavLink to="/catalog/products" style={({ isActive }) => getLinkStyle(isActive)}>
+          📦 Products
+        </NavLink>
+        <NavLink to="/catalog/import" style={({ isActive }) => getLinkStyle(isActive)}>
+          Import Catalog
+        </NavLink>
+
+        <p style={sectionLabel()}>Billing</p>
+        <NavLink to="/billing/pos" style={({ isActive }) => getLinkStyle(isActive)}>
+          🧾 POS Billing
+        </NavLink>
+        <NavLink to="/shifts/mine" style={({ isActive }) => getLinkStyle(isActive)}>
+          🕐 My Shift
+        </NavLink>
+
+        <p style={sectionLabel()}>Inventory</p>
+        <NavLink to="/inventory" end style={({ isActive }) => getLinkStyle(isActive)}>
+          📋 Dashboard
+        </NavLink>
+        <NavLink to="/inventory/current-stock" style={({ isActive }) => getLinkStyle(isActive)}>
+          🗂️ Current Stock
+        </NavLink>
+        <NavLink to="/inventory/stock-entry" style={({ isActive }) => getLinkStyle(isActive)}>
+          ➕ Stock Entry
+        </NavLink>
+        <NavLink to="/inventory/adjustment" style={({ isActive }) => getLinkStyle(isActive)}>
+          ⚖️ Adjustments
+        </NavLink>
+        <NavLink to="/inventory/ledger" style={({ isActive }) => getLinkStyle(isActive)}>
+          📒 Ledger
+        </NavLink>
+        <NavLink to="/inventory/low-stock" style={({ isActive }) => getLinkStyle(isActive)}>
+          ⚠️ Low Stock
+        </NavLink>
+        <NavLink to="/inventory/valuation" style={({ isActive }) => getLinkStyle(isActive)}>
+          💰 Valuation
+        </NavLink>
+        <NavLink to="/inventory/damaged-stock" style={({ isActive }) => getLinkStyle(isActive)}>
+          🧯 Damaged Stock
+        </NavLink>
+
+        <p style={sectionLabel()}>Customers</p>
+        <NavLink to="/customers" style={({ isActive }) => getLinkStyle(isActive)}>
+          👥 All Customers
+        </NavLink>
+
+        {/* Phase 8 — Supplier Management */}
+        {isOwnerOrManager && (
+          <>
+            <p style={sectionLabel()}>Suppliers</p>
+            <NavLink to="/suppliers" style={({ isActive }) => getLinkStyle(isActive)}>
+              🏭 All Suppliers
+            </NavLink>
+          </>
+        )}
+
+        {/* Phase 9 — Purchase Orders */}
+        {isOwnerOrManager && (
+          <>
+            <p style={sectionLabel()}>Purchasing</p>
+            <NavLink to="/purchase-orders" style={({ isActive }) => getLinkStyle(isActive)}>
+              🧾 Purchase Orders
+            </NavLink>
+          </>
+        )}
+
+        {/* Phase 10 — Commerce Integrations */}
+        {isOwnerOrManager && (
+          <>
+            <p style={sectionLabel()}>Integrations</p>
+            <NavLink to="/integrations" end style={({ isActive }) => getLinkStyle(isActive)}>
+              🔌 Providers
+            </NavLink>
+            <NavLink to="/integrations/orders" style={({ isActive }) => getLinkStyle(isActive)}>
+              📦 Imported Orders
+            </NavLink>
+            <NavLink to="/integrations/sync-logs" style={({ isActive }) => getLinkStyle(isActive)}>
+              📊 Sync &amp; Errors
+            </NavLink>
+            <NavLink to="/integrations/notifications" style={({ isActive }) => getLinkStyle(isActive)}>
+              💬 Notifications
+            </NavLink>
+          </>
+        )}
+
+        <p style={sectionLabel()}>Returns</p>
+        <NavLink to="/returns" end style={({ isActive }) => getLinkStyle(isActive)}>
+          🔄 Dashboard
+        </NavLink>
+        <NavLink to="/returns/process" style={({ isActive }) => getLinkStyle(isActive)}>
+          ↩️ Process Return
+        </NavLink>
+        <NavLink to="/returns/exchange" style={({ isActive }) => getLinkStyle(isActive)}>
+          🔁 Exchange
+        </NavLink>
+        <NavLink to="/returns/history" style={({ isActive }) => getLinkStyle(isActive)}>
+          📜 History
+        </NavLink>
+
+        {isOwner && (
+          <>
+            <p style={sectionLabel()}>Reports</p>
+            <NavLink to="/reports/sales" style={({ isActive }) => getLinkStyle(isActive)}>
+              📈 Sales Report
+            </NavLink>
+            <NavLink to="/reports/inventory" style={({ isActive }) => getLinkStyle(isActive)}>
+              🗃️ Inventory Reports
+            </NavLink>
+            <NavLink to="/reports/stock-movement" style={({ isActive }) => getLinkStyle(isActive)}>
+              📦 Stock Movement
+            </NavLink>
+            <NavLink to="/reports/products" style={({ isActive }) => getLinkStyle(isActive)}>
+              🏆 Product Analytics
+            </NavLink>
+            <NavLink to="/reports/customers" style={({ isActive }) => getLinkStyle(isActive)}>
+              👤 Customer Analytics
+            </NavLink>
+            {/* C4 follow-up — existed on the backend with no nav entry at all */}
+            <NavLink to="/reports/margin" style={({ isActive }) => getLinkStyle(isActive)}>
+              📐 Margin Report
+            </NavLink>
+            <NavLink to="/reports/tax-hsn" style={({ isActive }) => getLinkStyle(isActive)}>
+              🧾 Tax / HSN
+            </NavLink>
+            <NavLink to="/reports/customer-balances" style={({ isActive }) => getLinkStyle(isActive)}>
+              💳 Customer Balances
+            </NavLink>
+            <NavLink to="/reports/supplier-payables" style={({ isActive }) => getLinkStyle(isActive)}>
+              🏭 Supplier Payables
+            </NavLink>
+            {/* C4 final run (B.12): weighted-average valuation report (ADR-006 D3.4) */}
+            <NavLink to="/reports/inventory-valuation" style={({ isActive }) => getLinkStyle(isActive)}>
+              💰 Inventory Valuation
+            </NavLink>
+          </>
+        )}
+
+        {/* C4 follow-up — RequireCashier on the backend, so every role sees it,
+            matching the policy exactly (not isOwnerOrManager, not unconditional). */}
+        <p style={sectionLabel()}>Reconciliation</p>
+        <NavLink to="/reconciliation/daily" style={({ isActive }) => getLinkStyle(isActive)}>
+          🧮 Daily Reconciliation
+        </NavLink>
+
+        {isOwnerOrManager && (
+          <>
+            <p style={sectionLabel()}>GST &amp; Tax</p>
+            <NavLink to="/gst/settings" style={({ isActive }) => getLinkStyle(isActive)}>
+              ⚙️ GST Settings
+            </NavLink>
+            <NavLink to="/gst/hsn" style={({ isActive }) => getLinkStyle(isActive)}>
+              🔢 HSN Codes
+            </NavLink>
+          </>
+        )}
+
+        {isOwnerOrManager && (
+          <>
+            <p style={sectionLabel()}>Administration</p>
+            <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
+              📋 Audit Log
+            </NavLink>
+          </>
+        )}
+      </nav>
+
+      {/* Footer */}
+      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--rs-neutral-300)' }}>
+        <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0, textAlign: 'center' }}>
+          BoutiquePOS v1.0 · Phase 10
+        </p>
+      </div>
+    </div>
+  );
+}

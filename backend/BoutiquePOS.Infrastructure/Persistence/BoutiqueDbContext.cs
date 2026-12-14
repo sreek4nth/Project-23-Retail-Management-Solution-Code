@@ -1,0 +1,372 @@
+using BoutiquePOS.Domain.Common;
+using BoutiquePOS.Domain.Entities;
+using BoutiquePOS.Domain.Entities.Audit;
+using BoutiquePOS.Domain.Entities.Customer;
+using BoutiquePOS.Domain.Entities.Catalog;
+using BoutiquePOS.Domain.Entities.Integrations;
+using BoutiquePOS.Domain.Entities.Inventory;
+using BoutiquePOS.Domain.Entities.Printing;
+using BoutiquePOS.Domain.Entities.Purchasing;
+using BoutiquePOS.Domain.Entities.Tax;
+using BoutiquePOS.Domain.Entities.Shifts;
+using BoutiquePOS.Domain.Interfaces;
+using BoutiquePOS.Infrastructure.Persistence.Configurations.Integrations;
+using BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory;
+using BoutiquePOS.Infrastructure.Persistence.Configurations.Purchasing;
+using BoutiquePOS.Infrastructure.Persistence.Configurations.Supplier;
+using BoutiquePOS.Infrastructure.Persistence.Configurations.Shifts;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoutiquePOS.Infrastructure.Persistence;
+
+public class BoutiqueDbContext : DbContext, IAppDbContext
+{
+    private readonly ITenantContext? _tenantContext;
+
+    public Guid CurrentTenantId => _tenantContext is { IsResolved: true } t ? t.TenantId : Guid.Empty;
+    public bool IsTenantResolved => _tenantContext is { IsResolved: true };
+
+    public BoutiqueDbContext(DbContextOptions<BoutiqueDbContext> options, ITenantContext? tenantContext = null)
+        : base(options)
+    {
+        _tenantContext = tenantContext;
+    }
+
+    // Phase 0 - Foundation
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<User> Users => Set<User>();
+
+    // Phase 1 - Product Master
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+
+    // Phase 2 - Inventory
+    public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
+    public DbSet<StockEntry> StockEntries => Set<StockEntry>();
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+    public DbSet<InventoryLedger> InventoryLedger => Set<InventoryLedger>();
+    public DbSet<StockCostLayer> StockCostLayers => Set<StockCostLayer>();
+    public DbSet<LowStockConfiguration> LowStockConfigurations => Set<LowStockConfiguration>();
+
+    // Phase 3 - Billing
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.InvoiceSeries> InvoiceSeries => Set<BoutiquePOS.Domain.Entities.Billing.InvoiceSeries>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.PostedOperation> PostedOperations => Set<BoutiquePOS.Domain.Entities.Billing.PostedOperation>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.Sale> Sales => Set<BoutiquePOS.Domain.Entities.Billing.Sale>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.SaleItem> SaleItems => Set<BoutiquePOS.Domain.Entities.Billing.SaleItem>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.SaleVoid> SaleVoids => Set<BoutiquePOS.Domain.Entities.Billing.SaleVoid>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.Payment> Payments => Set<BoutiquePOS.Domain.Entities.Billing.Payment>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.PaymentSplit> PaymentSplits => Set<BoutiquePOS.Domain.Entities.Billing.PaymentSplit>();
+
+    // C3 DEC-06: manager approval tokens
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.ApprovalToken> ApprovalTokens => Set<BoutiquePOS.Domain.Entities.Billing.ApprovalToken>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.Invoice> Invoices => Set<BoutiquePOS.Domain.Entities.Billing.Invoice>();
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.SalesInventoryMovement> SalesInventoryMovements => Set<BoutiquePOS.Domain.Entities.Billing.SalesInventoryMovement>();
+    
+    // C3: barcode aliases
+    public DbSet<BoutiquePOS.Domain.Entities.Catalog.ProductVariantBarcode> ProductVariantBarcodes => Set<BoutiquePOS.Domain.Entities.Catalog.ProductVariantBarcode>();
+
+    // C2: Durable Drafts
+    public DbSet<BoutiquePOS.Domain.Entities.Billing.SaleDraft> SaleDrafts => Set<BoutiquePOS.Domain.Entities.Billing.SaleDraft>();
+
+    // Phase 4 - Customers
+    public DbSet<BoutiquePOS.Domain.Entities.Customer.Customer> Customers => Set<BoutiquePOS.Domain.Entities.Customer.Customer>();
+
+    // Phase 5 - Returns
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.SaleReturn> SaleReturns => Set<BoutiquePOS.Domain.Entities.Returns.SaleReturn>();
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.SaleReturnItem> SaleReturnItems => Set<BoutiquePOS.Domain.Entities.Returns.SaleReturnItem>();
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.ExchangeTransaction> ExchangeTransactions => Set<BoutiquePOS.Domain.Entities.Returns.ExchangeTransaction>();
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.RefundTransaction> RefundTransactions => Set<BoutiquePOS.Domain.Entities.Returns.RefundTransaction>();
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.ReturnLedger> ReturnLedger => Set<BoutiquePOS.Domain.Entities.Returns.ReturnLedger>();
+    public DbSet<BoutiquePOS.Domain.Entities.Returns.RefundReservation> RefundReservations => Set<BoutiquePOS.Domain.Entities.Returns.RefundReservation>();
+
+    // Phase 7 - GST, Printing, Audit
+    public DbSet<GstConfiguration> GstConfigurations => Set<GstConfiguration>();
+    public DbSet<HsnCode> HsnCodes => Set<HsnCode>();
+    public DbSet<ProductTaxMapping> ProductTaxMappings => Set<ProductTaxMapping>();
+    public DbSet<InvoicePrintLog> InvoicePrintLogs => Set<InvoicePrintLog>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    // Phase 8 - Suppliers
+    public DbSet<BoutiquePOS.Domain.Entities.Supplier.Supplier> Suppliers => Set<BoutiquePOS.Domain.Entities.Supplier.Supplier>();
+    public DbSet<BoutiquePOS.Domain.Entities.Supplier.SupplierContact> SupplierContacts => Set<BoutiquePOS.Domain.Entities.Supplier.SupplierContact>();
+
+    // Phase 9 - Purchase Orders
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLineItem> PurchaseOrderLineItems => Set<PurchaseOrderLineItem>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GoodsReceiptLineItem> GoodsReceiptLineItems => Set<GoodsReceiptLineItem>();
+
+    public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
+    public DbSet<SupplierBillLineItem> SupplierBillLineItems => Set<SupplierBillLineItem>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
+    public DbSet<PurchaseReturnLineItem> PurchaseReturnLineItems => Set<PurchaseReturnLineItem>();
+    public DbSet<SupplierLedger> SupplierLedgers => Set<SupplierLedger>();
+
+    // Phase 10 - Commerce Integrations
+    public DbSet<IntegrationProvider> IntegrationProviders => Set<IntegrationProvider>();
+    public DbSet<IntegrationCredential> IntegrationCredentials => Set<IntegrationCredential>();
+    public DbSet<IntegrationMapping> IntegrationMappings => Set<IntegrationMapping>();
+    public DbSet<ExternalProductMapping> ExternalProductMappings => Set<ExternalProductMapping>();
+    public DbSet<ExternalOrder> ExternalOrders => Set<ExternalOrder>();
+    public DbSet<ExternalOrderItem> ExternalOrderItems => Set<ExternalOrderItem>();
+    public DbSet<IntegrationSyncLog> IntegrationSyncLogs => Set<IntegrationSyncLog>();
+    public DbSet<IntegrationErrorLog> IntegrationErrorLogs => Set<IntegrationErrorLog>();
+    public DbSet<NotificationQueue> NotificationQueue => Set<NotificationQueue>();
+
+    // C4 Phase D - customer credit, store credit, collections
+    public DbSet<CustomerLedger> CustomerLedgers => Set<CustomerLedger>();
+    public DbSet<StoreCreditLedger> StoreCreditLedgers => Set<StoreCreditLedger>();
+    public DbSet<StoreCreditAccount> StoreCreditAccounts => Set<StoreCreditAccount>();
+    public DbSet<CreditLimitApproval> CreditLimitApprovals => Set<CreditLimitApproval>();
+    public DbSet<CustomerCollection> CustomerCollections => Set<CustomerCollection>();
+    public DbSet<CustomerCollectionAllocation> CustomerCollectionAllocations => Set<CustomerCollectionAllocation>();
+
+    // C4 Phase E - shifts, cash close, business day, variance, reopen
+    public DbSet<ShopConfiguration> ShopConfigurations => Set<ShopConfiguration>();
+    public DbSet<Shift> Shifts => Set<Shift>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    public DbSet<ShiftClose> ShiftCloses => Set<ShiftClose>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Phase 0: Tenant
+        modelBuilder.Entity<Tenant>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Slug).IsRequired().HasMaxLength(100);
+            entity.HasIndex(e => e.Slug).IsUnique();
+        });
+
+        // Phase 0: User
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.PasswordHash).IsRequired();
+            entity.Property(e => e.PinHash).HasMaxLength(200);
+            entity.Property(e => e.FullName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Role).HasMaxLength(50);
+            entity.HasIndex(e => new { e.TenantId, e.Email }).IsUnique();
+        });
+
+        // Phase 1: Category
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
+        });
+
+        // Phase 1: Brand
+        modelBuilder.Entity<Brand>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
+        });
+
+        // Phase 1: Product
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.ProductCode).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.GstRate).HasColumnType("numeric(5,2)");
+            entity.HasIndex(e => new { e.TenantId, e.ProductCode }).IsUnique();
+            entity.HasOne(e => e.Category)
+                  .WithMany()
+                  .HasForeignKey(e => e.CategoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Brand)
+                  .WithMany()
+                  .HasForeignKey(e => e.BrandId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Phase 1: ProductVariant
+        modelBuilder.Entity<ProductVariant>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Sku).IsRequired().HasMaxLength(150);
+            entity.Property(e => e.Size).HasMaxLength(50);
+            entity.Property(e => e.Color).HasMaxLength(50);
+            entity.Property(e => e.CostPrice).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.SellingPrice).HasColumnType("numeric(18,2)");
+            entity.HasIndex(e => new { e.TenantId, e.Sku }).IsUnique();
+            entity.HasOne(e => e.Product)
+                  .WithMany(p => p.Variants)
+                  .HasForeignKey(e => e.ProductId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // C3: barcode aliases (scoped uniqueness per tenant)
+        modelBuilder.Entity<BoutiquePOS.Domain.Entities.Catalog.ProductVariantBarcode>(entity =>
+        {
+            entity.ToTable("product_variant_barcodes");
+            entity.Property(e => e.Barcode).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Note).HasMaxLength(200);
+            entity.HasIndex(e => new { e.TenantId, e.Barcode }).IsUnique();
+            entity.HasOne(e => e.ProductVariant)
+                  .WithMany(v => v.Barcodes)
+                  .HasForeignKey(e => e.ProductVariantId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Phase 2: Inventory
+        modelBuilder.ApplyConfiguration(new InventoryStockConfiguration());
+        modelBuilder.ApplyConfiguration(new StockEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new StockAdjustmentConfiguration());
+        modelBuilder.ApplyConfiguration(new InventoryLedgerConfiguration());
+        modelBuilder.ApplyConfiguration(new StockCostLayerConfiguration());
+        modelBuilder.ApplyConfiguration(new LowStockConfigurationConfiguration());
+
+        // Phase 3: Billing
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.InvoiceSeriesConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.PostedOperationConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.SaleConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.SaleItemConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.PaymentConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.PaymentSplitConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.ApprovalTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.InvoiceConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.SalesInventoryMovementConfiguration());
+        // C4 P0-5: posted-sale void record.
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Billing.SaleVoidConfiguration());
+
+        // Phase 7: Audit (C4 Option 2 ? AuditLog only)
+        // Note: the other four Phase 7 config classes (GstConfiguration, HsnCode,
+        // ProductTaxMapping, InvoicePrintLog) remain unwired; tracked as C4-D15.
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Audit.AuditLogConfiguration());
+
+    // C2: Durable Drafts
+        modelBuilder.Entity<BoutiquePOS.Domain.Entities.Billing.SaleDraft>(entity =>
+        {
+            entity.ToTable("sale_drafts");
+            entity.Property(e => e.DraftPayloadJson).HasColumnType("jsonb");
+        });
+
+        // Phase 4: Customers
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerConfiguration());
+
+        // Phase 5: Returns
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.SaleReturnConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.SaleReturnItemConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.ExchangeTransactionConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.RefundTransactionConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.ReturnLedgerConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Returns.RefundReservationConfiguration());
+
+        // Phase 8: Suppliers
+        modelBuilder.ApplyConfiguration(new SupplierConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierContactConfiguration());
+
+        // Phase 9: Purchase Orders
+        modelBuilder.ApplyConfiguration(new PurchaseOrderConfiguration());
+        modelBuilder.ApplyConfiguration(new PurchaseOrderLineItemConfiguration());
+        modelBuilder.ApplyConfiguration(new GoodsReceiptConfiguration());
+        modelBuilder.ApplyConfiguration(new GoodsReceiptLineItemConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierBillConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierBillLineItemConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierPaymentConfiguration());
+        modelBuilder.ApplyConfiguration(new PurchaseReturnConfiguration());
+        modelBuilder.ApplyConfiguration(new PurchaseReturnLineItemConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierLedgerConfiguration());
+
+        // C4 Phase D: Customer credit, store credit, collections
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerLedgerConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.StoreCreditLedgerConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.StoreCreditAccountConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CreditLimitApprovalConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerCollectionConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerCollectionAllocationConfiguration());
+
+        // Phase 10: Commerce Integrations
+        modelBuilder.ApplyConfiguration(new IntegrationProviderConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationCredentialConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationMappingConfiguration());
+        modelBuilder.ApplyConfiguration(new ExternalProductMappingConfiguration());
+        modelBuilder.ApplyConfiguration(new ExternalOrderConfiguration());
+        modelBuilder.ApplyConfiguration(new ExternalOrderItemConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationSyncLogConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationErrorLogConfiguration());
+        modelBuilder.ApplyConfiguration(new NotificationQueueConfiguration());
+
+        // C4 Phase E - shifts, cash close, business day, variance, reopen
+        modelBuilder.ApplyConfiguration(new ShopConfigurationConfiguration());
+        modelBuilder.ApplyConfiguration(new ShiftConfiguration());
+        modelBuilder.ApplyConfiguration(new CashMovementConfiguration());
+        modelBuilder.ApplyConfiguration(new ShiftCloseConfiguration());
+
+        // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
+        foreach (var property in modelBuilder.Model.GetEntityTypes()
+                     .SelectMany(t => t.GetProperties())
+                     .Where(p => p.ClrType == typeof(decimal) || p.ClrType == typeof(decimal?)))
+        {
+            if (property.Name == "Quantity" || 
+                property.Name == "QuantityOnHand" || 
+                property.Name == "QuantityBefore" || 
+                property.Name == "QuantityAfter" || 
+                property.Name == "QuantityChange" || 
+                property.Name == "QuantityDeducted" ||
+                property.Name == "ReturnQuantity" ||
+                property.Name == "OrderedQuantity" ||
+                property.Name == "ReceivedQuantity" ||
+                property.Name == "ReplacementQuantity")
+            {
+                property.SetPrecision(18);
+                property.SetScale(3);
+            }
+        }
+
+        // C1 DEF-01: Apply tenant query filter to every TenantAwareEntity (fail-closed).
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(TenantAwareEntity).IsAssignableFrom(entityType.ClrType))
+            {
+                var method = typeof(BoutiqueDbContext)
+                    .GetMethod(nameof(ApplyTenantFilter),
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                method.MakeGenericMethod(entityType.ClrType).Invoke(this, new object[] { modelBuilder });
+            }
+        }
+    }
+
+    private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : TenantAwareEntity
+    {
+        modelBuilder.Entity<TEntity>().HasQueryFilter(
+            e => IsTenantResolved && e.TenantId == CurrentTenantId);
+    }
+
+    public override int SaveChanges()
+    {
+        AutoAssignTenantId();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        AutoAssignTenantId();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void AutoAssignTenantId()
+    {
+        if (!IsTenantResolved) return;
+        foreach (var entry in ChangeTracker.Entries<TenantAwareEntity>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.TenantId == Guid.Empty)
+            {
+                entry.Entity.TenantId = CurrentTenantId;
+            }
+        }
+    }
+}

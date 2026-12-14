@@ -1,0 +1,18 @@
+﻿{
+  "phase": "C1 - Trusted Financial and Security Core",
+  "status": "Complete - Awaiting Acceptance",
+  "testResults": "30 Passed / 0 Failed / 0 Skipped",
+  "correctionsApplied": [
+    "Browser-reload idempotency with sessionStorage",
+    "Explicit numeric(18,3) EF mappings",
+    "Mandatory Idempotency-Key",
+    "SessionStorage tied to cart signature",
+    "Forward-only migration for quantity precision",
+    ".NET 10 package alignment"
+  ],
+  "evidenceFiles": [
+    "docs/c1/C1_VALIDATION_RESULTS.md",
+    "docs/c1/C1_POSTGRES_TESTS_EXECUTED.txt",
+    "docs/c1/C1_SECRETS_REMEDIATION.txt"
+  ]
+}

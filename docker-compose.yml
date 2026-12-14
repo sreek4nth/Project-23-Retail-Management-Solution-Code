@@ -1,0 +1,49 @@
+﻿# BoutiquePOS â€” Docker Compose
+# Runs the API + PostgreSQL database together
+
+version: '3.8'
+
+services:
+
+  # â”€â”€ PostgreSQL Database â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  db:
+    image: postgres:16-alpine
+    container_name: boutique-pos-db
+    environment:
+      POSTGRES_DB:       BoutiquePOS
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or a .env file}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # â”€â”€ BoutiquePOS API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: boutique-pos-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5210
+      ConnectionStrings__DefaultConnection: >
+        Host=db;Port=5432;Database=BoutiquePOS;
+        Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or a .env file}
+      Jwt__Secret:   ${JWT_SECRET:-CHANGE_THIS_TO_A_SECURE_32_CHAR_KEY}
+      Jwt__Issuer:   BoutiquePOS
+      Jwt__Audience: BoutiquePOS
+    ports:
+      - "5210:5210"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data: 

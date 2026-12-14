@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>90d38962-9569-4277-aa31-49621f1ccbbf</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
+    <!-- NU1903: Microsoft.AspNetCore.OpenApi 10.0.x transitively pulls
+         Microsoft.OpenApi 2.0.0 (GHSA-v5pm-xwqc-g5wc, stack-overflow DoS via a
+         circular $ref). Fixed at 2.7.5 within the 2.x line - do not jump to
+         3.x, which is a breaking change Microsoft.AspNetCore.OpenApi 10.0.x
+         does not support. Pinned directly so NuGet resolves the patched
+         version instead of the transitive 2.0.0. -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BoutiquePOS.Domain\BoutiquePOS.Domain.csproj" />
+    <ProjectReference Include="..\BoutiquePOS.Application\BoutiquePOS.Application.csproj" />
+    <ProjectReference Include="..\BoutiquePOS.Infrastructure\BoutiquePOS.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

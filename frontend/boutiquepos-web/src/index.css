@@ -1,0 +1,88 @@
+:root {
+  --rs-primary: #5b3e8a;
+  --rs-primary-hover: #4a3170;
+  --rs-primary-tint: #f1ecfa;
+  --rs-accent: #c9922a;
+
+  --rs-success: #1f8a5d;
+  --rs-success-bg: #e6f4ec;
+  --rs-warning: #b8720b;
+  --rs-warning-bg: #fbf0dd;
+  --rs-danger: #b3261e;
+  --rs-danger-bg: #fbe9e7;
+  --rs-info: #2b5fa8;
+  --rs-info-bg: #e9f1fb;
+
+  --rs-neutral-900: #1c1b1f;
+  --rs-neutral-600: #5c5a63;
+  --rs-neutral-300: #d8d5de;
+  --rs-neutral-100: #f5f3f8;
+  --rs-white: #ffffff;
+
+  --rs-space-1: 4px;
+  --rs-space-2: 8px;
+  --rs-space-3: 12px;
+  --rs-space-4: 16px;
+  --rs-space-6: 24px;
+  --rs-space-8: 32px;
+
+  --rs-radius: 8px;
+  --rs-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --rs-font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* kept from original template — used lower in this file */
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+
+  color-scheme: light dark;
+  background: var(--rs-white);
+  color: var(--rs-neutral-900);
+  font: 16px/145% var(--rs-font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--rs-font);
+  font-weight: 600;
+  color: var(--rs-neutral-900);
+}
+
+h1 {
+  font-size: 32px;
+  letter-spacing: -0.5px;
+  margin: 24px 0;
+}
+
+h2 {
+  font-size: 22px;
+  line-height: 118%;
+  letter-spacing: -0.2px;
+  margin: 0 0 8px;
+}
+
+p {
+  margin: 0;
+}
+
+code,
+.counter {
+  font-family: ui-monospace, Consolas, monospace;
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--rs-neutral-900);
+}
+
+code {
+  font-size: 15px;
+  line-height: 135%;
+  padding: 4px 8px;
+  background: var(--code-bg);
+}

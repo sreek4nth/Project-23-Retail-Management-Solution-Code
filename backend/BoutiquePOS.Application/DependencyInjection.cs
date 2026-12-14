@@ -1,0 +1,26 @@
+using BoutiquePOS.Application.Common.Behaviours;
+using FluentValidation;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BoutiquePOS.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
+
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehaviour<,>));
+        services.AddScoped<BoutiquePOS.Application.Common.Billing.IInvoiceNumberGenerator,
+                            BoutiquePOS.Application.Common.Billing.InvoiceNumberGenerator>();
+
+        services.AddScoped<BoutiquePOS.Application.Features.Reconciliation.Daily.IDailyReconciliationService,
+                            BoutiquePOS.Application.Features.Reconciliation.Daily.DailyReconciliationService>();
+
+        return services;
+    }
+}

@@ -1,0 +1,122 @@
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+export type SupplierType =
+  | 'General'
+  | 'Manufacturer'
+  | 'Distributor'
+  | 'Importer'
+  | 'LocalVendor';
+
+export type PaymentTerms =
+  | 'Immediate'
+  | 'Net7'
+  | 'Net15'
+  | 'Net30'
+  | 'Net60';
+
+// ─── Supplier list item (from GET /api/suppliers) ─────────────────────────────
+
+export interface SupplierListItem {
+  supplierId: string;
+  supplierCode: string;
+  name: string;
+  isActive: boolean;
+  isPreferred: boolean;
+  supplierType: SupplierType;
+  contactPersonName?: string;
+  phone?: string;
+  city?: string;
+  gstin?: string;
+  remarks?: string;
+  createdAt: string;
+}
+
+// ─── Supplier detail (from GET /api/suppliers/:id) ───────────────────────────
+
+export interface SupplierDetail {
+  supplierId: string;
+  supplierCode: string;
+  name: string;
+  isActive: boolean;
+  isPreferred: boolean;
+  supplierType: SupplierType;
+  remarks?: string;
+  createdAt: string;
+  updatedAt?: string;
+  // Contact
+  contactPersonName?: string;
+  phone?: string;
+  email?: string;
+  gstin?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  paymentTerms?: PaymentTerms;
+}
+
+// ─── Form data (create & update share the same shape) ────────────────────────
+
+export interface SupplierFormData {
+  // Master
+  name: string;
+  isPreferred: boolean;
+  supplierType: SupplierType;
+  remarks?: string;
+  // Contact
+  contactPersonName?: string;
+  phone?: string;
+  email?: string;
+  gstin?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  paymentTerms?: PaymentTerms;
+}
+
+// ─── Purchase history item ────────────────────────────────────────────────────
+
+export interface SupplierPurchaseHistoryItem {
+  stockEntryId: string;
+  productName: string;
+  sku: string;
+  variantLabel?: string;
+  quantity: number;
+  costPrice: number;
+  totalValue: number;
+  referenceNumber?: string;
+  entryDate: string;
+  notes?: string;
+}
+
+// ─── Search params ────────────────────────────────────────────────────────────
+
+export interface SupplierSearchParams {
+  name?: string;
+  phone?: string;
+  gstin?: string;
+  city?: string;
+  contactPerson?: string;
+  isActive?: boolean;
+}
+// ─── Supplier Payments (C4 Step 2 — supplier payment posting UI) ─────────────
+// Posts against /api/supplier-payments. Mirrors backend
+// RecordSupplierPayment_Command / _Response.
+
+export type SupplierPaymentMode = 'Cash' | 'UPI' | 'Card';
+
+export interface RecordSupplierPaymentInput {
+  supplierId: string;
+  paymentDate: string; // yyyy-MM-dd
+  amount: number;
+  paymentMode: SupplierPaymentMode;
+  reference?: string;
+  remarks?: string;
+}
+
+export interface RecordSupplierPaymentResult {
+  supplierPaymentId: string;
+  amount: number;
+  supplierBalanceAfter: number;
+}

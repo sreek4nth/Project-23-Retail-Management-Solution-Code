@@ -1,0 +1,98 @@
+using BoutiquePOS.Application.Common;
+using BoutiquePOS.Domain.Interfaces;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoutiquePOS.Application.Features.Billing.ProductSearch;
+
+/// <summary>
+/// Searches active, sellable product variants for the POS billing screen.
+/// Read-only - does not touch Sale/Invoice/Inventory tables.
+/// Reuses Phase 1 (Product, ProductVariant) and Phase 2 (InventoryStock) entities as-is.
+/// </summary>
+public class SearchSellableProducts_Query : IRequest<Result<List<SearchSellableProducts_Response>>>
+{
+    /// <summary>Matches against Product.Name, Product.ProductCode, and ProductVariant.Sku.</summary>
+    public string? SearchTerm { get; set; }
+    public Guid? CategoryId { get; set; }
+}
+
+public class SearchSellableProducts_Response
+{
+    public Guid ProductVariantId { get; set; }
+    public Guid ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string ProductCode { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string? Size { get; set; }
+    public string? Color { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public decimal SellingPrice { get; set; }
+    public decimal GstRate { get; set; }
+    public decimal QuantityAvailable { get; set; }
+    public bool IsTaxInclusive { get; set; }
+}
+
+public class SearchSellableProducts_Handler
+    : IRequestHandler<SearchSellableProducts_Query, Result<List<SearchSellableProducts_Response>>>
+{
+    private readonly IAppDbContext _context;
+    private readonly ITenantContext _tenantContext;
+
+    public SearchSellableProducts_Handler(IAppDbContext context, ITenantContext tenantContext)
+    {
+        _context = context;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<SearchSellableProducts_Response>>> Handle(
+        SearchSellableProducts_Query request,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = _tenantContext.TenantId;
+
+        var query = _context.ProductVariants
+            .Include(v => v.Product)
+                .ThenInclude(p => p.Category)
+            .Include(v => v.InventoryStock)
+            .Include(v => v.Barcodes)
+            .Where(v => v.TenantId == tenantId
+                        && v.IsActive
+                        && v.Product.IsActive);
+
+        if (request.CategoryId.HasValue)
+            query = query.Where(v => v.Product.CategoryId == request.CategoryId.Value);
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            var term = request.SearchTerm.Trim().ToLower();
+            query = query.Where(v =>
+                v.Product.Name.ToLower().Contains(term) ||
+                v.Product.ProductCode.ToLower().Contains(term) ||
+                v.Sku.ToLower().Contains(term) ||
+                v.Barcodes.Any(b => b.Barcode.ToLower().Contains(term)));
+        }
+
+        var results = await query
+            .OrderBy(v => v.Product.Name)
+            .ThenBy(v => v.Sku)
+            .Select(v => new SearchSellableProducts_Response
+            {
+                ProductVariantId = v.Id,
+                ProductId = v.ProductId,
+                ProductName = v.Product.Name,
+                ProductCode = v.Product.ProductCode,
+                Sku = v.Sku,
+                Size = v.Size,
+                Color = v.Color,
+                CategoryName = v.Product.Category.Name,
+                SellingPrice = v.SellingPrice,
+                GstRate = v.Product.GstRate,
+                QuantityAvailable = v.InventoryStock != null ? v.InventoryStock.QuantityOnHand : 0,
+                IsTaxInclusive = v.Product.IsTaxInclusive
+            })
+            .ToListAsync(cancellationToken);
+
+        return Result<List<SearchSellableProducts_Response>>.Success(results);
+    }
+}

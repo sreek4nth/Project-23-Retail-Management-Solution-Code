@@ -1,0 +1,41 @@
+{
+  "phase": "C2",
+  "name": "Standalone Local Runtime and Offline Continuity",
+  "date": "2026-11-03",
+  "status": "Implemented-Unverified",
+  "round": "post-review corrections",
+  "environment": {
+    "os": "Windows 11 (64-bit)",
+    "dotnet": "10.0",
+    "postgresql": "16",
+    "node": "20.x",
+    "frontend": "React 19 + Vite 8",
+    "test_framework": "vitest 2.1"
+  },
+  "resolved_items": [
+    { "id": "DEF-C1-07", "description": "Idempotency signature includes full financial payload", "commit": "f52ada1" },
+    { "id": "DEF-C2-04", "description": "Draft revision tracking + posted-draft prevention", "commit": "9fa6b43" },
+    { "id": "DEF-C2-05", "description": "Production frontend served by API + rewritten launcher", "commit": "eb0c545" },
+    { "id": "DEF-C2-04-lock", "description": "Account lockout after 5 failed attempts", "commit": "056c26d" },
+    { "id": "DEF-C2-06", "description": "Backup/restore prototype scripts", "commit": "056c26d" }
+  ],
+  "deliverables": [
+    "docs/c2/C2_LOCAL_RUNTIME_ADR.md",
+    "docs/c2/C2_OFFLINE_IDENTITY_POLICY.md",
+    "docs/c2/C2_OPERATOR_START_AND_RECOVERY.md",
+    "docs/c2/C2_VALIDATION_RESULTS.md",
+    "docs/c2/C2_EVIDENCE_INDEX.md",
+    "docs/c2/C2_DEFECT_REGISTER.md",
+    "docs/c2/C2_EVIDENCE.md",
+    "docs/c2/C2_HANDOVER_MANIFEST.json"
+  ],
+  "runtime_artifacts": [
+    "Start-BoutiquePOS.ps1",
+    "Backup-BoutiquePOS.ps1",
+    "Restore-BoutiquePOS.ps1"
+  ],
+  "repomix": {
+    "status": "regenerated",
+    "files": ["C2_backend_repomix.xml", "C2_frontend_repomix.xml"]
+  }
+}

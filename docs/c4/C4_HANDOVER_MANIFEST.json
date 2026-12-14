@@ -1,0 +1,534 @@
+{
+  "pack": "C4 P0 Corrections Handover",
+  "branch": "phase-c4-costing",
+  "generatedAt": "2026-11-25",
+  "drivenBy": "@me2unni C4 progress review (section A: P0, section D: disclosed gaps)",
+  "documents": [
+    "C4_P0_CORRECTIONS_CHANGESET.md",
+    "C4_IMPLEMENTATION_AND_MIGRATIONS.md",
+    "C4_GOLDEN_DAY_RECONCILIATION.md",
+    "C4_VALIDATION_RESULTS.md",
+    "C4_EVIDENCE_INDEX.md",
+    "C4_DEFECT_REGISTER.md",
+    "C4_REVIEW_AND_CLOSURE.md",
+    "C4_MANUAL_UI_WALKTHROUGH.md"
+  ],
+  "testSummary": {
+    "backend": {
+      "passed": 360,
+      "failed": 0,
+      "skipped": 0
+    },
+    "latestTargetedRun": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0,
+      "tests": "SaleVoid 9 + HTTP authorization 12; separate from full-suite total"
+    },
+    "frontendVitest": {
+      "passed": 79,
+      "failed": 0
+    },
+    "frontendTypecheck": "clean",
+    "frontendBuild": "succeeded",
+    "note": "These are historical Run 11 results from 19 Nov 2026. Backend 360/360 and frontend 79/79 are preserved as historical results, not represented as rerun on 25 Nov. The separate targeted run passed 21/21 (SaleVoid 9 + HTTP authorization 12); do not add it to the full-suite total. Zero skipped confirms PostgreSqlC1Fact tests ran against boutiquepos_c1. Vite emitted non-fatal deprecation and large-chunk warnings. No new automated test run is claimed by the 25 Nov manual walkthrough."
+  },
+  "migrationsApplied": [
+    "20261118062949_C4_P0_ReturnRefundCorrections",
+    "20261118065029_C4_ApprovalTokenSupersede",
+    "20261118071521_C4_P0_6_ShiftAttribution",
+    "20261118072701_C4_P0_5_PriceOverride",
+    "20261118095641_C4_P0_5_SaleVoid"
+  ],
+  "migrationsDiscardedNeverApplied": [
+    {
+      "name": "20261118074157_C4_P0_5_SaleVoid",
+      "reason": "Generated with an unregistered EF configuration (SaleVoidConfiguration), producing wrong table casing, cascading FKs, no unique index, imprecise numeric type. Caught at migration review before being applied to any database. Removed with dotnet ef migrations remove."
+    }
+  ],
+  "defects": [
+    {
+      "id": "P0-1",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "P0-2",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "P0-3",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "P0-4",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "P0-5a",
+      "item": "cashier return limit",
+      "status": "fixed_tested_browser_exception_path_not_verified"
+    },
+    {
+      "id": "P0-5b",
+      "item": "manual price override",
+      "status": "fixed_tested_browser_exercised_2026-11-25"
+    },
+    {
+      "id": "P0-5c",
+      "item": "void of a posted sale",
+      "status": "fixed_tested_browser_exercised_2026-11-25_gst_regressions_pending"
+    },
+    {
+      "id": "P0-6",
+      "item": "shift/store cash attribution",
+      "status": "fixed_tested_browser_partially_exercised_2026-11-25"
+    },
+    {
+      "id": "NEW-1",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-2",
+      "item": "exchange accounting",
+      "status": "open_deferred_adr",
+      "ref": "C4_ADR_007_Exchange_As_Return_Plus_Sale.md"
+    },
+    {
+      "id": "NEW-3",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-4",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-5",
+      "status": "fixed_tested_http_tested"
+    },
+    {
+      "id": "NEW-6",
+      "item": "DashboardController 403 for StoreManager/Cashier; voided sales counted in dashboard KPIs",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-7",
+      "item": "DamagedStock approval-token issuer missing; DisposeStock_Handler did not verify payload hash",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-8",
+      "item": "Sidebar Reports section shown to every role despite ReportsController being RequireOwner",
+      "status": "fixed_typechecked_browser_validation_pending"
+    },
+    {
+      "id": "NEW-9",
+      "item": "customer-balances CSV export missing UnagedBalance column",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "NEW-10",
+      "item": "CS0108 warning and NU1903 Microsoft.OpenApi advisory",
+      "status": "fixed_tested"
+    },
+    {
+      "id": "SEC-3",
+      "item": "hard-coded dev DB password",
+      "status": "working_tree_fixed_history_open_owner_decision"
+    },
+    {
+      "id": "EVID-1",
+      "status": "resolved_not_root_caused"
+    }
+  ],
+  "reviewFollowUps": [
+    {
+      "id": "P0-B",
+      "item": "GST-independent sale detail and void",
+      "status": "partially_source_reviewed_explicit_void_regression_tests_pending",
+      "notes": "Source inspection found no direct active GST configuration dependency in sale-detail and void handlers. Historical invoice snapshot tests cover absent/replaced GST configuration for invoice reads, but explicit void regression tests for absent and replaced active GST configuration remain outstanding."
+    },
+    {
+      "id": "P0-A",
+      "item": "full operational UI walkthrough",
+      "status": "partially_completed",
+      "notes": "Limited browser walkthrough Parts 0-8 completed on 25 Nov. Purchasing, receipts/bills, customer credit/collections, damaged stock, cash movements, reopen, and full failure/recovery scenarios remain outstanding."
+    },
+    {
+      "id": "REFUND-UNKNOWN",
+      "item": "older Unknown refund manager-resolution workflow",
+      "status": "resolved_pending_maintainer_acceptance",
+      "notes": "Manager-facing resolution UI located in frontend/boutiquepos-web/src/pages/returns/ReturnDetailPage.tsx. Walkthrough Unknown refund resolved to Failed through the application on 24 Nov 2026."
+    },
+    {
+      "id": "REPORT-DEFINITIONS",
+      "item": "pending-return and Payment Mode Split semantics",
+      "status": "maintainer_review_required",
+      "notes": "The report deducted a Pending return of 418.95 from net sales and displayed 3778.95 cash in Payment Mode Split. Confirm intended definitions."
+    },
+    {
+      "id": "SHIFT-AUTH",
+      "item": "shift-close ownership authorization",
+      "status": "maintainer_source_review_and_test_required",
+      "notes": "Potential ownership check gap identified by source review. No cross-user close attempt was performed; not a confirmed exploit."
+    }
+  ],
+  "requiredDeliverables": {
+    "regressionTests": "historical_run_11_backend_360_of_360; separate_targeted_run_21_of_21",
+    "defectDispositions": "recorded_in_C4_DEFECT_REGISTER_with_follow_ups_open",
+    "handoverDocs": "component_documents_updated; manifest_reconciled_2026-11-25",
+    "httpLevelSecurityTests": "historical_VAL-SEC-01_02_12_of_12_representative_probes",
+    "authenticatedUiWalkthrough": "limited_parts_0_to_8_completed_2026-11-25; original_full_operational_scope_not_met",
+    "sectionCShopkeeperScreens": "built_typechecked; browser_validation_pending_for_six_screens"
+  },
+  "walkthroughEvidence2026-11-25": {
+    "status": "limited_walkthrough_completed_with_qualifications",
+    "parts": "0-8",
+    "priceOverride": "Manager-approved price override from 1500 to 1200 exercised; invoice INV/26-27/0007.",
+    "saleVoid": "INV/26-27/0007 voided through browser; UI confirmed 1344 cash hand-back; database void audit and stock restoration verified.",
+    "secondSale": "Invoice INV/26-27/0008; sale amount 1680 plus 180 GST; sale ID f59f8950-40ee-4f80-8bae-c632ffbd73b1.",
+    "returnAndRefund": "Return a06a995a-c64c-4617-aa44-4454e9b8835c completed; cash refund 1680 recorded and confirmed in app/database. Physical cash handover not independently verified.",
+    "shift": "Cashier shift closed with simulated 500 count matching expected cash. Separate Owner shift remains open.",
+    "salesReport": "UI totals reconciled with tenant-scoped invoice/return records for exercised scope. Pending-return deduction and Payment Mode Split definitions need maintainer confirmation.",
+    "limitations": [
+      "Older walkthrough Unknown refund resolved to Failed through the application on 24 Nov 2026 (demo data, no audit row).",
+      "Cashier return-limit exception path was not independently verified.",
+      "Six Section C screens remain without browser validation.",
+      "Physical cash count and physical refund handover were not independently verified.",
+      "Full P0-A operational workflow scope remains incomplete."
+    ]
+  },
+  "openItems": [
+    "P0-A: remaining operational UI workflows and failure/recovery scenarios require validation.",
+    "P0-B: explicit absent/replaced GST configuration sale-void regression tests and runtime verification remain pending.",
+    "Older Unknown refund: manager-facing resolution UI and maintainer workflow remain pending.",
+    "P0-D / NEW-2: exchange accounting remains deferred under ADR 007.",
+    "P1-E: distinguish recorded adjustments, physical cash paid, and electronic refunds requiring manual settlement.",
+    "P1-F / SEC-3: Git history still contains the development password; repository owner decision on rotation/invalidation and history cleanup is required.",
+    "Sales report: confirm Pending return effect on net sales and Payment Mode Split calculation.",
+    "Shift close: maintainer review of shift ownership authorization and an appropriate test required.",
+    "NEW-8 and Section C: browser validation of six Section C screens remains pending.",
+    "Complete VAL-TRADE-03..08, VAL-REPORT-01..04 and VAL-SEC-01..02 evidence matrix with explicit dispositions.",
+    "The c4-walkthrough tenant data is intentionally retained in boutiquepos_c1; do not clean up without explicit approval.",
+    "Formal reviewer approval of C4 has not been granted."
+  ],
+  "disclosedCoverageGaps": [
+    "VoidSale store-credit re-issue path: covered by Void_StoreCreditSale_ReissuesRedeemedCredit (passed)",
+    "VoidSale credit_already_collected refusal path: covered by Void_WhenCustomerCreditHasBeenCollected_IsRefused (passed)",
+    "Customer purchase history hides voided sales rather than marking them VOID",
+    "Thermal receipt reprint does not print VOID",
+    "ProcessExchange is not shift-aware (tracked under NEW-2/ADR 007)",
+    "VAL-SEC-01/02 is a representative probe set (12 tests), not an exhaustive endpoint matrix"
+  ],
+  "decision": {
+    "c4FeatureDevelopmentClosed": true,
+    "c4ApprovedForClosure": "Feature development closed by maintainer 10 Dec 2026; baseline accepted in principle subject to sanitized final handover",
+    "c5MayProceed": "No further development against identified gaps without specific authorization (maintainer 10 Dec 2026)",
+    "reason": "See maintainerDecision2026-12-10 and docs/c4/gap-analysis/."
+  },
+  "repomixSnapshot": {
+    "file": "C4_2026-11-25_repomix.xml",
+    "generatedAt": "2026-11-25",
+    "branch": "phase-c4-costing",
+    "commit": "7d08f1f2bc0a0f78b77df56dd726fb2451aa91e0",
+    "characters": 13206581,
+    "sizeBytes": 13247426,
+    "sha256": "E61D44750147B8F30EBD7C97257EDFF2477F02B8CDEDCDE95BFE6425911EB57B",
+    "gitDiffsIncluded": true,
+    "securityScan": "No suspicious files detected",
+    "xmlValidation": "passed",
+    "excluded": [
+      "appsettings*.json",
+      "docker-compose.yml",
+      ".env and secret files",
+      "*.bak",
+      "*.sql",
+      "*.log",
+      "build outputs and dependencies",
+      "previous Repomix snapshots",
+      "C4_HANDOVER_MANIFEST.json (supplied separately)"
+    ],
+    "requiredC4DocumentsAndRecoveryTestVerified": true
+  },
+  "currentValidation2026-11-25": {
+    "backendFullSuite": {
+      "passed": 378,
+      "failed": 0,
+      "skipped": 0
+    },
+    "frontendVitest": {
+      "passed": 79,
+      "failed": 0
+    },
+    "frontendTypecheck": "passed",
+    "frontendProductionBuild": "passed_with_non_blocking_deprecation_and_chunk_size_warnings",
+    "whitespaceCheck": "passed_using_core.whitespace=cr-at-eol",
+    "note": "These are the latest validation results from 25 Nov 2026. They supersede the historical 19 Nov figures for current status; historical results above are retained as historical evidence."
+  },
+  "reconciliation2026-12-03": {
+    "generatedBy": "Claude session - administrative evidence reconciliation only; no application or test code changes",
+    "headCommit": "d00fb9fadfa5a741454c53aea80263a41b16533e",
+    "headCommitDate": "2026-11-27",
+    "headCommitSubject": "fix(c4): guard refund attempt ownership and recovery overlap",
+    "uncommittedWorkingTreeChanges": {
+      "note": "NOT part of HEAD above; uncommitted at the time of this reconciliation entry",
+      "filesChanged": 15,
+      "insertions": 4038,
+      "deletions": 1585,
+      "productionFiles": [
+        "backend/BoutiquePOS.API/Controllers/ShiftsController.cs",
+        "backend/BoutiquePOS.Application/Common/Shifts/ShiftGuard.cs",
+        "backend/BoutiquePOS.Application/Features/Reconciliation/Daily/DailyReconciliationService.cs",
+        "backend/BoutiquePOS.Application/Features/Returns/ProcessExchange/ProcessExchange_Handler.cs",
+        "backend/BoutiquePOS.Application/Features/Shifts/Close/CloseShift_Handler.cs",
+        "backend/BoutiquePOS.Application/Features/Shifts/RecordCashMovement/RecordCashMovement_Handler.cs"
+      ],
+      "testFiles": [
+        "backend/BoutiquePOS.Tests/C4_P0C_RefundRecoveryTests.cs",
+        "backend/BoutiquePOS.Tests/C4_P0_ReturnRefund_Tests.cs",
+        "backend/BoutiquePOS.Tests/C4_ValSec_HttpAuthorizationAndTenantIsolation_Tests.cs",
+        "backend/BoutiquePOS.Tests/CloseShift_Tests.cs",
+        "backend/BoutiquePOS.Tests/DailyReconciliation_Tests.cs",
+        "backend/BoutiquePOS.Tests/ProcessExchange_SettlementTests.cs",
+        "backend/BoutiquePOS.Tests/RecordCashMovement_Tests.cs"
+      ],
+      "frontendFiles": [
+        "frontend/boutiquepos-web/src/components/returns/ExchangeProductPicker.tsx",
+        "frontend/boutiquepos-web/src/pages/returns/ProcessExchangePage.tsx"
+      ]
+    },
+    "a02F01_HttpAuthorizationCorrection": {
+      "status": "present_in_working_tree_uncommitted",
+      "executionStatus": "inspected_and_source_traced_only_not_independently_executed_this_engagement",
+      "productionFix": "ShiftsController.FromResult<T> maps shift_close_forbidden/cash_movement_forbidden to HTTP 403; all other failure codes remain 400",
+      "tests": "C4_ValSec_HttpAuthorizationAndTenantIsolation_Tests.cs: 5 scenarios - cashier cannot close/record-cash-movement on another cashier's shift with no DB/audit side effects, manager can do both, tenant isolation holds for manager actions, unrelated 400 validation paths remain pinned"
+    },
+    "a02F02_AtomicAuditPersistence": {
+      "status": "present_in_working_tree_uncommitted",
+      "executionStatus": "inspected_and_source_traced_only_not_independently_executed_this_engagement",
+      "productionFix": "CloseShift_Handler.cs and RecordCashMovement_Handler.cs call AuditLogService.LogInTransaction before SaveChangesAsync, replacing the prior post-commit LogAsync call",
+      "tests": "CloseShift_Tests.cs / RecordCashMovement_Tests.cs: a SaveChangesInterceptor forces the audit insert to fail and the whole financial operation is confirmed to roll back with it; a separate success-path test confirms correct actor/entity audit detail"
+    },
+    "a03_ExchangeAccounting": {
+      "status": "implemented_in_working_tree_uncommitted",
+      "rollbackGapTest": {
+        "name": "Concurrent_TwoExchanges_OneUnitReplacementStock_LoserRollsBackReturnLegEntirely",
+        "file": "backend/BoutiquePOS.Tests/ProcessExchange_SettlementTests.cs",
+        "executionStatus": "LOCALLY EXECUTED by the repo owner against boutiquepos_c1",
+        "result": "Total 1, Passed 1, Failed 0, Skipped 0; test duration 14.2 seconds; build succeeded with 16 warnings",
+        "note": "This is the only item in this reconciliation entry confirmed by an actual local test run; a02F01, a02F02 and the rest of A03 above were source-inspected only in this engagement"
+      }
+    },
+    "p0C_SyntheticManagerUiEvidence": {
+      "status": "reused_existing_evidence_no_new_demonstration_performed",
+      "source": "docs/c4/C4_VALIDATION_RESULTS.md, section 'P0-C final evidence (26 Nov 2026, update)'",
+      "historicalRecordUnchanged": "The 24 Nov 2026 walkthrough reservation 48cc3cc8-bd1d-4323-be2f-13ddee2e4282 is preserved verbatim and was not altered by this reconciliation entry"
+    },
+    "repomixSnapshotDiscrepancy": {
+      "maintainerCitedFile": "C4_2026-11-30_P0C_A02_repomix.xml",
+      "maintainerCitedFileCount": 945,
+      "foundInRepoHistoryOrWorkingTree": false,
+      "nearestExistingSnapshot": {
+        "file": "C4_2026-12-02_A02-validation_repomix.xml",
+        "fileCount": 944,
+        "note": "Untracked (gitignored), different filename and date than the one the maintainer cited"
+      },
+      "resolution": "Not resolved. Disclosed here for the repo owner/maintainer to reconcile; this session did not guess which snapshot the maintainer actually reviewed."
+    },
+    "newRepomixSnapshot": {
+      "file": "C4_2026-12-03_A02-A03-handover_repomix.xml",
+      "generatedAt": "2026-12-03",
+      "generatedFrom": "current working tree (HEAD d00fb9f plus the 15-file uncommitted diff described above), NOT HEAD alone",
+      "fileCount": 949,
+      "sizeBytes": 8869570,
+      "sha256": "d8a8c706ce68112aa9a8f808b45e71aa87a4b4ad02e9dd535b7e7ee5dcd39b8e",
+      "securityScan": "No suspicious files detected (repomix built-in check)",
+      "excluded": [
+        "appsettings*.json",
+        "docker-compose.yml",
+        ".env and secret files",
+        "*.bak and *.bak.*",
+        "*.sql",
+        "*.log",
+        "build outputs and dependencies (bin/obj/node_modules)",
+        "previous Repomix snapshots",
+        "docs/c4/C4_HANDOVER_MANIFEST.json (supplied separately)",
+        "vitest.config.ts.timestamp-* (transient build artifacts; added beyond the prior snapshot's exclusion convention since they carry no source content)"
+      ],
+      "tracked": false
+    },
+    "c4AcceptanceStatus": "UNCHANGED by this entry - administrative evidence/documentation reconciliation only. Does not claim maintainer acceptance or C4 closure."
+  },
+  "reconciliation2026-12-04": {
+    "generatedBy": "Claude session - A03 idempotency defect fix, outstanding-item reconciliation, documentation; no dotnet/PostgreSQL access available in this engagement",
+    "headCommit": "f9f6429",
+    "headCommitSubject": "docs(c4): reconcile evidence index, defect register, review/closure and handover manifest against current source identity",
+    "uncommittedWorkingTreeChangesAtStartOfThisSession": {
+      "note": "A03 settlement rewrite, test rewrite, and idempotency fix from this and the prior session, not yet committed",
+      "productionFiles": [
+        "backend/BoutiquePOS.API/Controllers/ReturnsController.cs",
+        "backend/BoutiquePOS.Application/Features/Returns/GetReturnById/GetReturnById_Handler.cs",
+        "backend/BoutiquePOS.Application/Features/Returns/ProcessExchange/ProcessExchange_Handler.cs",
+        "backend/BoutiquePOS.Domain/Entities/Returns/RefundReservation.cs",
+        "backend/BoutiquePOS.Infrastructure/Migrations/BoutiqueDbContextModelSnapshot.cs",
+        "backend/BoutiquePOS.Infrastructure/Persistence/Configurations/Returns/RefundReservationConfiguration.cs",
+        "frontend/boutiquepos-web/src/pages/returns/ReturnDetailPage.tsx",
+        "frontend/boutiquepos-web/src/types/returns.ts"
+      ],
+      "testFiles": [
+        "backend/BoutiquePOS.Tests/ProcessExchange_SettlementTests.cs"
+      ],
+      "docsFiles": [
+        "docs/c4/C4_ADR_002_Refund_Reservation_Model.md",
+        "docs/c4/C4_REVIEW_AND_CLOSURE.md",
+        "docs/c4/C4_EVIDENCE_INDEX.md",
+        "docs/c4/C4_HANDOVER_MANIFEST.json"
+      ],
+      "noteOnOtherModifiedFiles": "git status also shows C4_P0C_RefundRecoveryTests.cs and C4_P0_ReturnRefund_Tests.cs modified; these diffs do not reference AllocationKind or anything A03-related and were not touched in this engagement - flagged for the repo owner to review separately, not re-explained or re-verified here."
+    },
+    "a03ProcessExchangeIdempotency": {
+      "defectFound": "ProcessExchange_Handler never wrote its response back into the claimed posted_operations row after a successful posting (ResponseJson stayed empty), unlike CompleteSale_Handler's working pattern.",
+      "fix": "Build the response, UPDATE posted_operations.ResponseJson in the same transaction, then SaveChanges/Commit - mirrors CompleteSale_Handler exactly.",
+      "localTestResult": "Repo owner reports 20/20 ProcessExchange_SettlementTests passing after the fix (not independently executed in this engagement)."
+    },
+    "outstandingItemReclassification": {
+      "item8ShiftCloseAuthorization": "Reclassified Closed - fixed & tested. Already implemented and tested in commit d334d8c; the review-and-closure document's own list was stale on this point.",
+      "item5P1ERefundAccountingDistinctions": "Documentation gap closed (ADR 002 addendum added); code-level behavior was already correct and unchanged.",
+      "item7SalesReportDefinitions": "Facts established, not yet an owner decision: Pending returns do reduce NetSales pre-completion; Payment Mode Split is gross sale-side receipts only. Behavior not changed.",
+      "itemsStillBlocked": "Items 1/3/9 (P0-A, Unknown-refund UI, NEW-8) need the backend API and frontend dev server running on the repo owner's machine - localhost:5173 was unreachable via the built-in browser this session. Items 2, 6, 11 unchanged."
+    },
+    "decisionUnchanged": "C4 is still NOT approved for closure; C5 remains blocked. See decision above and the 04 December 2026 section of C4_REVIEW_AND_CLOSURE.md for full detail."
+  },
+  "reconciliation2026-12-07": {
+    "generatedBy": "Claude session - A04/A05 traceability per maintainer-email authorization, test-fixture defect fix, documentation; no dotnet/PostgreSQL access available in this engagement",
+    "headCommit": "a5d7767",
+    "headCommitSubject": "fix(c4): test-fixture bug in A05 GST-replacement void regression test",
+    "a04Traceability": {
+      "maintainerLabel": "server-authoritative quotation and UI consistency",
+      "foundInDocs": false,
+      "tracedTo": "ProcessExchangePage.tsx's client-side preview of the replacement grand total (G) via calculateSale(), whose own header comment documents that a stale preview can surface a reconciliation error on submit (e.g. price changed between preview and submit).",
+      "serverBehaviorVerified": "ProcessExchange_Handler recomputes the replacement grand total fresh from the replacement variant's current database row on every request and rejects a no-longer-reconciling client tender via PaymentValidator.GetReconciliationError - already correct; no regression test existed for it before this engagement.",
+      "testAdded": "StalePreviewPrice_ServerRecomputesG_RejectsNoLongerReconcilingTender (ProcessExchange_SettlementTests.cs)",
+      "commit": "0e0810f"
+    },
+    "a05Traceability": {
+      "maintainerLabel": "historical GST configuration and void regression",
+      "foundInDocs": true,
+      "mapsToRealItem": "Outstanding item 2 / P0-B",
+      "sourceInspection": "VoidSale_Handler.cs never queries GstConfigurations; reads only the sale's own posted snapshot (GrandTotal, UnitCostSnapshot).",
+      "testsAdded": [
+        "Void_WhenNoActiveGstConfigurationExists_StillReversesCorrectly",
+        "Void_AfterActiveGstConfigurationReplaced_UsesSaleSnapshot_NotNewConfig"
+      ],
+      "commit": "0e0810f",
+      "testFixtureDefectFound": "The second test mutated a GstConfiguration entity after a shared seeding helper's trailing ChangeTracker.Clear() had already detached it, so the mutation never persisted. EF Core test-sequencing bug, not an application defect - the handler's correctness was already proven by this same test's other (passing) assertions.",
+      "testFixtureFixCommit": "a5d7767"
+    },
+    "userVerifiedTestResult": {
+      "reportedBy": "repo owner, local run, 07 December 2026",
+      "result": "32/32 passing, 0 failures, 0 skips",
+      "build": "succeeded, 20 pre-existing warnings",
+      "scope": "combined test suite - first evidence in this engagement covering the full combined suite rather than one focused subset"
+    },
+    "outstandingItemReclassification": {
+      "item2P0BRuntimeVerification": "Reclassified Closed - tests added (commit 0e0810f) and the repo owner's own local run confirms they, and the rest of the combined suite, pass.",
+      "item4P0DExchangeAccounting": "Reclassified Partially closed, not fully Closed. Previously 'substantially closed pending the owner's own test confirmation'; that confirmation is now in hand for the backend settlement and idempotency logic via the 32/32 combined result (full ProcessExchange_SettlementTests suite - A03 settlement + idempotency - plus the new A04 regression). This item's own original definition requires validation of the complete linked return-plus-new-sale workflow, which is broader than backend test coverage and needs integrated/UI-level acceptance evidence not provided by this backend-only test run - blocked for the same reason as items 1, 3, and 9 (frontend dev server unreachable in this engagement).",
+      "itemsUnchangedFromDec04": "Items 1, 3, 9 remain blocked (frontend/browser access not available in this engagement). Items 6, 11 remain explicit owner decisions, untouched. Item 7 remains facts-only, not an owner decision made. Item 10 is advanced by this entry but not claimed complete - the validation matrix (VAL-TRADE-03..08, VAL-REPORT-01..04) has not been separately re-walked against this combined result."
+    },
+    "a06ThroughA12Disposition": "Searched across all tracked C4 documentation (defect register, ADRs, closure records) for any identifier A06 through A12 under any description. None found. Per the maintainer's explicit instruction not to invent requirements or implementation tasks for these, none were created. Recorded as undefined, pending the maintainer's own clarification of what, if anything, these labels are meant to map to.",
+    "decisionUnchanged": "C4 is still NOT approved for closure; C5 remains blocked. Full C4 acceptance or closure is not being claimed by this entry. See the 07 December 2026 section of C4_REVIEW_AND_CLOSURE.md for full detail."
+  },
+  "reconciliation2026-12-08": {
+    "generatedBy": "Claude session - Step 2 HTTP workflow test authoring (six new HTTP-level tests across Daily Reconciliation, Damaged Stock, Customer Balances CSV, all nine Reports endpoints, UPI refund confirmation, Exchange idempotency), multi-round scope review, two test-fixture defect fixes; no dotnet/PostgreSQL access available in this engagement",
+    "headCommit": "a5d7767",
+    "headCommitSubject": "fix(c4): test-fixture bug in A05 GST-replacement void regression test",
+    "newTestFile": {
+      "path": "backend/BoutiquePOS.Tests/C4_Step2_HttpWorkflow_Tests.cs",
+      "status": "uncommitted, untracked - not staged or committed in this engagement",
+      "testsAdded": [
+        "DailyReconciliation_IsTenantScoped_RegardlessOfSuppliedStoreId",
+        "DamagedStock_ApprovalTokenAndDisposal_FullHttpRoundTrip",
+        "CustomerBalancesCsv_BomHeadersFormulaNeutralization_AndTenantIsolation",
+        "Reports_RequireOwner_AndAreTenantIsolated_AcrossAllNineEndpoints",
+        "ConfirmUpiRefund_RoleAndWorkflow_FailedRequestLeavesTransactionUnchanged",
+        "ProcessExchange_Http_IdempotentReplay_And_ConflictOnChangedPayload"
+      ]
+    },
+    "testFixtureDefectsFoundAndFixedBeforeVerification": [
+      {
+        "defect": "ReadFromJsonAsync<T>() calls used no JsonSerializerOptions, so System.Text.Json's default numeric enum handling could not parse the server's string-serialized enums (global JsonStringEnumConverter in Program.cs), throwing JsonException before any assertion ran. Affected the Exchange and UPI tests.",
+        "fix": "Added a shared private static JsonSerializerOptions (JsonSerializerDefaults.Web + JsonStringEnumConverter) and passed it to every ReadFromJsonAsync<T>() call in the file."
+      },
+      {
+        "defect": "Encoding.UTF8.GetString(bytes) does not strip a leading UTF-8 BOM (unlike StreamReader/File.ReadAllText), leaving U+FEFF as the first character of the decoded Customer Balances CSV text and failing the header-line equality assertion.",
+        "fix": "Added .TrimStart('\\uFEFF') after decoding, before taking the first line."
+      }
+    ],
+    "userVerifiedTestResult": {
+      "reportedBy": "repo owner, local run, 08 December 2026",
+      "newHttpWorkflowTests": "6/6 passing",
+      "fullBackendRegression": "453/453 passing, 0 failed, 0 skipped",
+      "build": "succeeded"
+    },
+    "frontendResultCarriedOverNotReverified": {
+      "source": "Reported at the Step 2 handoff (Antigravity session relayed into this chat); relayed here, not independently run or verified in this engagement",
+      "vitest": "111/111 reported",
+      "typeScriptCheck": "reported passed",
+      "productionBuild": "reported passed",
+      "discrepancyDisclosed": "This pack's own last directly-recorded frontend figure is 79/79 (19 Nov 2026, testSummary.frontendVitest above), itself flagged there as not re-verified against subsequent Sidebar/MyShiftPage/report-page changes. The 111/111 figure has not been reconciled against that 79/79 figure or re-run in this engagement."
+    },
+    "outstandingItemImpact": {
+      "item4P0DExchangeAccounting": "Unchanged - remains Partially closed. The new Exchange HTTP idempotency test adds API-level evidence but does not provide the integrated return-plus-new-sale workflow validation item 4's own definition still requires.",
+      "item9New8ReportsSidebarAuthorization": "Backend evidence strengthened - the new Reports test HTTP-verifies RequireOwner and tenant isolation across all nine report endpoints (previously only Sales was HTTP-tested). Browser/UI validation of the Sidebar gate itself remains outstanding, unchanged.",
+      "item10EvidenceHandoverReconciliation": "Advanced further by this entry (probe set expanded by six tests); the validation matrix (VAL-TRADE-03..08, VAL-REPORT-01..04) has still not been separately re-walked line by line against this result.",
+      "itemsUnchanged": "Items 1, 2, 3, 5, 6, 7, 8, 11 are unaffected by this entry and remain exactly as classified on 07 December."
+    },
+    "decisionUnchanged": "C4 is still NOT approved for closure; C5 remains blocked. See the 08 December 2026 section of C4_REVIEW_AND_CLOSURE.md for full detail."
+  },
+  "maintainerDecision2026-12-10": {
+    "title": "C4 - Final Development Closure, Known-Gap Acceptance and Baseline Handover",
+    "c4FeatureDevelopment": "CLOSED",
+    "g01ToG05": "ACCEPTED_AS_SUBMITTED",
+    "goldenShopDay": "ACCEPTED_AS_SUBMITTED_EVIDENCE",
+    "furtherFeatureOrArchitecture": "NOT_AUTHORIZED",
+    "nonblockingFindings": "ACCEPTED_FOR_DOCUMENTED_DEFERRAL",
+    "gapPreservation": "MANDATORY",
+    "reusableBaseline": "ACCEPTED_IN_PRINCIPLE_SUBJECT_TO_SANITIZED_FINAL_HANDOVER",
+    "productionRelease": "SUBJECT_TO_OUTSTANDING_FINANCIAL_SECURITY_DEPLOYMENT_QUALIFICATION",
+    "historyRewrite": "NOT_AUTHORIZED_WITHOUT_SEPARATE_AUTHORIZATION"
+  },
+  "finalBaseline2026-12-10": {
+    "branch": "phase-c4-costing",
+    "testedCodeCommit": "3ec1e6bfed4ac4bdf98be8bb1aa9231ec73f0d44",
+    "testedCodeCommitNote": "Later commits change documentation only; no application or test code.",
+    "finalBaselineCommit": "stated in the final baseline handover confirmation (a file cannot record the commit that contains it)",
+    "testResultsOnTestedCodeCommit": {
+      "backendFullSuite": "491/491 passed",
+      "frontendTypecheck": "tsc --noEmit clean",
+      "frontendVitest": "17 files / 128 tests passed",
+      "migrationsFromEmptyDatabase": "43/43 applied",
+      "frontendProductionBuild": "passed 10 Dec 2026 (vite v8.0.16, 219 modules, 840 ms; JS 796.20 kB / gzip 181.28 kB; non-blocking >500 kB chunk warning)"
+    },
+    "previousSubmission": {
+      "docsCommit": "69b404b",
+      "repomix": "C4_2026-12-10_final_repomix.xml",
+      "fileCount": 992,
+      "sha256": "12102E13FE88BC0302C1229D43F977D29DAFF87A19F92421D52CE02A9176B907",
+      "status": "superseded by the sanitized final baseline Repomix"
+    },
+    "finalRepomix": "regenerated from the final baseline commit; file count, size, SHA-256 and coverage in the handover confirmation",
+    "gapAnalysisFolder": "docs/c4/gap-analysis/ (authoritative current register GAP_REGISTER.csv; historical C4_GAP_ANALYSIS_REGISTER.md preserved)",
+    "sec3Status": "Sanitisation done: tracked configuration holds placeholder values only (real values in user-secrets since C1). Rotation confirmed 10 Dec 2026: the current database password and JWT secret occur 0 times in the full Git history. History remediation not performed (no authorization): pre-C1 values (no longer valid) and a C2 database backup (SEC-4) remain in the shared history. No secret values recorded in documents.",
+    "cleanBranchCopies": "10 Dec 2026: C0-C3 pushed as cleaned branch copies (main, phase-c1-transaction-core, phase-c2-standalone-runtime, phase-c3-cashier-workflows, phase-c3-review-corrections): code and design documents only; build output, discussion documents, backups and secret values removed; no existing ref overwritten.",
+    "releaseBlockers": [
+      "G-19",
+      "G-20 / VAL-TRADE-06-R",
+      "SEC-3",
+      "SEC-4"
+    ],
+    "pendingMandatoryValidation": [
+      "VAL-TRADE-07",
+      "VAL-REPORT-02-R",
+      "EVID-01"
+    ]
+  }
+}

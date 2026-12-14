@@ -1,0 +1,79 @@
+namespace BoutiquePOS.Domain.Enums;
+
+public enum AuditAction
+{
+    // Phase 7 ? GST & Tax
+    GstConfigurationCreated = 1,
+    GstConfigurationUpdated = 2,
+    HsnCodeCreated          = 3,
+    HsnCodeUpdated          = 4,
+    ProductTaxMappingSet    = 5,
+
+    // Phase 3 ? Billing
+    InvoiceGenerated        = 10,
+    InvoicePrinted          = 11,
+    InvoiceReprinted        = 12,
+
+    // Phase 2 ? Inventory
+    StockEntryAdded         = 20,
+    StockAdjusted           = 21,
+
+    // Phase 5 ? Returns
+    SaleReturn              = 30,
+    ExchangeProcessed       = 31,
+    RefundRecorded          = 32,
+
+    // Phase 0 ? Auth
+    UserLoggedIn            = 40,
+    UserRegistered          = 41,
+
+    // Phase 8 ? Supplier Management
+    SupplierCreated         = 50,
+    SupplierUpdated         = 51,
+    SupplierDeactivated     = 52,
+
+    // Phase 9 ? Purchase Orders
+    PurchaseOrderCreated    = 60,
+    PurchaseOrderUpdated    = 61,
+    PurchaseOrderSubmitted  = 62,
+    PurchaseOrderApproved   = 63,
+    PurchaseOrderCancelled  = 64,
+    PurchaseOrderClosed     = 65,
+    GoodsReceiptPosted      = 66,
+
+    // C4 Phase D - Customer Credit
+    CreditLimitRequested    = 70,
+    CreditLimitApproved     = 71,
+    CreditLimitRejected     = 72,
+    CreditLimitExpired      = 73,
+
+    // C4 Phase D - Collections
+    CollectionRecorded      = 74,
+    CollectionReversed      = 75,
+
+    // C4 Phase E - Shop Configuration
+    ShopConfigurationCreated = 80,
+    ShopConfigurationUpdated = 81,
+
+    // C4 Phase E - Shifts
+    ShiftOpened = 90,
+    CashMovementRecorded = 91,
+    ShiftClosed = 92,
+    ShiftReopened = 93,
+
+    // C4 P0-5 - price override (DEC-06 #2)
+    SalePriceOverridden = 100,
+
+    // C4 P0-5 - posted-sale void (DEC-06 #7)
+    SaleVoided = 101,
+
+    // C4 P0-C - manager resolution of an Unknown refund reservation
+    RefundReservationResolved = 102,
+
+    // C4 final run, G-01 - customer opening due (stored as int; appended, no migration)
+    CustomerOpeningBalancePosted   = 103,
+    CustomerOpeningBalanceReversed = 104,
+
+    // C4 final run, G-04 - purchase return posted with manager approval
+    PurchaseReturnPosted = 105,
+}

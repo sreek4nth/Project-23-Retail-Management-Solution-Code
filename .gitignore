@@ -1,0 +1,74 @@
+# Build output
+**/bin/
+**/obj/
+**/out/
+
+# Node
+**/node_modules/
+**/dist/
+**/.vite/
+
+# Repomix outputs (regenerated per phase, not committed)
+**/repomix-output.xml
+C0_*_repomix.xml
+C1_*_repomix.xml
+
+# OS cruft
+**/*.lnk
+**/Thumbs.db
+**/.DS_Store
+
+# Local secrets — never commit
+**/appsettings.Local.json
+**/appsettings.Development.json
+**/*.user
+**/*.pfx
+**/.env
+
+# Temp working files
+c1-diff-*.txt
+
+# C2 backups (contain real data - do not commit)
+backups/
+
+# C3 phase artifacts (generated for reviewer, not source)
+C3_*_repomix.xml
+C4_entry_C3source_*.xml
+
+# C4 Phase C backup dumps (regenerated as needed, not committed)
+*.dump
+
+# C4 phase artifacts (generated for reviewer, not source)
+C4_*_repomix.xml
+
+# Scratch, log and diagnostic files
+*.log
+*.sql
+!docs/c4/*.sql
+backend/*.txt
+backend/*.log
+backend/*.sql
+frontend/boutiquepos-web/*.txt
+
+# C4 final run (10 Dec 2026) - working leftovers, never source (clean architecture: only
+# backend/, frontend/, docs/ and project files are committed)
+*.bak
+*.bak.*
+*.before-*
+**/TestResults/
+*.trx
+scratch/
+walkthrough-backups/
+* - Copy.*
+# one-off helper scripts used during C4 edits
+/a0*_*.py
+backend/BoutiquePOS.Tests/*.py
+# repomix outputs of any phase (regenerated per phase, shared separately)
+C2_*_repomix.xml
+*_repomix.xml
+*_repomix
+# vite/vitest temporary config bundles
+*.timestamp-*.mjs
+# keep real scripts and historical phase snapshots that live under docs/
+!docs/c4/scripts/*.sql
+!docs/**/*_repomix.xml
