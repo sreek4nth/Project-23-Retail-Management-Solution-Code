@@ -5,7 +5,10 @@ using BoutiquePOS.Domain.Interfaces;
 using BoutiquePOS.Infrastructure;
 using BoutiquePOS.Infrastructure.Integrations;
 using BoutiquePOS.Infrastructure.MultiTenancy;
+using BoutiquePOS.API.Health;
+using BoutiquePOS.API.Middleware;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi;
 
@@ -76,7 +79,40 @@ builder.Services.AddCors(options =>
     });
 });
 
+// W1 A2: injectable readiness dependency check.
+builder.Services.AddScoped<IReadinessProbe, DatabaseReadinessProbe>();
+
+// W1 A4: honour X-Forwarded-For / X-Forwarded-Proto only from explicitly trusted proxies
+// (configuration ForwardedHeaders:KnownProxies, comma-separated IP addresses). Off when empty.
+var trustedProxies = new List<System.Net.IPAddress>();
+foreach (var entry in (builder.Configuration["ForwardedHeaders:KnownProxies"] ?? string.Empty)
+             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+{
+    if (!System.Net.IPAddress.TryParse(entry, out var proxyAddress))
+        throw new InvalidOperationException("ForwardedHeaders:KnownProxies contains an entry that is not an IP address.");
+    trustedProxies.Add(proxyAddress);
+}
+if (trustedProxies.Count > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownProxies.Clear();
+        foreach (var proxyAddress in trustedProxies)
+            options.KnownProxies.Add(proxyAddress);
+    });
+}
+
 var app = builder.Build();
+
+if (trustedProxies.Count > 0)
+{
+    app.UseForwardedHeaders();
+}
+
+// W1 A3: correlation ID on every request, response and log scope (before the exception handler).
+app.UseMiddleware<CorrelationIdMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -154,11 +190,12 @@ app.MapGet("/health/live", () => Results.Ok(new
     time = DateTime.UtcNow,
 }));
 
-app.MapGet("/health/ready", async (BoutiquePOS.Infrastructure.Persistence.BoutiqueDbContext db) =>
+// W1 A2: the readiness response never contains exception details; they go to the server log only.
+app.MapGet("/health/ready", async (IReadinessProbe probe, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
 {
     try
     {
-        await db.Database.ExecuteSqlRawAsync("SELECT 1");
+        await probe.CheckAsync(cancellationToken);
         return Results.Ok(new
         {
             status = "ready",
@@ -167,14 +204,15 @@ app.MapGet("/health/ready", async (BoutiquePOS.Infrastructure.Persistence.Boutiq
             time = DateTime.UtcNow
         });
     }
-    catch (Exception ex)
+    catch (Exception ex) when (ex is not OperationCanceledException)
     {
+        loggerFactory.CreateLogger("Health.Readiness").LogWarning(ex, "Readiness check failed.");
         return Results.Json(new
         {
             status = "degraded",
             service = "BoutiquePOS API",
             database = "disconnected",
-            error = ex.Message
+            time = DateTime.UtcNow
         }, statusCode: 503);
     }
 });
