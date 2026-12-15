@@ -177,7 +177,12 @@ jobs:
 
       - name: Database port is not published
         run: |
-          docker compose port db 5432 && { echo "db port published"; exit 1; } || echo "db port not published (expected)" | tee -a ci-evidence/container/smoke.txt
+          mapped="$(docker compose port db 5432 2>/dev/null || true)"
+          echo "docker compose port db 5432 -> '${mapped}'"
+          case "$mapped" in
+            ""|":0") echo "db port not published (expected)" | tee -a ci-evidence/container/smoke.txt ;;
+            *) echo "db port published: $mapped"; exit 1 ;;
+          esac
 
       - name: Collect redacted logs and tear down
         if: always()
