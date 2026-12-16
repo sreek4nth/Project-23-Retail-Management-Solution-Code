@@ -3,9 +3,10 @@ param(
     [string]$BackupFile,
     [string]$TargetDb = "boutiquepos_c1_restoretest",
     [string]$DbUser = "postgres",
-    [string]$DbPassword = "REMOVED-CREDENTIAL"
+    [string]$DbPassword = $env:PGPASSWORD
 )
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrEmpty($DbPassword)) { throw "Set PGPASSWORD or pass -DbPassword." }
 if (-not (Test-Path $BackupFile)) {
     Write-Host "ERROR: Backup file '$BackupFile' not found." -ForegroundColor Red
     exit 1
