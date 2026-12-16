@@ -23,6 +23,9 @@ public static class DependencyInjection
                                     // W1 NR-02: per-request shop scope resolved from active grants.
         services.AddScoped<BoutiquePOS.Application.Features.Organization.IShopScopeService,
                             BoutiquePOS.Application.Features.Organization.ShopScopeService>();
+                                    // W1 NR-22: supported settings (platform defaults, types, allowed levels).
+        services.AddSingleton<BoutiquePOS.Application.Features.Settings.ISettingRegistry>(
+            BoutiquePOS.Application.Features.Settings.SettingRegistry.Default);
 
         return services;
     }
