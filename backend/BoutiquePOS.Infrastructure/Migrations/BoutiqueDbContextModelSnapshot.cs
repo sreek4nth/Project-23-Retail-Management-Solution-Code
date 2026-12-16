@@ -3292,6 +3292,62 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("SaleReturnItems");
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Settings.ConfigurationValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Key", "Level", "ScopeId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_configuration_values_current")
+                        .HasFilter("\"IsCurrent\"");
+
+                    b.HasIndex("TenantId", "Key", "Level", "ScopeId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("uq_configuration_values_version");
+
+                    b.ToTable("configuration_values", (string)null);
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Shifts.CashMovement", b =>
                 {
                     b.Property<Guid>("Id")

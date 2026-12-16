@@ -1,0 +1,93 @@
+using BoutiquePOS.Domain.Entities.Settings;
+
+namespace BoutiquePOS.Application.Features.Settings;
+
+// W1 NR-22 / ENG-01, ENG-09: the supported settings, their types, allowed levels and platform defaults.
+// Only keys listed here can be stored (no free-form configuration). Values are validated and
+// normalised before saving. Secret settings are never returned or audited in clear text.
+// Business rules that need a customer decision (rates, units, numbering, tax) are NOT added here
+// until the decision is approved.
+
+public enum SettingType
+{
+    Boolean = 1,
+    Integer = 2,
+    Text = 3,
+    Choice = 4,
+}
+
+public sealed record SettingDefinition(
+    string Key,
+    SettingType Type,
+    string DefaultValue,
+    IReadOnlySet<ConfigLevel> AllowedLevels,
+    string Description,
+    int? Min = null,
+    int? Max = null,
+    int? MaxLength = null,
+    IReadOnlyList<string>? Options = null,
+    bool IsSecret = false)
+{
+    /// <summary>Returns the normalised value, or null with an error message when invalid.</summary>
+    public (string? Value, string? Error) Normalize(string? raw)
+    {
+        var text = (raw ?? string.Empty).Trim();
+        switch (Type)
+        {
+            case SettingType.Boolean:
+                if (bool.TryParse(text, out var b)) return (b ? "true" : "false", null);
+                return (null, "Value must be true or false.");
+            case SettingType.Integer:
+                if (!int.TryParse(text, System.Globalization.NumberStyles.Integer,
+                        System.Globalization.CultureInfo.InvariantCulture, out var i))
+                    return (null, "Value must be a whole number.");
+                if (Min is { } min && i < min) return (null, $"Value must be at least {min}.");
+                if (Max is { } max && i > max) return (null, $"Value must be at most {max}.");
+                return (i.ToString(System.Globalization.CultureInfo.InvariantCulture), null);
+            case SettingType.Text:
+                if (MaxLength is { } len && text.Length > len) return (null, $"Value must be at most {len} characters.");
+                return (text, null);
+            case SettingType.Choice:
+                var match = Options?.FirstOrDefault(o => string.Equals(o, text, StringComparison.OrdinalIgnoreCase));
+                return match is null
+                    ? (null, $"Value must be one of: {string.Join(", ", Options ?? Array.Empty<string>())}.")
+                    : (match, null);
+            default:
+                return (null, "Unsupported setting type.");
+        }
+    }
+
+    public string Display(string? value) => IsSecret ? "***" : value ?? "(inherit)";
+}
+
+public interface ISettingRegistry
+{
+    IReadOnlyCollection<SettingDefinition> All { get; }
+    SettingDefinition? Find(string key);
+}
+
+public sealed class SettingRegistry : ISettingRegistry
+{
+    private static readonly IReadOnlySet<ConfigLevel> AllLevels = Enum.GetValues<ConfigLevel>().ToHashSet();
+    private static readonly IReadOnlySet<ConfigLevel> UpToCounter =
+        new HashSet<ConfigLevel> { ConfigLevel.Group, ConfigLevel.LegalEntity, ConfigLevel.Shop, ConfigLevel.Counter };
+
+    /// <summary>Default registry: neutral presentation settings only (no customer business rules yet).</summary>
+    public static SettingRegistry Default { get; } = new(new[]
+    {
+        new SettingDefinition("ui.page_size", SettingType.Integer, "25", AllLevels,
+            "Rows per page in lists.", Min: 10, Max: 200),
+        new SettingDefinition("ui.theme", SettingType.Choice, "system", AllLevels,
+            "Colour theme.", Options: new[] { "system", "light", "dark" }),
+        new SettingDefinition("receipt.footer_text", SettingType.Text, "", UpToCounter,
+            "Text printed at the bottom of receipts.", MaxLength: 200),
+    });
+
+    private readonly Dictionary<string, SettingDefinition> _byKey;
+
+    public SettingRegistry(IEnumerable<SettingDefinition> definitions) =>
+        _byKey = definitions.ToDictionary(d => d.Key, StringComparer.Ordinal);
+
+    public IReadOnlyCollection<SettingDefinition> All => _byKey.Values;
+    public SettingDefinition? Find(string key) => _byKey.GetValueOrDefault(key);
+}

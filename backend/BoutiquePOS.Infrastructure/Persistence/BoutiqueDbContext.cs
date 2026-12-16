@@ -10,6 +10,7 @@ using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Entities.Tax;
 using BoutiquePOS.Domain.Entities.Shifts;
 using BoutiquePOS.Domain.Entities.Organization;
+using BoutiquePOS.Domain.Entities.Settings;
 using BoutiquePOS.Domain.Interfaces;
 using BoutiquePOS.Infrastructure.Persistence.Configurations.Integrations;
 using BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory;
@@ -137,6 +138,9 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<Godown> Godowns => Set<Godown>();
     public DbSet<Counter> Counters => Set<Counter>();
     public DbSet<UserShopGrant> UserShopGrants => Set<UserShopGrant>();
+    
+    // W1 NR-22 - versioned configuration
+    public DbSet<ConfigurationValue> ConfigurationValues => Set<ConfigurationValue>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -320,6 +324,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Organization.GodownTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.CounterTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.UserShopGrantTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Settings.ConfigurationValueTableConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

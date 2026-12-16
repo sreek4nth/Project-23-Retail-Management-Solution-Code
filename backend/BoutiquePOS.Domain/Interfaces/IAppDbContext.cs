@@ -8,6 +8,7 @@ using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Entities.Integrations;
 using BoutiquePOS.Domain.Entities.Shifts;
 using BoutiquePOS.Domain.Entities.Organization;
+using BoutiquePOS.Domain.Entities.Settings;
 
 namespace BoutiquePOS.Domain.Interfaces;
 
@@ -114,6 +115,9 @@ public interface IAppDbContext
     DbSet<Godown>                   Godowns                  { get; }
     DbSet<Counter>                  Counters                 { get; }
     DbSet<UserShopGrant>            UserShopGrants           { get; }
+    
+    // W1 NR-22 - versioned configuration
+    DbSet<ConfigurationValue>       ConfigurationValues      { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

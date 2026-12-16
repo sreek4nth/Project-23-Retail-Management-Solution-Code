@@ -79,4 +79,7 @@ public enum AuditAction
     // W1 NR-02 - per-shop access grants (stored as int; appended, no migration)
     ShopAccessGranted = 110,
     ShopAccessRevoked = 111,
+    
+    // W1 NR-22 - versioned configuration change (before/after, secrets redacted)
+    ConfigurationChanged = 112,
 }
