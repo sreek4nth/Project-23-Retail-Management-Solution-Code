@@ -136,6 +136,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Godown> Godowns => Set<Godown>();
     public DbSet<Counter> Counters => Set<Counter>();
+    public DbSet<UserShopGrant> UserShopGrants => Set<UserShopGrant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -318,6 +319,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Organization.ShopTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.GodownTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.CounterTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.UserShopGrantTableConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

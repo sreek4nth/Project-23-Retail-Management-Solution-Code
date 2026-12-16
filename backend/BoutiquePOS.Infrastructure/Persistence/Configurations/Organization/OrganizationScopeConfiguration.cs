@@ -80,3 +80,21 @@ public class CounterTableConfiguration : IEntityTypeConfiguration<Counter>
             .HasDatabaseName("uq_counters_shop_code");
     }
 }
+
+// W1 NR-02: per-shop access grants. Capability stored as int. Lookup index on (UserId, ShopId).
+public class UserShopGrantTableConfiguration : IEntityTypeConfiguration<UserShopGrant>
+{
+    public void Configure(EntityTypeBuilder<UserShopGrant> builder)
+    {
+        builder.ToTable("user_shop_grants");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.TenantId).IsRequired();
+        builder.Property(x => x.Capability).HasConversion<int>().IsRequired();
+        builder.HasOne<Shop>()
+            .WithMany()
+            .HasForeignKey(x => x.ShopId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.UserId, x.ShopId })
+            .HasDatabaseName("ix_user_shop_grants_user_shop");
+    }
+}

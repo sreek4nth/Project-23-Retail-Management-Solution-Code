@@ -2190,6 +2190,52 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("shops", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Organization.UserShopGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Capability")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GrantedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopId");
+
+                    b.HasIndex("UserId", "ShopId")
+                        .HasDatabaseName("ix_user_shop_grants_user_shop");
+
+                    b.ToTable("user_shop_grants", (string)null);
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Printing.InvoicePrintLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4245,6 +4291,15 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasOne("BoutiquePOS.Domain.Entities.Organization.LegalEntity", null)
                         .WithMany()
                         .HasForeignKey("LegalEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Organization.UserShopGrant", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -76,4 +76,7 @@ public enum AuditAction
 
     // C4 final run, G-04 - purchase return posted with manager approval
     PurchaseReturnPosted = 105,
+    // W1 NR-02 - per-shop access grants (stored as int; appended, no migration)
+    ShopAccessGranted = 110,
+    ShopAccessRevoked = 111,
 }
