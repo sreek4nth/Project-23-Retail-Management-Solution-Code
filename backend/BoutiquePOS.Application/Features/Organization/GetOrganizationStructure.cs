@@ -1,0 +1,87 @@
+using BoutiquePOS.Application.Common;
+using BoutiquePOS.Domain.Interfaces;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoutiquePOS.Application.Features.Organization;
+
+// W1 NR-01: read the current group's structure as a tree: legal entities -> shops -> godowns / counters.
+// Read-only. Per-user scope filtering (grants) is added in W1 slice 2b.
+
+public class GetOrganizationStructure_Query : IRequest<Result<List<LegalEntityNode>>>
+{
+    public bool IncludeInactive { get; set; }
+}
+
+public class LegalEntityNode
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Gstin { get; set; }
+    public bool IsActive { get; set; }
+    public List<ShopNode> Shops { get; set; } = new();
+}
+
+public class ShopNode
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+    public List<LocationNode> Godowns { get; set; } = new();
+    public List<LocationNode> Counters { get; set; } = new();
+}
+
+public class LocationNode
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+}
+
+public class GetOrganizationStructure_Handler : IRequestHandler<GetOrganizationStructure_Query, Result<List<LegalEntityNode>>>
+{
+    private readonly IAppDbContext _context;
+    private readonly ITenantContext _tenant;
+
+    public GetOrganizationStructure_Handler(IAppDbContext context, ITenantContext tenant)
+    {
+        _context = context;
+        _tenant = tenant;
+    }
+
+    public async Task<Result<List<LegalEntityNode>>> Handle(GetOrganizationStructure_Query request, CancellationToken cancellationToken)
+    {
+        var tenantId = _tenant.TenantId;
+        var all = request.IncludeInactive;
+
+        var entities = await _context.LegalEntities.AsNoTracking()
+            .Where(e => e.TenantId == tenantId && (all || e.IsActive))
+            .OrderBy(e => e.Name).ToListAsync(cancellationToken);
+        var shops = await _context.Shops.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && (all || s.IsActive))
+            .OrderBy(s => s.Code).ToListAsync(cancellationToken);
+        var godowns = await _context.Godowns.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && (all || g.IsActive))
+            .OrderBy(g => g.Code).ToListAsync(cancellationToken);
+        var counters = await _context.Counters.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && (all || c.IsActive))
+            .OrderBy(c => c.Code).ToListAsync(cancellationToken);
+
+        var tree = entities.Select(e => new LegalEntityNode
+        {
+            Id = e.Id, Name = e.Name, Gstin = e.Gstin, IsActive = e.IsActive,
+            Shops = shops.Where(s => s.LegalEntityId == e.Id).Select(s => new ShopNode
+            {
+                Id = s.Id, Code = s.Code, Name = s.Name, IsActive = s.IsActive,
+                Godowns = godowns.Where(g => g.ShopId == s.Id)
+                    .Select(g => new LocationNode { Id = g.Id, Code = g.Code, Name = g.Name, IsActive = g.IsActive }).ToList(),
+                Counters = counters.Where(c => c.ShopId == s.Id)
+                    .Select(c => new LocationNode { Id = c.Id, Code = c.Code, Name = c.Name, IsActive = c.IsActive }).ToList(),
+            }).ToList(),
+        }).ToList();
+
+        return Result<List<LegalEntityNode>>.Success(tree);
+    }
+}
