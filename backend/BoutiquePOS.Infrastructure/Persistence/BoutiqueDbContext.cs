@@ -9,6 +9,7 @@ using BoutiquePOS.Domain.Entities.Printing;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Entities.Tax;
 using BoutiquePOS.Domain.Entities.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Interfaces;
 using BoutiquePOS.Infrastructure.Persistence.Configurations.Integrations;
 using BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory;
@@ -129,6 +130,12 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<ShiftClose> ShiftCloses => Set<ShiftClose>();
+    
+    // W1 NR-01 - organisation scope
+    public DbSet<LegalEntity> LegalEntities => Set<LegalEntity>();
+    public DbSet<Shop> Shops => Set<Shop>();
+    public DbSet<Godown> Godowns => Set<Godown>();
+    public DbSet<Counter> Counters => Set<Counter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -305,6 +312,12 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new ShiftConfiguration());
         modelBuilder.ApplyConfiguration(new CashMovementConfiguration());
         modelBuilder.ApplyConfiguration(new ShiftCloseConfiguration());
+        
+        // W1 NR-01 - organisation scope
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.LegalEntityTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.ShopTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.GodownTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.CounterTableConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Entities.Integrations;
 using BoutiquePOS.Domain.Entities.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 
 namespace BoutiquePOS.Domain.Interfaces;
 
@@ -106,6 +107,12 @@ public interface IAppDbContext
     DbSet<Shift>                    Shifts                   { get; }
     DbSet<CashMovement>             CashMovements            { get; }
     DbSet<ShiftClose>               ShiftCloses              { get; }
+    
+    // W1 NR-01 - organisation scope
+    DbSet<LegalEntity>              LegalEntities            { get; }
+    DbSet<Shop>                     Shops                    { get; }
+    DbSet<Godown>                   Godowns                  { get; }
+    DbSet<Counter>                  Counters                 { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
