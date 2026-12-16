@@ -1,0 +1,231 @@
+# W1 B3: automated validation of every pushed commit (private repository).
+# Builds and tests the exact commit, builds the container images, runs a containerised
+# smoke test and produces a sanitized Repomix with SHA-256. No deployment step.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  RETENTION_DAYS: 90
+
+jobs:
+  backend:
+    name: Backend build, migrations and full regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: boutiquepos_c1
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d boutiquepos_c1"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGPASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=boutiquepos_c1;Username=postgres;Password=ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Ephemeral JWT secret (masked)
+        run: |
+          secret="$(openssl rand -base64 48 | tr -d '\n')"
+          echo "::add-mask::$secret"
+          echo "::add-mask::$PGPASSWORD"
+          echo "Jwt__Secret=$secret" >> "$GITHUB_ENV"
+
+      - name: Toolchain
+        run: |
+          mkdir -p ci-evidence/backend
+          { echo "commit=$GITHUB_SHA"; echo "ref=$GITHUB_REF"; dotnet --info | head -n 20; } | tee ci-evidence/backend/toolchain.txt
+
+      - name: Restore and build
+        working-directory: backend
+        run: |
+          dotnet restore BoutiquePOS.sln
+          dotnet build BoutiquePOS.sln -c Release --no-restore 2>&1 | tee ../ci-evidence/backend/build.log
+
+      - name: Apply migrations to a fresh boutiquepos_c1
+        working-directory: backend
+        run: |
+          dotnet tool restore
+          dotnet ef database update \
+            --project BoutiquePOS.Infrastructure --startup-project BoutiquePOS.API \
+            --configuration Release --no-build \
+            --connection "$ConnectionStrings__DefaultConnection" 2>&1 | tee ../ci-evidence/backend/migrations.log
+          psql -h localhost -U postgres -d boutiquepos_c1 -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"' \
+            | tee ../ci-evidence/backend/migration-count.txt
+
+      - name: Full regression
+        working-directory: backend
+        run: |
+          dotnet test BoutiquePOS.sln -c Release --no-build \
+            --logger "trx;LogFileName=backend.trx" \
+            --results-directory ../ci-evidence/backend
+
+      - name: Verify every test executed and passed
+        if: always()
+        run: |
+          python3 scripts/verify-trx.py ci-evidence/backend/*.trx | tee ci-evidence/backend/verify.txt
+          { echo "### Backend"; echo '```'; cat ci-evidence/backend/verify.txt; echo "migrations applied: $(cat ci-evidence/backend/migration-count.txt 2>/dev/null)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-evidence-${{ github.sha }}
+          path: ci-evidence/backend
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  frontend:
+    name: Frontend typecheck, tests and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend/boutiquepos-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/boutiquepos-web/package-lock.json
+
+      - name: Install (inherited G-17 needs --legacy-peer-deps)
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Unit tests
+        run: |
+          mkdir -p ../../ci-evidence/frontend
+          npx vitest run --reporter=default --reporter=junit --outputFile=../../ci-evidence/frontend/vitest-junit.xml
+
+      - name: Production build
+        env:
+          VITE_API_URL: /api
+        run: npx vite build 2>&1 | tee ../../ci-evidence/frontend/build.log
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### Frontend"; echo '```'; node -v; npm -v; grep -o 'tests="[0-9]*" failures="[0-9]*" errors="[0-9]*"' ../../ci-evidence/frontend/vitest-junit.xml | head -n 1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-evidence-${{ github.sha }}
+          path: ci-evidence/frontend
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  container:
+    name: Container images and runtime smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    needs: [backend, frontend]
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      API_PORT: "8080"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images tagged with the exact commit
+        run: |
+          docker build --target runtime  -t "retail-api:$IMAGE_TAG" .
+          docker build --target migrator -t "retail-migrator:$IMAGE_TAG" .
+          mkdir -p ci-evidence/container
+          { echo "commit=$GITHUB_SHA"; docker image inspect --format '{{index .RepoTags 0}} id={{.Id}} created={{.Created}}' "retail-api:$IMAGE_TAG" "retail-migrator:$IMAGE_TAG"; echo; docker images --digests; } \
+            | tee ci-evidence/container/images.txt
+
+      - name: Verify no secrets or local config in the image
+        run: |
+          docker run --rm --entrypoint /bin/sh "retail-api:$IMAGE_TAG" -c \
+            'ls /app/appsettings*.json; grep -c "SET_VIA_USER_SECRETS_OR_ENV" /app/appsettings.json; test ! -e /app/appsettings.Development.json && echo "no Development settings in image"' \
+            | tee ci-evidence/container/image-config-check.txt
+
+      - name: Start isolated environment (generated secrets, DB not published)
+        run: |
+          pg="$(openssl rand -hex 24)"; jwt="$(openssl rand -base64 48 | tr -d '\n')"
+          echo "::add-mask::$pg"; echo "::add-mask::$jwt"
+          echo "POSTGRES_PASSWORD=$pg" >> "$GITHUB_ENV"; echo "JWT_SECRET=$jwt" >> "$GITHUB_ENV"
+          POSTGRES_PASSWORD="$pg" JWT_SECRET="$jwt" docker compose up -d
+          POSTGRES_PASSWORD="$pg" JWT_SECRET="$jwt" docker compose ps
+
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh "http://127.0.0.1:$API_PORT" | tee ci-evidence/container/smoke.txt
+
+      - name: Database port is not published
+        run: |
+          mapped="$(docker compose port db 5432 2>/dev/null || true)"
+          echo "docker compose port db 5432 -> '${mapped}'"
+          case "$mapped" in
+            ""|":0") echo "db port not published (expected)" | tee -a ci-evidence/container/smoke.txt ;;
+            *) echo "db port published: $mapped"; exit 1 ;;
+          esac
+
+      - name: Collect redacted logs and tear down
+        if: always()
+        run: |
+          docker compose logs --no-color migrate api > ci-evidence/container/compose.log 2>&1 || true
+          for s in "$POSTGRES_PASSWORD" "$JWT_SECRET"; do [ -n "$s" ] && sed -i "s|$(printf '%s' "$s" | sed 's/[|&\/]/\\&/g')|***|g" ci-evidence/container/compose.log; done
+          docker compose down -v || true
+          { echo "### Container"; echo '```'; cat ci-evidence/container/smoke.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-evidence-${{ github.sha }}
+          path: ci-evidence/container
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  repomix:
+    name: Sanitized Repomix of the exact commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Generate Repomix (security check enabled) and SHA-256
+        run: |
+          mkdir -p ci-evidence/repomix
+          out="ci-evidence/repomix/code-repomix-$GITHUB_SHA.xml"
+          npx -y repomix@1.19.0 . --style xml \
+            --include "backend/**/*.cs,backend/**/*.csproj,backend/*.sln,backend/dotnet-tools.json,backend/BoutiquePOS.API/appsettings.json,backend/BoutiquePOS.API/Properties/*.json,frontend/boutiquepos-web/src/**,frontend/boutiquepos-web/*.json,frontend/boutiquepos-web/*.ts,frontend/boutiquepos-web/index.html,Dockerfile,.dockerignore,docker-compose.yml,scripts/**,.github/workflows/**" \
+            --ignore "**/node_modules/**,**/bin/**,**/obj/**" \
+            -o "$out" | tee ci-evidence/repomix/repomix-run.log
+          grep -o '<file path="[^"]*"' "$out" | sed 's/<file path="//;s/"$//' | sort > ci-evidence/repomix/included-paths.txt
+          git ls-files | sort > ci-evidence/repomix/tracked-paths.txt
+          comm -23 ci-evidence/repomix/tracked-paths.txt ci-evidence/repomix/included-paths.txt > ci-evidence/repomix/excluded-paths.txt
+          sha256sum "$out" | tee ci-evidence/repomix/sha256.txt
+          { echo "### Repomix"; echo '```'; echo "commit=$GITHUB_SHA"; cat ci-evidence/repomix/sha256.txt; echo "included=$(wc -l < ci-evidence/repomix/included-paths.txt) tracked=$(wc -l < ci-evidence/repomix/tracked-paths.txt)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repomix-${{ github.sha }}
+          path: ci-evidence/repomix
+          retention-days: ${{ env.RETENTION_DAYS }}

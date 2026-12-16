@@ -1,0 +1,23 @@
+# W1 B1: keep the build context small, reproducible and free of local secrets.
+.git
+.github
+.vs
+.vscode
+**/bin
+**/obj
+**/TestResults
+**/node_modules
+**/dist
+**/*.user
+**/*.suo
+**/.env
+**/.env.*
+**/secrets.json
+**/appsettings.Development.json
+**/appsettings.Local.json
+docs
+*.md
+*.ps1
+*repomix*.xml
+c1-savechanges-inventory.txt
+docker-compose*.yml

@@ -1,49 +1,67 @@
-﻿# BoutiquePOS â€” Docker Compose
-# Runs the API + PostgreSQL database together
+﻿# W1 B4: isolated containerised test environment (synthetic data only).
+#
+# Required environment (no defaults on purpose; startup fails if missing):
+#   IMAGE_TAG          exact Git commit SHA of the images built from this repository
+#   POSTGRES_PASSWORD  generated per environment, never committed
+#   JWT_SECRET         generated per environment, at least 32 bytes
+# Optional:
+#   API_PORT           host port bound to 127.0.0.1 only (default 8080)
+#
+# Build:  docker build --target runtime  -t retail-api:$IMAGE_TAG .
+#         docker build --target migrator -t retail-migrator:$IMAGE_TAG .
+# Run:    docker compose up -d   (migrator runs once, then the API starts)
+#
+# PostgreSQL is NOT published to the host. The API is bound to localhost only.
 
-version: '3.8'
+name: retail-test
 
 services:
-
-  # â”€â”€ PostgreSQL Database â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   db:
     image: postgres:16-alpine
-    container_name: boutique-pos-db
     environment:
-      POSTGRES_DB:       BoutiquePOS
-      POSTGRES_USER:     postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or a .env file}
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: retail_test
+      POSTGRES_USER: retail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql/data
+    networks: [internal]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U retail -d retail_test"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
 
-  # â”€â”€ BoutiquePOS API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: boutique-pos-api
+  migrate:
+    image: retail-migrator:${IMAGE_TAG:?Set IMAGE_TAG to the tested commit SHA}
+    pull_policy: never
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: http://+:5210
-      ConnectionStrings__DefaultConnection: >
-        Host=db;Port=5432;Database=BoutiquePOS;
-        Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or a .env file}
-      Jwt__Secret:   ${JWT_SECRET:-CHANGE_THIS_TO_A_SECURE_32_CHAR_KEY}
-      Jwt__Issuer:   BoutiquePOS
-      Jwt__Audience: BoutiquePOS
-    ports:
-      - "5210:5210"
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=retail_test;Username=retail;Password=${POSTGRES_PASSWORD}
+      Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET}
+    command: ["--connection", "Host=db;Port=5432;Database=retail_test;Username=retail;Password=${POSTGRES_PASSWORD}"]
     depends_on:
       db:
         condition: service_healthy
+    networks: [internal]
+    restart: "no"
+
+  api:
+    image: retail-api:${IMAGE_TAG:?Set IMAGE_TAG to the tested commit SHA}
+    pull_policy: never
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=retail_test;Username=retail;Password=${POSTGRES_PASSWORD}
+      Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET}
+      Jwt__Issuer: BoutiquePOS
+      AllowedOrigins: http://localhost:${API_PORT:-8080}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:5210"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [internal]
     restart: unless-stopped
 
+networks:
+  internal: {}
+
 volumes:
-  postgres_data: 
+  db_data: {}

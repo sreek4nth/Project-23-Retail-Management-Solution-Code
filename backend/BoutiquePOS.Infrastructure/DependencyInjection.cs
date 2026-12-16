@@ -46,8 +46,8 @@ services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IRefundReservationAttemptTracker, RefundReservationAttemptTracker>();
 
         // JWT Authentication
-        var jwtSecret = configuration["Jwt:Secret"]
-            ?? throw new InvalidOperationException("JWT Secret is not configured.");
+        // W1 A1 / ENG-08: reject missing, placeholder or short secrets in every environment.
+        var jwtSecret = BoutiquePOS.Infrastructure.Security.JwtSecretPolicy.EnsureValid(configuration["Jwt:Secret"]);
 
         services.AddAuthentication(options =>
         {
