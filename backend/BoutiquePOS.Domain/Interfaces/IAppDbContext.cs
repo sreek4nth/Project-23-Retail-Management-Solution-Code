@@ -113,6 +113,7 @@ public interface IAppDbContext
     DbSet<Shop>                     Shops                    { get; }
     DbSet<Godown>                   Godowns                  { get; }
     DbSet<Counter>                  Counters                 { get; }
+    DbSet<UserShopGrant>            UserShopGrants           { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

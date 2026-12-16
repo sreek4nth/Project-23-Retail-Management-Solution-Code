@@ -20,6 +20,9 @@ public static class DependencyInjection
 
         services.AddScoped<BoutiquePOS.Application.Features.Reconciliation.Daily.IDailyReconciliationService,
                             BoutiquePOS.Application.Features.Reconciliation.Daily.DailyReconciliationService>();
+                                    // W1 NR-02: per-request shop scope resolved from active grants.
+        services.AddScoped<BoutiquePOS.Application.Features.Organization.IShopScopeService,
+                            BoutiquePOS.Application.Features.Organization.ShopScopeService>();
 
         return services;
     }

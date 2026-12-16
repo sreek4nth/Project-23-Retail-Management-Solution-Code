@@ -8,7 +8,7 @@ namespace BoutiquePOS.API.Controllers;
 
 /// <summary>
 /// W1 NR-01: organisation scope (legal entities, shops, godowns, counters).
-/// Writes: owner only. Reads: owner or manager. Per-shop grants arrive in W1 slice 2b.
+/// Writes and grants: owner only. Structure: owner or manager, filtered to the caller's shops (W1 slice 2b).
 /// </summary>
 [ApiController]
 [Route("api/organization")]
@@ -52,7 +52,48 @@ public class OrganizationController : ControllerBase
         command.Kind = ShopLocationKind.Counter;
         return Send(command);
     }
+    // ---------- W1 NR-02: per-shop access ----------
 
+    /// <summary>The current user's resolved shop scope (for the shop switcher). Any signed-in role.</summary>
+    [HttpGet("my-scope")]
+    [Authorize(Policy = PolicyNames.RequireCashier)]
+    public async Task<IActionResult> GetMyScope()
+    {
+        var result = await _mediator.Send(new GetMyShopScope_Query());
+        return Ok(result.Data);
+    }
+
+    [HttpGet("grants")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> ListGrants([FromQuery] Guid? userId, [FromQuery] Guid? shopId, [FromQuery] bool includeInactive = false)
+    {
+        var result = await _mediator.Send(new ListShopGrants_Query { UserId = userId, ShopId = shopId, IncludeInactive = includeInactive });
+        return Ok(result.Data);
+    }
+
+    [HttpPost("grants")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> Grant([FromBody] GrantShopAccess_Command command)
+    {
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Data) : Failure(result.Code, result.Error);
+    }
+
+    [HttpPost("grants/{grantId:guid}/revoke")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> Revoke(Guid grantId)
+    {
+        var result = await _mediator.Send(new RevokeShopAccess_Command { GrantId = grantId });
+        return result.IsSuccess ? Ok(result.Data) : Failure(result.Code, result.Error);
+    }
+
+    private IActionResult Failure(string? code, string? error) => code switch
+    {
+        "NOT_FOUND" => NotFound(new { error }),
+        "DUPLICATE" or "ALREADY_REVOKED" => Conflict(new { error }),
+        _ => BadRequest(new { error }),
+    };
+    
     private async Task<IActionResult> Send(MediatR.IRequest<BoutiquePOS.Application.Common.Result<OrganizationItem_Response>> request)
     {
         var result = await _mediator.Send(request);

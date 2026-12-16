@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BoutiquePOS.Application.Features.Organization;
 
 // W1 NR-01: read the current group's structure as a tree: legal entities -> shops -> godowns / counters.
-// Read-only. Per-user scope filtering (grants) is added in W1 slice 2b.
+// Read-only. W1 slice 2b: filtered to the shops the current user may View (owners: all shops).
 
 public class GetOrganizationStructure_Query : IRequest<Result<List<LegalEntityNode>>>
 {
@@ -44,17 +45,20 @@ public class GetOrganizationStructure_Handler : IRequestHandler<GetOrganizationS
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenant;
+    private readonly IShopScopeService _scope;
 
-    public GetOrganizationStructure_Handler(IAppDbContext context, ITenantContext tenant)
+    public GetOrganizationStructure_Handler(IAppDbContext context, ITenantContext tenant, IShopScopeService scope)
     {
         _context = context;
         _tenant = tenant;
+        _scope = scope;
     }
 
     public async Task<Result<List<LegalEntityNode>>> Handle(GetOrganizationStructure_Query request, CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
         var all = request.IncludeInactive;
+        var view = await _scope.GetScopeAsync(ShopCapability.View, cancellationToken);
 
         var entities = await _context.LegalEntities.AsNoTracking()
             .Where(e => e.TenantId == tenantId && (all || e.IsActive))
@@ -62,6 +66,13 @@ public class GetOrganizationStructure_Handler : IRequestHandler<GetOrganizationS
         var shops = await _context.Shops.AsNoTracking()
             .Where(s => s.TenantId == tenantId && (all || s.IsActive))
             .OrderBy(s => s.Code).ToListAsync(cancellationToken);
+                    shops = shops.Where(s => view.Includes(s.Id)).ToList();
+        if (!view.AllShops)
+        {
+            // Staff see only the entities that contain a shop they may view.
+            var visibleEntityIds = shops.Select(s => s.LegalEntityId).ToHashSet();
+            entities = entities.Where(e => visibleEntityIds.Contains(e.Id)).ToList();
+        }
         var godowns = await _context.Godowns.AsNoTracking()
             .Where(g => g.TenantId == tenantId && (all || g.IsActive))
             .OrderBy(g => g.Code).ToListAsync(cancellationToken);

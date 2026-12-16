@@ -106,7 +106,7 @@ public class W1_OrganizationScope_Db_Tests
         // Same counter code in a different shop is allowed.
         Assert.True((await loc.Handle(new CreateShopLocation_Command { Kind = ShopLocationKind.Counter, ShopId = shopB.Data!.Id, Code = "C1", Name = "Counter 1" }, default)).IsSuccess);
 
-        var tree = await new GetOrganizationStructure_Handler(db, tenant).Handle(new GetOrganizationStructure_Query(), default);
+        var tree = await new GetOrganizationStructure_Handler(db, tenant, AllShopsScope.Instance).Handle(new GetOrganizationStructure_Query(), default);
         var node = Assert.Single(tree.Data!);
         Assert.Equal("29ABCDE1234F1Z5", node.Gstin);
         Assert.Equal(new[] { "SHOP-A", "SHOP-B" }, node.Shops.Select(s => s.Code).ToArray());
@@ -164,7 +164,7 @@ public class W1_OrganizationScope_Db_Tests
         var counterUnderA = await new CreateShopLocation_Handler(dbB, tenantB).Handle(new CreateShopLocation_Command { Kind = ShopLocationKind.Counter, ShopId = shopA.Data!.Id, Code = "C1", Name = "C" }, default);
         Assert.Equal("NOT_FOUND", counterUnderA.Code);
 
-        var treeB = await new GetOrganizationStructure_Handler(dbB, tenantB).Handle(new GetOrganizationStructure_Query { IncludeInactive = true }, default);
+        var treeB = await new GetOrganizationStructure_Handler(dbB, tenantB,AllShopsScope.Instance).Handle(new GetOrganizationStructure_Query { IncludeInactive = true }, default);
         Assert.Empty(treeB.Data!);
     }
 }
