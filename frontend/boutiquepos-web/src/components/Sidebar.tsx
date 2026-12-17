@@ -60,15 +60,15 @@ export default function Sidebar() {
       {/* Brand */}
       <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--rs-primary)', margin: 0 }}>
-          BoutiquePOS
+                    Retail Management
         </h1>
         <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
-          Retail Commerce Platform
+         Solution
         </p>
       </div>
 
       {/* Nav */}
-      <nav style={{ flex: 1, padding: '16px', overflowY: 'auto' }}>
+            <nav aria-label="Main menu" style={{ flex: 1, padding: '16px', overflowY: 'auto' }}>
         <p style={sectionLabel('0')}>Dashboard</p>
         <NavLink to="/dashboard" style={({ isActive }) => getLinkStyle(isActive)}>
           📊 Overview
@@ -250,7 +250,7 @@ export default function Sidebar() {
       {/* Footer */}
       <div style={{ padding: '12px 16px', borderTop: '1px solid var(--rs-neutral-300)' }}>
         <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0, textAlign: 'center' }}>
-          BoutiquePOS v1.0 · Phase 10
+                    Retail Management Solution
         </p>
       </div>
     </div>

@@ -77,7 +77,7 @@ export default function DashboardPage() {
           Welcome, {user?.fullName}
         </h2>
         <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: 0 }}>
-          Business overview — all figures are for your store only.
+                    Business overview — figures cover all your shops together.
         </p>
       </div>
 

@@ -179,6 +179,7 @@ public class W1_ShopAccess_Db_Tests
         var myShop = Assert.Single(mine.Data!.Shops);
         Assert.False(mine.Data!.AllShops);
         Assert.Equal(new[] { ShopCapability.View, ShopCapability.Sell }, myShop.Capabilities.ToArray());
+            Assert.Equal("Grants entity", myShop.LegalEntityName);
 
         Assert.Equal(new[] { AuditAction.ShopAccessGranted }, f.Audit.Actions.ToArray());
     }
