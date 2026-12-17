@@ -187,6 +187,7 @@ public class MyShop
 {
     public Guid ShopId { get; set; }
     public Guid LegalEntityId { get; set; }
+    public string LegalEntityName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public List<ShopCapability> Capabilities { get; set; } = new();
@@ -218,6 +219,10 @@ public class GetMyShopScope_Handler : IRequestHandler<GetMyShopScope_Query, Resu
             .ToListAsync(cancellationToken);
         shops = shops.Where(s => view.Includes(s.Id)).ToList();
 
+                var entityNames = await _context.LegalEntities.AsNoTracking()
+            .Where(e => e.TenantId == tenantId)
+            .ToDictionaryAsync(e => e.Id, e => e.Name, cancellationToken);
+
         Dictionary<Guid, List<ShopCapability>> caps;
         if (view.AllShops)
         {
@@ -244,6 +249,7 @@ public class GetMyShopScope_Handler : IRequestHandler<GetMyShopScope_Query, Resu
             Shops = shops.Select(s => new MyShop
             {
                 ShopId = s.Id, LegalEntityId = s.LegalEntityId, Code = s.Code, Name = s.Name,
+                 LegalEntityName = entityNames.GetValueOrDefault(s.LegalEntityId, string.Empty),
                 Capabilities = caps.TryGetValue(s.Id, out var c) ? c : new List<ShopCapability>(),
             }).ToList(),
         });

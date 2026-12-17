@@ -34,7 +34,7 @@ navigate('/dashboard');
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#1a1a2e',
+            background: 'var(--rs-primary)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center'
@@ -43,10 +43,11 @@ navigate('/dashboard');
         background: 'white',
         padding: '40px',
         borderRadius: '12px',
-        width: '380px',
+                width: 'min(380px, 92vw)',
+        boxSizing: 'border-box',
         boxShadow: '0 10px 40px rgba(0,0,0,0.3)'
       }}>
-        <h1 style={{ color: '#1a1a2e', marginBottom: '8px' }}>BoutiquePOS</h1>
+                <h1 style={{ fontSize: '24px', margin: '0 0 8px' }}>Retail Management Solution</h1>
         <p style={{ color: '#666', marginBottom: '24px' }}>Sign in to your account</p>
 
         {error && (
@@ -92,7 +93,7 @@ navigate('/dashboard');
           style={{
             width: '100%',
             padding: '12px',
-            background: '#e94560',
+                        background: 'var(--rs-primary)',
             color: 'white',
             border: 'none',
             borderRadius: '6px',
