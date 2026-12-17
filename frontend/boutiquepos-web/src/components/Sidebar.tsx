@@ -254,6 +254,11 @@ export default function Sidebar() {
             </NavLink>
           </>
         )}
+      
+        <p style={sectionLabel()}>Settings</p>
+        <NavLink to="/settings" style={({ isActive }) => getLinkStyle(isActive)}>
+          🛠️ Settings
+        </NavLink>
       </nav>
 
       {/* Footer */}
