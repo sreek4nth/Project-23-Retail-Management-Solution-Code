@@ -68,6 +68,8 @@ import ReceiptPrintPage  from '../pages/receipts/ReceiptPrintPage';
 // W1 slice 4b — Organisation admin
 import OrganizationPage from '../pages/admin/OrganizationPage';
 import StaffAccessPage from '../pages/admin/StaffAccessPage';
+// W1 slice 4d — Settings
+import SettingsPage from '../pages/settings/SettingsPage';
 
 // Phase 8 — Supplier Management
 import SuppliersPage      from '../pages/suppliers/SuppliersPage';
@@ -163,6 +165,8 @@ export default function AppRoutes() {
             {/* W1 slice 4b — Organisation admin */}
           <Route path="/admin/organization" element={<OrganizationPage />} />
             <Route path="/admin/staff-access" element={<StaffAccessPage />} />
+             {/* W1 slice 4d — Settings */}
+          <Route path="/settings" element={<SettingsPage />} />
 
           {/* Phase 8 — Supplier Management */}
           <Route path="/suppliers"                element={<SuppliersPage />} />
