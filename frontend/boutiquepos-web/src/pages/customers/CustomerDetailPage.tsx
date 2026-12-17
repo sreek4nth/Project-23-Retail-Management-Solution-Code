@@ -282,7 +282,7 @@ export default function CustomerDetailPage() {
           Purchase History
         </h2>
 
-        <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflow: 'hidden' }}>
+        <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
           <div style={{
             display: 'grid', gridTemplateColumns: '140px 1fr 100px 80px',
             padding: '12px 20px', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)',
@@ -354,7 +354,7 @@ export default function CustomerDetailPage() {
           </div>
         )}
 
-        <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflow: 'hidden' }}>
+                <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
           <div style={{
             display: 'grid', gridTemplateColumns: '120px 110px 100px 1fr 100px',
             padding: '12px 20px', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)',

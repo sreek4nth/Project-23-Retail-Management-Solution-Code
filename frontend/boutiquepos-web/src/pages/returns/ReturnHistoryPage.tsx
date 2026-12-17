@@ -116,7 +116,7 @@ export default function ReturnHistoryPage() {
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>Loading…</div>
         ) : returns.length === 0 ? (
