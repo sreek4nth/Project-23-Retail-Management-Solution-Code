@@ -23,6 +23,7 @@
 import { useState, useCallback } from 'react';
 import { productSearchService } from '../../services/billing/productSearchService';
 import { calculateSale } from '../../services/billing/saleCalculator';
+import SearchLimitNote from '../billing/SearchLimitNote';
 import type { SellableProductSearchResult } from '../../types/billing';
 
 type VariantResult = SellableProductSearchResult;
@@ -233,7 +234,7 @@ export default function ExchangeProductPicker({
               ))}
             </div>
           )}
-
+ <SearchLimitNote count={results.length} />
           {!searchError && searchTerm.length >= 2 && !searching && results.length === 0 && (
             <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', textAlign: 'center', padding: '8px 0' }}>
               No matching variants found.
