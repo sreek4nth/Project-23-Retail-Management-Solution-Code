@@ -65,6 +65,8 @@ import GstInvoicePage    from '../pages/gst/GstInvoicePage';
 import HsnManagementPage from '../pages/hsn/HsnManagementPage';
 import AuditLogPage      from '../pages/audit/AuditLogPage';
 import ReceiptPrintPage  from '../pages/receipts/ReceiptPrintPage';
+// W1 slice 4b — Organisation admin
+import OrganizationPage from '../pages/admin/OrganizationPage';
 
 // Phase 8 — Supplier Management
 import SuppliersPage      from '../pages/suppliers/SuppliersPage';
@@ -157,6 +159,8 @@ export default function AppRoutes() {
           <Route path="/gst/hsn"          element={<HsnManagementPage />} />
           <Route path="/invoices/:saleId" element={<GstInvoicePage />} />
           <Route path="/audit-log"        element={<AuditLogPage />} />
+            {/* W1 slice 4b — Organisation admin */}
+          <Route path="/admin/organization" element={<OrganizationPage />} />
 
           {/* Phase 8 — Supplier Management */}
           <Route path="/suppliers"                element={<SuppliersPage />} />
