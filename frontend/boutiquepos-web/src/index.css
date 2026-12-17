@@ -277,7 +277,10 @@ code {
   gap: 4px;
 }
 
-.rms-form input {
+.rms-form input,
+.rms-form select {
+  min-width: 0;
+  width: 100%;
   min-height: 36px;
   padding: 4px 8px;
   box-sizing: border-box;
@@ -301,4 +304,22 @@ code {
 
 .rms-success {
   color: var(--rs-success);
+}
+
+/* W1 slice 4c: tables on admin pages; wide tables scroll sideways on small screens */
+.rms-table-wrap {
+  overflow-x: auto;
+}
+
+.rms-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rms-table th,
+.rms-table td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rs-neutral-300);
 }
