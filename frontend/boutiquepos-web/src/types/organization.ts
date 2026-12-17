@@ -43,3 +43,36 @@ export interface OrganizationFormData {
   code: string;
   gstin: string;
 }
+
+// W1 slice 4c: staff access. Names match ShopCapability in the backend.
+export type ShopCapability =
+  | 'View'
+  | 'Sell'
+  | 'Refund'
+  | 'ManageStock'
+  | 'ViewCost'
+  | 'OverrideRate'
+  | 'Export'
+  | 'ManageShop';
+
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+}
+
+export interface ShopGrant {
+  id: string;
+  userId: string;
+  shopId: string;
+  capability: ShopCapability;
+  expiresAt: string | null;
+}
+
+export interface GrantRequest {
+  userId: string;
+  shopId: string;
+  capability: ShopCapability;
+  expiresAt: string | null;
+}

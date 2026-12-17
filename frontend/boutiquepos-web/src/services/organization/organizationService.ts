@@ -1,9 +1,12 @@
 import apiClient from '../../api/apiClient';
 import type {
+  GrantRequest,
   LegalEntityNode,
   MyShopScope,
   OrganizationFormData,
   OrganizationKind,
+  ShopGrant,
+  StaffMember,
 } from '../../types/organization';
 
 export const organizationService = {
@@ -11,6 +14,12 @@ export const organizationService = {
   getMyScope: () => apiClient.get<MyShopScope>('/organization/my-scope'),
 
   getStructure: () => apiClient.get<LegalEntityNode[]>('/organization/structure'),
+
+    // Staff access (owner only).
+  getStaff: () => apiClient.get<StaffMember[]>('/organization/staff'),
+  getGrants: () => apiClient.get<ShopGrant[]>('/organization/grants'),
+  grantAccess: (request: GrantRequest) => apiClient.post('/organization/grants', request),
+  revokeAccess: (grantId: string) => apiClient.post(`/organization/grants/${grantId}/revoke`),
 
   // parentId: the legal entity for a shop; the shop for a godown or counter.
   create: (kind: OrganizationKind, parentId: string, form: OrganizationFormData) => {

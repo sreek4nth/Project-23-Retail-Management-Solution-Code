@@ -242,8 +242,13 @@ export default function Sidebar() {
             
                         <p style={sectionLabel()}>Administration</p>
             <NavLink to="/admin/organization" style={({ isActive }) => getLinkStyle(isActive)}>
-              🏬 Shops &amp; Counters
+                            🏬 Shops &amp; Counters
             </NavLink>
+            {isOwner && (
+              <NavLink to="/admin/staff-access" style={({ isActive }) => getLinkStyle(isActive)}>
+                🔑 Staff Access
+              </NavLink>
+            )}
             <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
               📋 Audit Log
             </NavLink>

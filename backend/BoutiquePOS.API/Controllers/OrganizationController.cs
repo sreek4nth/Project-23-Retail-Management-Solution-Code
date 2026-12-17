@@ -63,6 +63,15 @@ public class OrganizationController : ControllerBase
         return Ok(result.Data);
     }
 
+        /// <summary>Active managers and cashiers, for the staff access screen.</summary>
+    [HttpGet("staff")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> ListStaff()
+    {
+        var result = await _mediator.Send(new ListStaff_Query());
+        return Ok(result.Data);
+    }
+
     [HttpGet("grants")]
     [Authorize(Policy = PolicyNames.RequireOwner)]
     public async Task<IActionResult> ListGrants([FromQuery] Guid? userId, [FromQuery] Guid? shopId, [FromQuery] bool includeInactive = false)
