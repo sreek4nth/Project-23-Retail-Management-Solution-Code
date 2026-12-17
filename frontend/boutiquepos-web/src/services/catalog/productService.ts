@@ -1,5 +1,5 @@
 import apiClient from '../../api/apiClient';
-import type { Product, ProductFormData } from '../../types/catalog';
+import type { Product, ProductFormData,ProductPage } from '../../types/catalog';
 
 const BASE = '/products';
 
@@ -11,6 +11,10 @@ export const productService = {
   }): Promise<{ data: Product[] }> =>
     apiClient.get(BASE, { params }),
 
+      // One page of active products.
+  getPage: (params: { search?: string; categoryId?: string; brandId?: string; page: number }) =>
+    apiClient.get<ProductPage>(`${BASE}/page`, { params }),
+  
   getById: (id: string): Promise<{ data: Product }> =>
     apiClient.get(`${BASE}/${id}`),
 
