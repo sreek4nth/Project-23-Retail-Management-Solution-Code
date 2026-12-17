@@ -47,6 +47,14 @@ export interface Product {
   updatedAt?: string;
 }
 
+// W1 slice 5b-1: GET /api/products/page
+export interface ProductPage {
+  items: Product[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+}
+
 export interface ProductFormData {
   name: string;
   productCode: string;

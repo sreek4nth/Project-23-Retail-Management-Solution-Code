@@ -3,6 +3,7 @@ using BoutiquePOS.Application.Features.Products.Create;
 using BoutiquePOS.Application.Features.Products.Deactivate;
 using BoutiquePOS.Application.Features.Products.GetAll;
 using BoutiquePOS.Application.Features.Products.GetById;
+using BoutiquePOS.Application.Features.Products.GetPage;
 using BoutiquePOS.Application.Features.Products.Update;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -38,6 +39,15 @@ public class ProductsController : ControllerBase
         return Ok(result.Data);
     }
 
+    /// <summary>Active products, one page at a time (W1 slice 5b-1).</summary>
+    [HttpGet("page")]
+    [Authorize(Policy = PolicyNames.RequireCashier)]
+    public async Task<IActionResult> GetPage([FromQuery] Product_GetPage_Query query)
+    {
+        var result = await _mediator.Send(query);
+        return Ok(result.Data);
+    }
+    
     [HttpGet("{id:guid}")]
     [Authorize(Policy = PolicyNames.RequireCashier)]
     public async Task<IActionResult> GetById(Guid id)

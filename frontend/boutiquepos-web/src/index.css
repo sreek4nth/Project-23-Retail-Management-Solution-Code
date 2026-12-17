@@ -323,3 +323,13 @@ code {
   white-space: nowrap;
   border-bottom: 1px solid var(--rs-neutral-300);
 }
+
+/* W1 slice 5b-1: Previous / Next below a list */
+.rms-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}

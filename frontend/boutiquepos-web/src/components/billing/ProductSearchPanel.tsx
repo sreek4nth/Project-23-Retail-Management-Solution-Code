@@ -68,7 +68,7 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
 
         {error && <p style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
         {loading && <p style={{ color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Searching...</p>}
-                {loading && <p style={{ color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Searching...</p>}
+                
         <SearchLimitNote count={results.length} />
 
         <div style={{ flex: 1, overflowY: 'auto' }}>

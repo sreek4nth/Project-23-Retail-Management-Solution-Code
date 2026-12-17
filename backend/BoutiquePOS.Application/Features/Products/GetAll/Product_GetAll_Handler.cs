@@ -24,6 +24,7 @@ public class Product_GetAll_Response
     public string? Description { get; set; }
     public string? HsnCode { get; set; }
     public decimal GstRate { get; set; }
+    public bool IsTaxInclusive { get; set; }
     public bool IsActive { get; set; }
     public int VariantCount { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -75,6 +76,7 @@ public class Product_GetAll_Handler : IRequestHandler<Product_GetAll_Query, Resu
                 Description = p.Description,
                 HsnCode = p.HsnCode,
                 GstRate = p.GstRate,
+                IsTaxInclusive = p.IsTaxInclusive,
                 IsActive = p.IsActive,
                 VariantCount = p.Variants.Count(v => v.IsActive),
                 CreatedAt = p.CreatedAt

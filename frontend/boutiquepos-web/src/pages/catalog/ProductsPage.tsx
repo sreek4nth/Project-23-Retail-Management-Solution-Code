@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProductForm } from '../../components/catalog/ProductForm';
+import Pager from '../../components/common/Pager';
 import { productService } from '../../services/catalog/productService';
 import { categoryService } from '../../services/catalog/categoryService';
 import { brandService } from '../../services/catalog/brandService';
@@ -20,7 +21,14 @@ export default function ProductsPage() {
   const [pageError, setPageError] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterBrand, setFilterBrand] = useState('');
-
+  // W1 slice 5b-1: search and pages. searchText = what is typed; search = sent 300 ms after typing stops.
+  const [searchText, setSearchText] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const lastRequest = useRef(0);
+  
   const loadMeta = useCallback(async () => {
     const [catRes, brandRes] = await Promise.all([
       categoryService.getAll(true),
@@ -30,22 +38,36 @@ export default function ProductsPage() {
     setBrands(brandRes.data);
   }, []);
 
-  const load = useCallback(async () => {
+    const load = useCallback(async () => {
+    const request = ++lastRequest.current; // ignore a slow answer to an older search
     setLoading(true);
     setPageError('');
     try {
-      const res = await productService.getAll({
-        isActive: true,
+      const { data } = await productService.getPage({
+        search: search || undefined,
         categoryId: filterCategory || undefined,
         brandId: filterBrand || undefined,
+        page,
       });
-      setProducts(res.data);
+      if (request !== lastRequest.current) return;
+      setProducts(data.items);
+      setTotalPages(data.totalPages);
+      setTotalCount(data.totalCount);
+      setPage(data.page);
     } catch {
-      setPageError('Failed to load products. Please try again.');
+      if (request === lastRequest.current) setPageError('Failed to load products. Please try again.');
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
-  }, [filterCategory, filterBrand]);
+  }, [search, filterCategory, filterBrand, page]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchText.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
   useEffect(() => { load(); }, [load]);
@@ -107,7 +129,7 @@ export default function ProductsPage() {
           {/* Filters */}
           <select
             value={filterCategory}
-            onChange={e => setFilterCategory(e.target.value)}
+            onChange={e => { setFilterCategory(e.target.value); setPage(1); }}
             style={{
               border: '1px solid var(--rs-neutral-300)',
               borderRadius: 'var(--rs-radius)',
@@ -123,7 +145,7 @@ export default function ProductsPage() {
           </select>
           <select
             value={filterBrand}
-            onChange={e => setFilterBrand(e.target.value)}
+            onChange={e => { setFilterBrand(e.target.value); setPage(1); }}
             style={{
               border: '1px solid var(--rs-neutral-300)',
               borderRadius: 'var(--rs-radius)',
@@ -153,6 +175,12 @@ export default function ProductsPage() {
             + Add Product
           </button>
         </div>
+      </div>
+      <div className="rms-form" style={{ marginBottom: '16px' }}>
+        <label>
+          Search by name or code
+          <input type="search" value={searchText} onChange={e => setSearchText(e.target.value)} />
+        </label>
       </div>
 
       {pageError && (
@@ -254,7 +282,10 @@ export default function ProductsPage() {
           </table>
         </div>
       )}
-
+      {!loading && products.length > 0 && (
+        <Pager page={page} totalPages={totalPages} totalCount={totalCount} onChange={setPage} />
+      )}
+      
       {modal && (
         <div style={{
           position: 'fixed',
