@@ -5,15 +5,13 @@
 // with zero frontend - not even a way to obtain the approval token, until
 // this follow-up added POST /api/damaged-stock/approval-token.
 
-import { useEffect, useState } from 'react';
-import { productService } from '../../services/catalog/productService';
-import { variantService } from '../../services/catalog/variantService';
+import { useState } from 'react';
+import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
 import { damagedStockService } from '../../services/damagedStock/damagedStockService';
 import type { StockDisposition } from '../../types/damagedStock';
-import type { ProductVariant } from '../../types/catalog';
 import { getApiError } from '../../api/apiError';
 
-interface VariantOption { variantId: string; label: string; }
+
 
 const DISPOSITIONS: StockDisposition[] = ['Sellable', 'Damaged', 'Quarantined', 'WrittenOff'];
 
@@ -32,7 +30,7 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', marginBottom: '6px' };
 
 export default function DamagedStockPage() {
-  const [variantOptions, setVariantOptions] = useState<VariantOption[]>([]);
+    const [selectedLabel, setSelectedLabel] = useState('');
   const [variantId, setVariantId] = useState('');
   const [from, setFrom] = useState<StockDisposition>('Sellable');
   const [to, setTo] = useState<StockDisposition>('Damaged');
@@ -44,25 +42,7 @@ export default function DamagedStockPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const productsRes = await productService.getAll({ isActive: true });
-        const variantPromises = productsRes.data.map(p =>
-          variantService.getAll(p.id, true).then(res =>
-            res.data.map((v: ProductVariant) => ({
-              variantId: v.id,
-              label: `${p.name} — ${v.sku}`,
-            }))
-          ).catch(() => [])
-        );
-        setVariantOptions((await Promise.all(variantPromises)).flat());
-      } catch {
-        setError('Failed to load product variants.');
-      }
-    })();
-  }, []);
-
+  
   const needsApproval = requiresApproval(from, to);
   const invalidPair = from === to
     || from === 'WrittenOff'
@@ -144,10 +124,14 @@ export default function DamagedStockPage() {
       <form onSubmit={handleSubmit} style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '24px' }}>
         <div style={{ marginBottom: '16px' }}>
           <label style={labelStyle}>Product variant <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
-          <select value={variantId} onChange={e => setVariantId(e.target.value)} style={inputStyle}>
-            <option value="">— Select a variant —</option>
-            {variantOptions.map(v => <option key={v.variantId} value={v.variantId}>{v.label}</option>)}
-          </select>
+                   <VariantPicker
+            selectedLabel={variantId ? selectedLabel : ''}
+            onSelect={variant => {
+              setSelectedLabel(variantLabel(variant));
+              setVariantId(variant.productVariantId);
+            }}
+            onClear={() => setVariantId('')}
+          />
         </div>
 
         <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>

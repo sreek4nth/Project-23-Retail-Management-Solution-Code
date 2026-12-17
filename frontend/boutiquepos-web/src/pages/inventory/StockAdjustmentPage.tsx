@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { productService } from '../../services/catalog/productService';
-import { variantService } from '../../services/catalog/variantService';
+import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
 import { inventoryService } from '../../services/inventory/inventoryService';
 import type { AdjustStockRequest, AdjustmentType } from '../../types/inventory';
-import type { ProductVariant } from '../../types/catalog';
 
 const TYPES: { value: AdjustmentType; label: string; sign: 'negative' | 'positive' | 'both' }[] = [
   { value: 'Damage', label: 'Damage', sign: 'negative' },
@@ -14,14 +12,10 @@ const TYPES: { value: AdjustmentType; label: string; sign: 'negative' | 'positiv
   { value: 'FoundStock', label: 'Found stock', sign: 'positive' },
 ];
 
-interface VariantOption {
-  variantId: string;
-  label: string;
-}
 
 export default function StockAdjustmentPage() {
   const navigate = useNavigate();
-  const [variantOptions, setVariantOptions] = useState<VariantOption[]>([]);
+    const [selectedLabel, setSelectedLabel] = useState('');
   const [form, setForm] = useState<AdjustStockRequest>({
     productVariantId: '',
     adjustmentType: 'Damage',
@@ -32,27 +26,7 @@ export default function StockAdjustmentPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadVariants = async () => {
-      try {
-        const productsRes = await productService.getAll({ isActive: true });
-        const products = productsRes.data;
-        const variantPromises = products.map(p =>
-          variantService.getAll(p.id, true).then(res =>
-            res.data.map((v: ProductVariant) => ({
-              variantId: v.id,
-              label: `${p.name} — ${v.sku}${v.size ? ` (${v.size}` : ''}${v.color ? `, ${v.color})` : v.size ? ')' : ''}`,
-            }))
-          ).catch(() => [])
-        );
-        const results = await Promise.all(variantPromises);
-        setVariantOptions(results.flat());
-      } catch {
-        setError('Failed to load product variants.');
-      }
-    };
-    loadVariants();
-  }, []);
+  
 
   const selectedType = TYPES.find(t => t.value === form.adjustmentType)!;
 
@@ -131,16 +105,14 @@ export default function StockAdjustmentPage() {
       <form onSubmit={handleSubmit} style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '24px' }}>
         <div style={{ marginBottom: '16px' }}>
           <label style={labelStyle}>Product variant <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
-          <select
-            value={form.productVariantId}
-            onChange={e => setForm(p => ({ ...p, productVariantId: e.target.value }))}
-            style={inputStyle}
-          >
-            <option value="">— Select a variant —</option>
-            {variantOptions.map(v => (
-              <option key={v.variantId} value={v.variantId}>{v.label}</option>
-            ))}
-          </select>
+                    <VariantPicker
+            selectedLabel={form.productVariantId ? selectedLabel : ''}
+            onSelect={variant => {
+              setSelectedLabel(variantLabel(variant));
+              setForm(prev => ({ ...prev, productVariantId: variant.productVariantId }));
+            }}
+            onClear={() => setForm(prev => ({ ...prev, productVariantId: '' }))}
+          />
         </div>
 
         <div style={{ marginBottom: '16px' }}>

@@ -5,19 +5,15 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { productService } from '../../services/catalog/productService';
+import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
 import { variantService } from '../../services/catalog/variantService';
 import { supplierService } from '../../services/supplier/supplierService';
 import { purchaseOrderService } from '../../services/purchaseOrders/purchaseOrderService';
-import type { ProductVariant } from '../../types/catalog';
+import type { SellableProductSearchResult } from '../../types/billing';
 import type { SupplierListItem } from '../../types/supplier';
 import type { PurchaseOrderFormData, PurchaseOrderLineItemInput } from '../../types/purchaseOrder';
 
-interface VariantOption {
-  variantId: string;
-  label: string;
-  costPrice: number;
-}
+
 
 const emptyLine = (): PurchaseOrderLineItemInput => ({
   productVariantId: '',
@@ -31,7 +27,7 @@ export default function PurchaseOrderFormPage() {
   const isEdit = Boolean(purchaseOrderId);
   const navigate = useNavigate();
 
-  const [variantOptions, setVariantOptions] = useState<VariantOption[]>([]);
+    const [labels, setLabels] = useState<Record<string, string>>({}); // variant id -> text to show
   const [suppliers, setSuppliers]           = useState<SupplierListItem[]>([]);
 
   const [supplierId, setSupplierId]                   = useState('');
@@ -45,25 +41,7 @@ export default function PurchaseOrderFormPage() {
   const [error, setError]           = useState<string | null>(null);
 
   useEffect(() => {
-    const loadVariants = async () => {
-      try {
-        const productsRes = await productService.getAll({ isActive: true });
-        const products = productsRes.data;
-        const variantPromises = products.map(p =>
-          variantService.getAll(p.id, true).then(res =>
-            res.data.map((v: ProductVariant) => ({
-              variantId: v.id,
-              label: `${p.name} — ${v.sku}${v.size ? ` (${v.size}` : ''}${v.color ? `, ${v.color})` : v.size ? ')' : ''}`,
-              costPrice: v.costPrice,
-            }))
-          ).catch(() => [])
-        );
-        const results = await Promise.all(variantPromises);
-        setVariantOptions(results.flat());
-      } catch {
-        setError('Failed to load product variants.');
-      }
-    };
+    
 
     const loadSuppliers = async () => {
       try {
@@ -74,7 +52,7 @@ export default function PurchaseOrderFormPage() {
       }
     };
 
-    loadVariants();
+  
     loadSuppliers();
   }, []);
 
@@ -90,6 +68,7 @@ export default function PurchaseOrderFormPage() {
         setOrderDate(po.orderDate);
         setExpectedDeliveryDate(po.expectedDeliveryDate ?? '');
         setRemarks(po.remarks ?? '');
+                setLabels(Object.fromEntries(po.lineItems.map(li => [li.productVariantId, li.sku])));
         setLineItems(po.lineItems.map(li => ({
           productVariantId: li.productVariantId,
           orderedQuantity: li.orderedQuantity,
@@ -105,12 +84,20 @@ export default function PurchaseOrderFormPage() {
     setLineItems(prev => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
   };
 
-  const handleVariantChange = (index: number, variantId: string) => {
-    const selected = variantOptions.find(v => v.variantId === variantId);
-    updateLine(index, {
-      productVariantId: variantId,
-      expectedCostPrice: selected ? selected.costPrice : 0,
-    });
+   const handleVariantSelect = async (index: number, variant: SellableProductSearchResult) => {
+    const id = variant.productVariantId;
+    setLabels(prev => ({ ...prev, [id]: variantLabel(variant) }));
+    updateLine(index, { productVariantId: id, expectedCostPrice: 0 }); // 0 cannot be saved
+    try {
+      const { data } = await variantService.getById(variant.productId, id);
+      // Fill the last cost, unless the user already chose another item or typed a cost.
+      setLineItems(prev => prev.map((line, i) =>
+        i === index && line.productVariantId === id && line.expectedCostPrice === 0
+          ? { ...line, expectedCostPrice: data.costPrice }
+          : line));
+    } catch {
+      setError('The last cost price could not be loaded. Please enter it.');
+    }
   };
 
   const addLine    = () => setLineItems(prev => [...prev, emptyLine()]);
@@ -234,12 +221,11 @@ export default function PurchaseOrderFormPage() {
           <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: '10px', alignItems: 'end', marginBottom: '12px' }}>
             <div>
               {i === 0 && <label style={labelStyle}>Product variant</label>}
-              <select value={line.productVariantId} onChange={e => handleVariantChange(i, e.target.value)} style={inputStyle}>
-                <option value="">— Select a variant —</option>
-                {variantOptions.map(v => (
-                  <option key={v.variantId} value={v.variantId}>{v.label}</option>
-                ))}
-              </select>
+                            <VariantPicker
+                selectedLabel={line.productVariantId ? labels[line.productVariantId] ?? 'Item' : ''}
+                onSelect={variant => handleVariantSelect(i, variant)}
+                onClear={() => updateLine(i, { productVariantId: '', expectedCostPrice: 0 })}
+              />
             </div>
             <div>
               {i === 0 && <label style={labelStyle}>Ordered qty</label>}
