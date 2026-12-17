@@ -235,7 +235,7 @@ export default function ReturnDetailPage() {
       </div>
 
       {/* Returned items */}
-      <div style={{ ...cardStyle, overflow: 'hidden' }}>
+      <div style={{ ...cardStyle, overflowX: 'auto' }}>
         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>Returned Items</h2>
         </div>
@@ -595,7 +595,7 @@ export default function ReturnDetailPage() {
       )}
 
       {/* Return ledger */}
-      <div style={{ ...cardStyle, overflow: 'hidden' }}>
+      <div style={{ ...cardStyle,  overflowX: 'auto'  }}>
         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>Inventory Ledger Entries</h2>
           <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '2px 0 0 0' }}>Stock movements written by this return/exchange.</p>
