@@ -2,7 +2,7 @@
 import { useShop } from '../shop/ShopContext';
 
 export default function ShopSwitcher() {
-  const { scope, currentShop, error, chooseShop, reload } = useShop();
+  const { scope, currentShop, error, chooseShop, reload,billOpen } = useShop();
 
   if (error) {
     return (
@@ -32,6 +32,7 @@ export default function ShopSwitcher() {
         <select
           aria-label="Current shop"
           value={currentShop?.shopId ?? ''}
+           disabled={billOpen}
           onChange={(e) => chooseShop(e.target.value)}
         >
           <option value="" disabled>Select a shop</option>
@@ -42,7 +43,9 @@ export default function ShopSwitcher() {
       )}
       {/* GAP-W1-021: remove this line when transactions are linked to shops. */}
       {scope.shops.length > 1 && (
-        <div className="rms-muted">Sales and stock still cover all shops.</div>
+                <div className="rms-muted">
+          {billOpen ? 'Finish, hold or clear the bill to change shop.' : 'Sales and stock still cover all shops.'}
+        </div>
       )}
     </div>
   );

@@ -11,6 +11,7 @@ import { getReconciliationError, getCreditSaleError } from '../../services/billi
 import { creditLimitService } from '../../services/customer/creditLimitService';
 import type { CreditCheckResult } from '../../types/creditLimit';
 import { useAuth } from '../../auth/useAuth';
+import { useShop } from '../../shop/ShopContext';
 import { validateCartForCheckout } from '../../services/billing/cartValidator';
 import { salesService } from '../../services/billing/salesService';
 import { scanToCart } from '../../services/billing/scannerService';
@@ -165,6 +166,14 @@ export default function POSBillingPage() {
   const cartError = validateCartForCheckout(cartItems);
   const completeBlocked = cartItems.length === 0 || !!reconciliationError || !!cartError || completing || !draftIsValid || pendingOperationBlocksSale;
 
+    // W1 slice 4f: the shop cannot be changed while a bill is open or its result is unknown.
+  const { setBillOpen } = useShop();
+  const billOpen = cartItems.length > 0 || pendingOperationBlocksSale;
+  useEffect(() => {
+    setBillOpen(billOpen);
+    return () => setBillOpen(false);
+  }, [billOpen, setBillOpen]);
+  
   // C4 final run, G-02: read the selected customer's credit (limit / exposure /
   // available) for owners and managers; turn credit mode off when the customer changes.
   useEffect(() => {
