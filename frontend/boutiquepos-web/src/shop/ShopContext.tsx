@@ -11,7 +11,9 @@ interface ShopContextType {
   currentShop: MyShop | null;
   error: string;
   chooseShop: (shopId: string) => void;
-  reload: () => void;
+    reload: () => void;
+  billOpen: boolean; // true while a bill is not finished: the shop cannot be changed
+  setBillOpen: (open: boolean) => void;
 }
 
 const ShopContext = createContext<ShopContextType>({
@@ -19,7 +21,9 @@ const ShopContext = createContext<ShopContextType>({
   currentShop: null,
   error: '',
   chooseShop: () => {},
-  reload: () => {},
+    reload: () => {},
+  billOpen: false,
+  setBillOpen: () => {},
 });
 
 export const useShop = () => useContext(ShopContext);
@@ -30,6 +34,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [scope, setScope] = useState<MyShopScope | null>(null);
   const [shopId, setShopId] = useState<string | null>(() => localStorage.getItem(storageKey));
   const [error, setError] = useState('');
+  const [billOpen, setBillOpen] = useState(false);
 
   const reload = useCallback(async () => {
     setError('');
@@ -56,7 +61,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const currentShop = scope ? selectShop(scope.shops, shopId) : null;
 
   return (
-    <ShopContext.Provider value={{ scope, currentShop, error, chooseShop, reload }}>
+    <ShopContext.Provider value={{ scope, currentShop, error, chooseShop, reload ,billOpen, setBillOpen}}>
       {children}
     </ShopContext.Provider>
   );
