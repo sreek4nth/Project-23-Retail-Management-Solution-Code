@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState, forwardRef, useImperativeHandle, useRef } from 'react';
 import { productSearchService } from '../../services/billing/productSearchService';
 import type { SellableProductSearchResult } from '../../types/billing';
+import SearchLimitNote from './SearchLimitNote';
 
 export interface ProductSearchPanelHandle {
   focus: () => void;
@@ -67,6 +68,8 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
 
         {error && <p style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
         {loading && <p style={{ color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Searching...</p>}
+                {loading && <p style={{ color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Searching...</p>}
+        <SearchLimitNote count={results.length} />
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {results.map((item) => (

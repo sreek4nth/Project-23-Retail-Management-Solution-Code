@@ -36,6 +36,9 @@ public class SearchSellableProducts_Response
 public class SearchSellableProducts_Handler
     : IRequestHandler<SearchSellableProducts_Query, Result<List<SearchSellableProducts_Response>>>
 {
+        /// <summary>W1 slice 5a: a search never returns more rows than this (GAP-W0-002).</summary>
+    public const int MaxResults = 50;
+
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
 
@@ -63,6 +66,8 @@ public class SearchSellableProducts_Handler
         if (request.CategoryId.HasValue)
             query = query.Where(v => v.Product.CategoryId == request.CategoryId.Value);
 
+ var ordered = query.OrderBy(v => v.Product.Name);
+
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
             var term = request.SearchTerm.Trim().ToLower();
@@ -70,12 +75,21 @@ public class SearchSellableProducts_Handler
                 v.Product.Name.ToLower().Contains(term) ||
                 v.Product.ProductCode.ToLower().Contains(term) ||
                 v.Sku.ToLower().Contains(term) ||
-                v.Barcodes.Any(b => b.Barcode.ToLower().Contains(term)));
+                               v.Barcodes.Any(b => b.Barcode.ToLower().Contains(term)));
+
+            // Exact barcode, SKU or code comes first, so the limit can never cut off the exact item.
+            ordered = query
+                .OrderBy(v => v.Barcodes.Any(b => b.Barcode.ToLower() == term) ? 0
+                    : v.Sku.ToLower() == term ? 1
+                    : v.Product.ProductCode.ToLower() == term ? 2
+                    : 3)
+                .ThenBy(v => v.Product.Name);
         }
 
-        var results = await query
-            .OrderBy(v => v.Product.Name)
+        var results = await ordered
             .ThenBy(v => v.Sku)
+            .Take(MaxResults)
+            
             .Select(v => new SearchSellableProducts_Response
             {
                 ProductVariantId = v.Id,
