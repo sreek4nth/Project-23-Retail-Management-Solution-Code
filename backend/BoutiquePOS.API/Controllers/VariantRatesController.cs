@@ -48,6 +48,22 @@ public class VariantRatesController : ControllerBase
         return result.IsSuccess ? Ok(result.Data) : Failure(result.Code, result.Error);
     }
 
+    /// <summary>
+    /// W1 slice 7b (NR-07): prices the item was sold and bought at (newest first). Shows cost, so Owner/Manager only.
+    /// Route: /api/products/{productId}/variants/{variantId}/rates/price-history
+    /// </summary>
+    [HttpGet("price-history")]
+    [Authorize(Policy = PolicyNames.RequireManager)]
+    public async Task<IActionResult> PriceHistory(Guid productId, Guid variantId,
+        [FromQuery] Guid? customerId, [FromQuery] Guid? supplierId, [FromQuery] int take = 50)
+    {
+        var result = await _mediator.Send(new PriceHistory_Query
+        {
+            ProductId = productId, VariantId = variantId, CustomerId = customerId, SupplierId = supplierId, Take = take,
+        });
+        return result.IsSuccess ? Ok(result.Data) : Failure(result.Code, result.Error);
+    }
+
     private IActionResult Failure(string? code, string? error) => code switch
     {
         "NOT_FOUND" => NotFound(new { error }),
