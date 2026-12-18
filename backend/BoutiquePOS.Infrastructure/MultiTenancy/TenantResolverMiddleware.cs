@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using BoutiquePOS.Application.Features.Organization;
+using BoutiquePOS.Infrastructure.Identity;
 using BoutiquePOS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +67,21 @@ public class TenantResolverMiddleware
             }
 
             tenantContext.SetTenant(tenant.Id, tenant.Slug);
+
+            // W1 slice 8b: a support account's token works only while its support grant is open,
+            // so the Owner stopping a grant (or the grant ending) shuts the access at once.
+            if (context.User.FindFirst(JwtService.SupportClaim)?.Value == "true")
+            {
+                var userIdValue = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(userIdValue, out var userId)
+                    || !await SupportAccessRules.HasOpenGrantAsync(dbContext, tenant.Id, userId, DateTime.UtcNow, context.RequestAborted))
+                {
+                    await WriteProblemAsync(context, StatusCodes.Status401Unauthorized,
+                        "Support access has ended. Ask the owner for new support access.");
+                    return;
+                }
+            }
+
             await _next(context);
             return;
         }

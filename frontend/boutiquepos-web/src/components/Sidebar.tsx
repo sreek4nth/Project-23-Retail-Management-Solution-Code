@@ -252,6 +252,11 @@ export default function Sidebar() {
                 🔑 Staff Access
               </NavLink>
             )}
+            {isOwner && (
+              <NavLink to="/admin/support-access" style={({ isActive }) => getLinkStyle(isActive)}>
+                🛟 Support Access
+              </NavLink>
+            )}
             <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
               📋 Audit Log
             </NavLink>

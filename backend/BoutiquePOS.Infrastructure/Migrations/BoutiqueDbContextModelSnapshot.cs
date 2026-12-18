@@ -3929,6 +3929,57 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("SupplierContacts", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.SupportAccessGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GrantedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "UserId", "EndsAt")
+                        .HasDatabaseName("ix_support_access_grants_user_end");
+
+                    b.ToTable("support_access_grants", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_support_access_grants_period", "\"EndsAt\" > \"StartsAt\"");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Tax.GstConfiguration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4095,6 +4146,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSupportAccount")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("LockedUntil")
@@ -4936,6 +4990,15 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.SupportAccessGrant", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Tax.ProductTaxMapping", b =>

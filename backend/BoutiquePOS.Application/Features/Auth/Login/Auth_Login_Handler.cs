@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
 using MediatR;
@@ -86,6 +87,17 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
             return Result<Auth_Login_Response>.Failure("Invalid email or password.");
         }
 
+        // W1 slice 8b: a support account may log in only during an open Owner-given grant.
+        // Checked after the password, so the answer does not tell a stranger which emails are support accounts.
+        if (user.IsSupportAccount
+            && !await SupportAccessRules.HasOpenGrantAsync(_context, tenant.Id, user.Id, DateTime.UtcNow, cancellationToken))
+        {
+            LogEvent(tenant.Id, user, AuditAction.SupportAccessRefused,
+                $"Login refused for support account {user.Email}: no open support access.", request.ClientIp);
+            await _context.SaveChangesAsync(cancellationToken);
+            return Result<Auth_Login_Response>.Failure("Support access is not open for this account. Ask the owner.");
+        }
+
         // C2: Successful login ? reset lockout counters
         if (user.FailedLoginCount > 0 || user.LockedUntil.HasValue)
         {
@@ -95,7 +107,7 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
         LogEvent(tenant.Id, user, AuditAction.UserLoggedIn, $"{user.Email} logged in.", request.ClientIp);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var token = _jwtService.GenerateToken(user.Id, user.Email, user.Role.ToString(), tenant.Id);
+        var token = _jwtService.GenerateToken(user.Id, user.Email, user.Role.ToString(), tenant.Id, user.IsSupportAccount);
 
         return Result<Auth_Login_Response>.Success(new Auth_Login_Response
         {

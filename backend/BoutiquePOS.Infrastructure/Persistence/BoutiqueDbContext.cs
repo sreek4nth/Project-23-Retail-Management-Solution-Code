@@ -150,6 +150,9 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<VariantRate> VariantRates => Set<VariantRate>();
     public DbSet<VariantRateChange> VariantRateChanges => Set<VariantRateChange>();
 
+    // W1 ADM-20/OPS-21 - support access
+    public DbSet<SupportAccessGrant> SupportAccessGrants => Set<SupportAccessGrant>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -337,6 +340,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.ProductVariantUnitTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.VariantRateTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.VariantRateChangeTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Organization.SupportAccessGrantConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

@@ -127,6 +127,9 @@ public interface IAppDbContext
     DbSet<VariantRate>              VariantRates             { get; }
     DbSet<VariantRateChange>        VariantRateChanges       { get; }
 
+    // W1 ADM-20/OPS-21 - support access
+    DbSet<SupportAccessGrant>       SupportAccessGrants      { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.Metadata.IModel Model { get; }

@@ -153,7 +153,12 @@ export type AuditActionLabel =
   // W1 slice 8a: login events
   | 'LoginFailed'
   | 'LoginRefusedLocked'
-  | 'AccountLocked';
+  | 'AccountLocked'
+  // W1 slice 8b: support access
+  | 'SupportAccountChanged'
+  | 'SupportAccessGranted'
+  | 'SupportAccessRevoked'
+  | 'SupportAccessRefused';
 
 export interface AuditLogEntry {
   id: string;

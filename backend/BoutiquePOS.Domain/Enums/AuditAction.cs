@@ -88,4 +88,10 @@ public enum AuditAction
     LoginFailed        = 113, // wrong password, or unknown/inactive account
     LoginRefusedLocked = 114, // the account was already locked
     AccountLocked      = 115, // too many wrong passwords: the account is now locked
+
+    // W1 slice 8b (ADM-20/OPS-21/OPS-22) - time-limited support access.
+    SupportAccountChanged  = 116, // a staff account was marked or unmarked as a support account
+    SupportAccessGranted   = 117,
+    SupportAccessRevoked   = 118,
+    SupportAccessRefused   = 119, // a support account tried to log in with no open grant
 }

@@ -9,6 +9,8 @@ namespace BoutiquePOS.Infrastructure.Identity;
 
 public class JwtService : IJwtService
 {
+    public const string SupportClaim = "support";
+
     private readonly IConfiguration _configuration;
 
     public JwtService(IConfiguration configuration)
@@ -16,19 +18,21 @@ public class JwtService : IJwtService
         _configuration = configuration;
     }
 
-    public string GenerateToken(Guid userId, string email, string role, Guid tenantId)
+    public string GenerateToken(Guid userId, string email, string role, Guid tenantId, bool isSupportAccount = false)
     {
         var secret = _configuration["Jwt:Secret"] ?? throw new InvalidOperationException("JWT Secret not configured.");
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.Role, role),
             new Claim("tenantId", tenantId.ToString())
         };
+        if (isSupportAccount)
+            claims.Add(new Claim(SupportClaim, "true")); // W1 slice 8b
 
         var expiry = int.Parse(_configuration["Jwt:ExpiryMinutes"] ?? "60");
 
