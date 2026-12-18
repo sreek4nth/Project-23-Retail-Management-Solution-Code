@@ -18,7 +18,9 @@ import { scanToCart } from '../../services/billing/scannerService';
 import ManagerApprovalDialog from '../../components/billing/ManagerApprovalDialog';
 import ShiftStatusBanner from '../../components/shifts/ShiftStatusBanner';
 import { CASHIER_DISCOUNT_PCT_LIMIT } from '../../services/billing/discountThreshold';
-import { effectiveUnitPrice } from '../../services/billing/priceOverride';
+import { effectiveUnitPrice, listUnitPrice } from '../../services/billing/priceOverride';
+import { variantRateService } from '../../services/catalog/variantRateService';
+import { settingsService } from '../../services/settings/settingsService';
 import apiClient from '../../api/apiClient';
 import type {
   SellableProductSearchResult,
@@ -83,7 +85,54 @@ export default function POSBillingPage() {
   // records an acknowledgement so the flow is testable end to end.
   const [pendingApproval, setPendingApproval] = useState<{ reason: string; proceed: (tokenId: string) => void; cartPayload: { items: { productVariantId: string; quantity: number; lineDiscountType?: "Percentage" | "Fixed"; lineDiscountValue?: number; overrideUnitPrice?: number }[]; invoiceDiscountType?: "Percentage" | "Fixed"; invoiceDiscountValue?: number; acknowledgedGrandTotal: number } } | null>(null);
 
+  // W1 slice 7c (NR-06): selling rates on bill lines. Owner/Manager may always choose a rate;
+  // a cashier only when the company setting allows it (default OFF). The server checks this again
+  // and takes the price from the rate itself.
+  const [rateNames, setRateNames] = useState<string[]>(['Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5']);
+  const [cashierMayChooseRate, setCashierMayChooseRate] = useState(false);
+  const isManagerOrOwner = user?.role === 'BoutiqueOwner' || user?.role === 'StoreManager' || user?.role === 'SuperAdmin';
+  const canChooseRate = isManagerOrOwner || cashierMayChooseRate;
+
+  useEffect(() => {
+    settingsService.getEffective({ id: 'company', label: 'Company', level: 'Group', scopeId: '' })
+      .then(({ data }) => {
+        setCashierMayChooseRate(data.find((s) => s.key === 'billing.cashier_can_choose_rate')?.value === 'true');
+        setRateNames([1, 2, 3, 4, 5].map((slot) =>
+          data.find((s) => s.key === `catalog.rate_name_${slot}`)?.value?.trim() || `Rate ${slot}`));
+      })
+      .catch(() => {}); // no rate choice for a cashier; Owner/Manager still see default names
+  }, []);
+
+  // Loads the item's rates (those with a price) once it is in the cart.
+  const loadRates = async (productId: string, productVariantId: string) => {
+    try {
+      const { data } = await variantRateService.getAll(productId, productVariantId);
+      const rates = data.filter((r) => r.price !== null && r.price > 0).map((r) => ({ slot: r.slot, price: r.price as number }));
+      setCartItems((prev) => prev.map((c) => (c.productVariantId === productVariantId ? { ...c, rates } : c)));
+    } catch {
+      // no rate list for this line: it stays at the selling price
+    }
+  };
+
+  // Choosing a rate (or the selling price) clears a manual price on that line.
+  const handleUpdateRate = (productVariantId: string, slot: number | undefined) => {
+    setCartItems((prev) => prev.map((c) => {
+      if (c.productVariantId !== productVariantId) return c;
+      const rate = c.rates?.find((r) => r.slot === slot);
+      return {
+        ...c,
+        rateSlot: rate?.slot,
+        rateUnitPrice: rate?.price,
+        rateName: rate ? rateNames[rate.slot - 1] : undefined,
+        overrideUnitPrice: undefined,
+      };
+    }));
+  };
+
   const handleSelect = (item: SellableProductSearchResult) => {
+    if (canChooseRate && !cartItems.some((c) => c.productVariantId === item.productVariantId)) {
+      void loadRates(item.productId, item.productVariantId);
+    }
     setCartItems((prev) => {
       const existing = prev.find((c) => c.productVariantId === item.productVariantId);
       if (existing) {
@@ -97,6 +146,7 @@ export default function POSBillingPage() {
         ...prev,
         {
           productVariantId: item.productVariantId,
+          productId: item.productId,
           productName: item.productName,
           sku: item.sku,
           size: item.size,
@@ -394,7 +444,7 @@ export default function POSBillingPage() {
     if (overridden.length > 0) {
       reasons.push(
         `Price changed on ${overridden.length} item(s): ` +
-          overridden.map((c) => `${c.sku} ₹${c.sellingPrice.toFixed(2)} → ₹${c.overrideUnitPrice!.toFixed(2)}`).join(', ') + '.'
+          overridden.map((c) => `${c.sku} ₹${listUnitPrice(c).toFixed(2)} → ₹${c.overrideUnitPrice!.toFixed(2)}`).join(', ') + '.'
       );
     }
     return reasons.length > 0 ? `${reasons.join(' ')} Manager approval required.` : null;
@@ -448,6 +498,7 @@ export default function POSBillingPage() {
           lineDiscountType: c.lineDiscountType,
           lineDiscountValue: c.lineDiscountValue,
           overrideUnitPrice: c.overrideUnitPrice,
+          rateSlot: c.rateSlot, // W1 slice 7c: the server prices the line from this rate
         })),
         invoiceDiscountType,
         invoiceDiscountValue,
@@ -614,7 +665,7 @@ export default function POSBillingPage() {
           <ProductSearchPanel ref={searchPanelRef} onSelect={handleSelect} />
         </div>
         <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px', overflowY: 'auto' }}>
-          <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} />
+          <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} />
           <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
           <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
           <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} />

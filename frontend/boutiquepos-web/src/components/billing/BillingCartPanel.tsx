@@ -1,7 +1,7 @@
 import type { CartItem, DiscountType } from '../../types/billing';
 import { calculateLineDiscountAmount } from '../../services/billing/saleCalculator';
 import { requiresManagerApproval } from '../../services/billing/discountThreshold';
-import { effectiveUnitPrice, parseOverridePrice } from '../../services/billing/priceOverride';
+import { effectiveUnitPrice, listUnitPrice, parseOverridePrice } from '../../services/billing/priceOverride';
 import { useState } from 'react';
 
 interface BillingCartPanelProps {
@@ -11,6 +11,10 @@ interface BillingCartPanelProps {
   onUpdateLineDiscount: (productVariantId: string, type?: DiscountType, value?: number) => void;
   // C4 P0-5: set (number) or clear (undefined) a manual selling price.
   onUpdatePrice?: (productVariantId: string, price: number | undefined) => void;
+  // W1 slice 7c: choose a selling rate (undefined = selling price). Shown only when given,
+  // and only for items that have rates. rateNames[0] is the name of rate 1.
+  onUpdateRate?: (productVariantId: string, slot: number | undefined) => void;
+  rateNames?: string[];
 }
 
 export default function BillingCartPanel({
@@ -19,6 +23,8 @@ export default function BillingCartPanel({
   onRemove,
   onUpdateLineDiscount,
   onUpdatePrice,
+  onUpdateRate,
+  rateNames = ['Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5'],
 }: BillingCartPanelProps) {
   const subtotal = items.reduce((sum, item) => sum + effectiveUnitPrice(item) * item.quantity, 0);
   // C4 P0-5: per-line draft text for the price box, so partial typing ("12.")
@@ -37,7 +43,7 @@ export default function BillingCartPanel({
     }
     setPriceErrors((e) => { const n = { ...e }; delete n[item.productVariantId]; return n; });
     setPriceDrafts((d) => { const n = { ...d }; delete n[item.productVariantId]; return n; });
-    onUpdatePrice(item.productVariantId, parsed === item.sellingPrice ? undefined : parsed);
+    onUpdatePrice(item.productVariantId, parsed === listUnitPrice(item) ? undefined : parsed);
   };
 
   const handleQuantityChange = (item: CartItem, rawValue: string) => {
@@ -79,11 +85,11 @@ export default function BillingCartPanel({
                   <div style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
                     {overridden ? (
                       <>
-                        <span style={{ textDecoration: 'line-through', marginRight: '6px' }}>₹{item.sellingPrice.toFixed(2)}</span>
+                        <span style={{ textDecoration: 'line-through', marginRight: '6px' }}>₹{listUnitPrice(item).toFixed(2)}</span>
                         <span style={{ color: 'var(--rs-neutral-900)', fontWeight: 600 }}>₹{effectiveUnitPrice(item).toFixed(2)} each</span>
                       </>
                     ) : (
-                      <>₹{item.sellingPrice.toFixed(2)} each</>
+                      <>₹{listUnitPrice(item).toFixed(2)} each{item.rateName ? ` (${item.rateName})` : ''}</>
                     )}
                   </div>
                 </div>
@@ -163,6 +169,26 @@ export default function BillingCartPanel({
                 )}
               </div>
 
+              {/* W1 slice 7c: selling rate for this line */}
+              {onUpdateRate && item.rates && item.rates.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+                  <label htmlFor={`rate-${item.productVariantId}`} style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
+                    Rate
+                  </label>
+                  <select
+                    id={`rate-${item.productVariantId}`}
+                    value={item.rateSlot ?? ''}
+                    onChange={(e) => onUpdateRate(item.productVariantId, e.target.value === '' ? undefined : Number(e.target.value))}
+                    style={{ fontSize: '12px', padding: '2px 4px', borderRadius: '4px', border: '1px solid var(--rs-neutral-300)' }}
+                  >
+                    <option value="">Selling price ₹{item.sellingPrice.toFixed(2)}</option>
+                    {item.rates.map((r) => (
+                      <option key={r.slot} value={r.slot}>{rateNames[r.slot - 1]} ₹{r.price.toFixed(2)}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* C4 P0-5: manual selling price (manager approval required) */}
               {onUpdatePrice && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
@@ -172,7 +198,7 @@ export default function BillingCartPanel({
                   <input
                     id={`price-${item.productVariantId}`}
                     inputMode="decimal"
-                    placeholder={item.sellingPrice.toFixed(2)}
+                    placeholder={listUnitPrice(item).toFixed(2)}
                     value={priceDrafts[item.productVariantId] ?? (overridden ? String(item.overrideUnitPrice) : '')}
                     onChange={(e) => setPriceDrafts((d) => ({ ...d, [item.productVariantId]: e.target.value }))}
                     onBlur={() => commitPrice(item)}
@@ -186,7 +212,7 @@ export default function BillingCartPanel({
                         onClick={() => { setPriceDrafts((d) => { const n = { ...d }; delete n[item.productVariantId]; return n; }); onUpdatePrice(item.productVariantId, undefined); }}
                         style={{ fontSize: '12px', background: 'none', border: 'none', color: 'var(--rs-primary)', cursor: 'pointer' }}
                       >
-                        Use catalogue price
+                        {item.rateName ? `Use ${item.rateName}` : 'Use catalogue price'}
                       </button>
                     </>
                   )}
