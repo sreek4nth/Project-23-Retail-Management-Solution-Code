@@ -259,7 +259,30 @@ public class ValidateDraft_Handler : IRequestHandler<ValidateDraft_Query, Result
                     var draftQty = item.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number
                         ? q.GetDecimal() : 1m;
 
-                    if (draftPrice.HasValue && Math.Abs(draftPrice.Value - currentPrice) > 0.01m)
+                    // W1 slice 7c: a line billed at a selling rate is checked against that rate's price now.
+                    var draftRateSlot = item.TryGetProperty("rateSlot", out var rs) && rs.ValueKind == JsonValueKind.Number
+                        ? rs.GetInt32() : (int?)null;
+                    if (draftRateSlot.HasValue)
+                    {
+                        var slot = draftRateSlot.Value;
+                        var ratePrice = await _context.VariantRates.AsNoTracking()
+                            .Where(r => r.ProductVariantId == variantId && r.TenantId == tenantId && r.Slot == slot)
+                            .Select(r => (decimal?)r.Price)
+                            .FirstOrDefaultAsync(cancellationToken);
+                        var draftRatePrice = item.TryGetProperty("rateUnitPrice", out var rp) && rp.ValueKind == JsonValueKind.Number
+                            ? rp.GetDecimal() : (decimal?)null;
+                        if (ratePrice is null or <= 0m)
+                        {
+                            result.IsValid = false;
+                            result.Warnings.Add($"{displayName}: the selling rate chosen for this line is no longer set.");
+                        }
+                        else if (draftRatePrice.HasValue && Math.Abs(draftRatePrice.Value - ratePrice.Value) > 0.01m)
+                        {
+                            result.IsValid = false;
+                            result.Warnings.Add($"{displayName}: rate changed from {draftRatePrice.Value:0.00} to {ratePrice.Value:0.00}.");
+                        }
+                    }
+                    else if (draftPrice.HasValue && Math.Abs(draftPrice.Value - currentPrice) > 0.01m)
                     {
                         result.IsValid = false;
                         result.Warnings.Add($"{displayName}: price changed from {draftPrice.Value:0.00} to {currentPrice:0.00}.");

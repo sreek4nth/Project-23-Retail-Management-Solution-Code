@@ -1,6 +1,7 @@
 using BoutiquePOS.Application.Common.Shifts;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Billing;
+using BoutiquePOS.Application.Features.Rates;
 using BoutiquePOS.Domain.Entities.Billing;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Enums;
@@ -27,6 +28,10 @@ public class CompleteSaleLineInput
     // SellingPrice. Any non-null value is an override and requires a manager
     // approval token whose payload hash includes this price.
     public decimal? OverrideUnitPrice { get; set; }
+
+    // W1 slice 7c (NR-06): selling rate slot 1-5 for this line. Null = catalogue SellingPrice.
+    // The server takes the price from the item's rate; an override (above) still needs approval.
+    public int? RateSlot { get; set; }
 }
 
 public class CompleteSalePaymentInput
@@ -80,6 +85,7 @@ public class CompleteSaleItemResponse
     public decimal UnitPrice { get; set; }
     // C4 P0-5: catalogue price when the line was sold at an overridden price.
     public decimal? ListUnitPrice { get; set; }
+    public string? RateName { get; set; } // W1 slice 7c: selling rate used (null = selling price)
     public decimal LineDiscountAmount { get; set; }
     public decimal TaxableAmount { get; set; }
     public decimal GstRate { get; set; }
@@ -139,6 +145,9 @@ public class CompleteSale_Validator : AbstractValidator<CompleteSale_Command>
                 .Must(p => decimal.Round(p, 2) == p).WithMessage("Override price cannot have more than 2 decimal places.")
                 .LessThanOrEqualTo(10000000m).WithMessage("Override price exceeds the permitted maximum.")
                 .When(i => i.OverrideUnitPrice.HasValue);
+            item.RuleFor(i => i.RateSlot!.Value)
+                .InclusiveBetween(1, 5).WithMessage("Rate must be between 1 and 5.")
+                .When(i => i.RateSlot.HasValue);
         });
         
         // C4 final run, G-02: a credit sale may be wholly on credit (ADR-004 D10: no
@@ -269,6 +278,36 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                     $"Insufficient stock for {variant.Product.Name} ({variant.Sku}): requested {item.Quantity}, only {available} available.");
         }
 
+        // W1 slice 7c (NR-06): list price of each line = the item's selling rate in the chosen slot,
+        // or the catalogue SellingPrice when no rate is chosen. The price comes from the database only.
+        var listPrices = request.Items.ToDictionary(i => i.ProductVariantId, i => variantMap[i.ProductVariantId].SellingPrice);
+        var rateNames = new Dictionary<Guid, string>();
+        var rateLines = request.Items.Where(i => i.RateSlot.HasValue).ToList();
+        if (rateLines.Count > 0)
+        {
+            if (!RoleNames.IsManagerOrAbove(_currentUserContext.Role)
+                && !await BillingRates.CashierMayChooseAsync(_context, tenantId, cancellationToken))
+                return Result<CompleteSale_Response>.Failure(
+                    "Only an owner or manager can choose a selling rate.", "rate_choice_not_allowed");
+
+            var rateVariantIds = rateLines.Select(i => i.ProductVariantId).ToList();
+            var rates = await _context.VariantRates.AsNoTracking()
+                .Where(r => r.TenantId == tenantId && rateVariantIds.Contains(r.ProductVariantId))
+                .ToListAsync(cancellationToken);
+            foreach (var item in rateLines)
+            {
+                var slot = item.RateSlot!.Value;
+                var variant = variantMap[item.ProductVariantId];
+                var name = await BillingRates.NameAsync(_context, tenantId, slot, cancellationToken);
+                var rate = rates.FirstOrDefault(r => r.ProductVariantId == item.ProductVariantId && r.Slot == slot);
+                if (rate is null || rate.Price <= 0m)
+                    return Result<CompleteSale_Response>.Failure(
+                        $"{variant.Product.Name} ({variant.Sku}) has no {name}.", "rate_not_set");
+                listPrices[item.ProductVariantId] = rate.Price;
+                rateNames[item.ProductVariantId] = name;
+            }
+        }
+
         // C4 P0-5 (DEC-06 #2): manual price override. Re-validated here because the
         // handler is the authority (the validator only runs through the pipeline).
         foreach (var item in request.Items.Where(i => i.OverrideUnitPrice.HasValue))
@@ -285,7 +324,7 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         {
             var v = variantMap[i.ProductVariantId];
             return new SaleCalculator.SaleLineCalcInput(
-                v.Id, i.Quantity, i.OverrideUnitPrice ?? v.SellingPrice, v.Product.GstRate, v.Product.IsTaxInclusive, i.LineDiscountType, i.LineDiscountValue);
+                v.Id, i.Quantity, i.OverrideUnitPrice ?? listPrices[i.ProductVariantId], v.Product.GstRate, v.Product.IsTaxInclusive, i.LineDiscountType, i.LineDiscountValue);
         }).ToList();
 
         var calc = SaleCalculator.CalculateSale(calcLines, request.InvoiceDiscountType, request.InvoiceDiscountValue);
@@ -480,7 +519,10 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             Customer: customer,
             VariantMap: variantMap,
             Items: request.Items.Select(i => new SalePostingService.LineInput(
-                i.ProductVariantId, i.Quantity, i.LineDiscountType, i.LineDiscountValue, i.OverrideUnitPrice)).ToList(),
+                i.ProductVariantId, i.Quantity, i.LineDiscountType, i.LineDiscountValue, i.OverrideUnitPrice,
+                ListUnitPrice: listPrices[i.ProductVariantId],                     // W1 slice 7c
+                RateSlot: i.RateSlot,
+                RateName: rateNames.GetValueOrDefault(i.ProductVariantId))).ToList(),
             Payments: request.Payments.Select(p => new SalePostingService.PaymentInput(
                 p.PaymentMode, p.Amount, p.ReferenceNumber, p.CashReceived, p.CashApplied, p.ChangeGiven, p.Operator)).ToList(),
             InvoiceDiscountType: request.InvoiceDiscountType,
@@ -515,6 +557,7 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                 Quantity = si.Quantity,
                 UnitPrice = si.UnitPrice,
                 ListUnitPrice = si.ListUnitPriceSnapshot,
+                RateName = si.RateNameSnapshot,
                 LineDiscountAmount = si.LineDiscountAmount,
                 TaxableAmount = si.TaxableAmount,
                 GstRate = si.GstRate,

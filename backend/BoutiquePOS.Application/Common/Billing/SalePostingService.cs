@@ -27,7 +27,12 @@ public static class SalePostingService
         decimal Quantity,
         DiscountType? LineDiscountType,
         decimal? LineDiscountValue,
-        decimal? OverrideUnitPrice);
+        decimal? OverrideUnitPrice,
+        // W1 slice 7c: list price of the line (a selling rate's price), the rate slot and its name.
+        // Trailing optional params: null = catalogue SellingPrice, so other callers are unaffected.
+        decimal? ListUnitPrice = null,
+        int? RateSlot = null,
+        string? RateName = null);
 
     public sealed record PaymentInput(
         PaymentMode PaymentMode,
@@ -115,16 +120,19 @@ public static class SalePostingService
         {
             var requestItem = input.Items.First(i => i.ProductVariantId == line.ProductVariantId);
             var variant = input.VariantMap[line.ProductVariantId];
+            var listPrice = requestItem.ListUnitPrice ?? variant.SellingPrice; // W1 slice 7c
             var saleItem = new SaleItem
             {
                 TenantId = tenantId,
                 SaleId = sale.Id,
                 ProductVariantId = line.ProductVariantId,
                 Quantity = requestItem.Quantity,
-                UnitPrice = requestItem.OverrideUnitPrice ?? variant.SellingPrice,
+                UnitPrice = requestItem.OverrideUnitPrice ?? listPrice,
                 ListUnitPriceSnapshot = requestItem.OverrideUnitPrice.HasValue
-                    ? variant.SellingPrice
+                    ? listPrice
                     : null,
+                RateSlotSnapshot = requestItem.RateSlot,   // W1 slice 7c
+                RateNameSnapshot = requestItem.RateName,
                 LineDiscountType = requestItem.LineDiscountType,
                 LineDiscountValue = requestItem.LineDiscountValue,
                 LineDiscountAmount = line.LineDiscountAmount,
@@ -311,7 +319,7 @@ public static class SalePostingService
                 AuditAction.SalePriceOverridden,
                 "SaleItem",
                 $"Price override on invoice {invoiceNumber}: {si.SkuSnapshot} sold at {si.UnitPrice:0.00} " +
-                $"(catalogue {si.ListUnitPriceSnapshot!.Value:0.00}), qty {si.Quantity}, approval token {sale.ManagerApprovalId}.",
+                $"(catalogue {si.ListUnitPriceSnapshot!.Value:0.00}{(si.RateNameSnapshot is null ? "" : $", {si.RateNameSnapshot}")}), qty {si.Quantity}, approval token {sale.ManagerApprovalId}.",
                 si.Id);
         }
 

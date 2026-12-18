@@ -537,6 +537,13 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)");
 
+                    b.Property<string>("RateNameSnapshot")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("RateSlotSnapshot")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("SaleId")
                         .HasColumnType("uuid");
 
