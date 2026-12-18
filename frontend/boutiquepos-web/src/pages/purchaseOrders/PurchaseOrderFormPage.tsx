@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
+import ItemUnitSelect from '../../components/catalog/ItemUnitSelect';
 import { variantService } from '../../services/catalog/variantService';
 import { supplierService } from '../../services/supplier/supplierService';
 import { purchaseOrderService } from '../../services/purchaseOrders/purchaseOrderService';
@@ -15,7 +16,15 @@ import type { PurchaseOrderFormData, PurchaseOrderLineItemInput } from '../../ty
 
 
 
-const emptyLine = (): PurchaseOrderLineItemInput => ({
+// W1 slice 6c: a line on screen also keeps the item's product (to load its units), the factor of the
+// chosen unit (for the total) and, when editing, the unit to choose again. These are not sent.
+type FormLine = PurchaseOrderLineItemInput & {
+  productId?: string;
+  unitFactor?: number;
+  restore?: { code: string; quantity: number };
+};
+
+const emptyLine = (): FormLine => ({
   productVariantId: '',
   orderedQuantity: 1,
   expectedCostPrice: 0,
@@ -34,7 +43,7 @@ export default function PurchaseOrderFormPage() {
   const [orderDate, setOrderDate]                     = useState(new Date().toISOString().split('T')[0]);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
   const [remarks, setRemarks]                         = useState('');
-  const [lineItems, setLineItems]                     = useState<PurchaseOrderLineItemInput[]>([emptyLine()]);
+  const [lineItems, setLineItems]                     = useState<FormLine[]>([emptyLine()]);
 
   const [loading, setLoading]       = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
@@ -71,7 +80,11 @@ export default function PurchaseOrderFormPage() {
                 setLabels(Object.fromEntries(po.lineItems.map(li => [li.productVariantId, li.sku])));
         setLineItems(po.lineItems.map(li => ({
           productVariantId: li.productVariantId,
-          orderedQuantity: li.orderedQuantity,
+          productId: li.productId,
+          orderedQuantity: li.orderedQuantity, // base unit until the saved unit is chosen again
+          restore: li.enteredUnitCode && li.enteredQuantity != null
+            ? { code: li.enteredUnitCode, quantity: li.enteredQuantity }
+            : undefined,
           expectedCostPrice: li.expectedCostPrice,
           expectedDeliveryDate: li.expectedDeliveryDate,
         })));
@@ -80,14 +93,17 @@ export default function PurchaseOrderFormPage() {
       .finally(() => setLoading(false));
   }, [isEdit, purchaseOrderId]);
 
-  const updateLine = (index: number, patch: Partial<PurchaseOrderLineItemInput>) => {
+  const updateLine = (index: number, patch: Partial<FormLine>) => {
     setLineItems(prev => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
   };
 
    const handleVariantSelect = async (index: number, variant: SellableProductSearchResult) => {
     const id = variant.productVariantId;
     setLabels(prev => ({ ...prev, [id]: variantLabel(variant) }));
-    updateLine(index, { productVariantId: id, expectedCostPrice: 0 }); // 0 cannot be saved
+    updateLine(index, {
+      productVariantId: id, productId: variant.productId, unitId: undefined, unitFactor: undefined, restore: undefined,
+      expectedCostPrice: 0, // 0 cannot be saved
+    });
     try {
       const { data } = await variantService.getById(variant.productId, id);
       // Fill the last cost, unless the user already chose another item or typed a cost.
@@ -103,7 +119,9 @@ export default function PurchaseOrderFormPage() {
   const addLine    = () => setLineItems(prev => [...prev, emptyLine()]);
   const removeLine = (index: number) => setLineItems(prev => prev.filter((_, i) => i !== index));
 
-  const total = lineItems.reduce((sum, l) => sum + l.orderedQuantity * l.expectedCostPrice, 0);
+  // Cost is per base unit, so a quantity in another unit is multiplied by its factor.
+  const total = lineItems.reduce(
+    (sum, l) => sum + l.orderedQuantity * (l.unitId ? l.unitFactor ?? 0 : 1) * l.expectedCostPrice, 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +140,11 @@ export default function PurchaseOrderFormPage() {
       orderDate,
       expectedDeliveryDate: expectedDeliveryDate || undefined,
       remarks: remarks.trim() || undefined,
-      lineItems,
+      // W1 slice 6c: with another unit, the typed quantity goes as enteredQuantity; the server converts it.
+      lineItems: lineItems.map(({ productId: _p, unitFactor: _f, restore: _r, ...line }) =>
+        line.unitId
+          ? { ...line, enteredQuantity: line.orderedQuantity, orderedQuantity: 0 }
+          : { ...line, unitId: undefined, enteredQuantity: undefined }),
     };
 
     setSubmitting(true);
@@ -218,7 +240,8 @@ export default function PurchaseOrderFormPage() {
         </p>
 
         {lineItems.map((line, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: '10px', alignItems: 'end', marginBottom: '12px' }}>
+          // W1 slice 6c: minimum widths, so on a phone the line scrolls sideways instead of squeezing the item name.
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 2fr) minmax(130px, 1fr) minmax(110px, 1fr) auto', gap: '10px', alignItems: 'start', marginBottom: '12px', overflowX: 'auto' }}>
             <div>
               {i === 0 && <label style={labelStyle}>Product variant</label>}
                             <VariantPicker
@@ -230,9 +253,22 @@ export default function PurchaseOrderFormPage() {
             <div>
               {i === 0 && <label style={labelStyle}>Ordered qty</label>}
               <input
-                type="number" min={1} value={line.orderedQuantity}
+                type="number" min={line.unitId ? 0 : 1} step={line.unitId ? 'any' : 1} value={line.orderedQuantity}
                 onChange={e => updateLine(i, { orderedQuantity: Number(e.target.value) })}
                 style={inputStyle}
+              />
+              <ItemUnitSelect
+                productId={line.productId}
+                variantId={line.productVariantId}
+                value={line.unitId ?? ''}
+                quantity={line.orderedQuantity}
+                restore={line.restore}
+                onChange={(unit, quantity) => updateLine(i, {
+                  unitId: unit?.unitId,
+                  unitFactor: unit?.factor,
+                  restore: undefined,
+                  ...(quantity !== undefined ? { orderedQuantity: quantity } : {}),
+                })}
               />
             </div>
             <div>

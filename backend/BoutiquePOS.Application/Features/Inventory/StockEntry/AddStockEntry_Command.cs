@@ -18,4 +18,12 @@ public class AddStockEntry_Command : IRequest<Result<AddStockEntry_Response>>
     /// Supplier must belong to the same tenant. Does not create a purchase order.
     /// </summary>
     public Guid? SupplierId { get; set; }
+
+    /// <summary>
+    /// W1 slice 6c: optional unit (a unit set on the item). When given, EnteredQuantity is in that unit,
+    /// the server converts it exactly to Quantity (base unit) and Quantity sent by the client is ignored.
+    /// Cost price stays per base unit.
+    /// </summary>
+    public Guid? UnitId { get; set; }
+    public decimal? EnteredQuantity { get; set; }
 }

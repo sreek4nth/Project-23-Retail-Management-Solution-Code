@@ -32,6 +32,12 @@ public class StockEntry : TenantAwareEntity
     // Phase 8 — optional supplier linkage (no PO workflow; read-model only)
     public Guid? SupplierId { get; set; }
 
+    // W1 slice 6c (NR-05): the unit the user typed the quantity in, saved as it was then.
+    // Null when no unit was chosen. The quantity above is always in the item's base unit.
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
+
     // Navigation
     public ProductVariant ProductVariant { get; set; } = null!;
     public Supplier.Supplier? Supplier { get; set; }

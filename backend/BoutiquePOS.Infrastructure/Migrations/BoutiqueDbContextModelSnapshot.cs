@@ -2085,6 +2085,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("EnteredUnitCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal?>("EnteredUnitFactor")
+                        .HasColumnType("numeric(18,6)");
+
                     b.Property<DateOnly>("EntryDate")
                         .HasColumnType("date");
 
@@ -2546,6 +2556,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("EnteredUnitCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal?>("EnteredUnitFactor")
+                        .HasColumnType("numeric(18,6)");
 
                     b.Property<decimal>("ExpectedCostPrice")
                         .HasColumnType("numeric(18,2)");

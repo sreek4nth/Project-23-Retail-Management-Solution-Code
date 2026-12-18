@@ -33,7 +33,14 @@ public class PurchaseOrder_Update_Validator : AbstractValidator<PurchaseOrder_Up
                 .NotEmpty().WithMessage("Product variant is required.");
 
             line.RuleFor(l => l.OrderedQuantity)
-                .GreaterThan(0).WithMessage("Ordered quantity must be greater than zero.");
+                .GreaterThan(0).WithMessage("Ordered quantity must be greater than zero.")
+                .When(l => l.UnitId is null);
+
+            // W1 slice 6c: with a unit, the quantity is typed in that unit.
+            line.RuleFor(l => l.EnteredQuantity)
+                .NotNull().WithMessage("Ordered quantity is required.")
+                .GreaterThan(0).WithMessage("Ordered quantity must be greater than zero.")
+                .When(l => l.UnitId is not null);
 
             line.RuleFor(l => l.ExpectedCostPrice)
                 .GreaterThan(0).WithMessage("Expected cost price must be greater than zero.");

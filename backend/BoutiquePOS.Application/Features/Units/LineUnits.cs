@@ -1,0 +1,53 @@
+using BoutiquePOS.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoutiquePOS.Application.Features.Units;
+
+// W1 slice 6c (NR-05): a quantity typed in one of the item's units on a Stock Entry or PO line.
+// The server converts it exactly to the base unit (stock is kept in the base unit) and keeps the
+// unit code, factor and typed quantity as they were, so a later factor change does not change old lines.
+// Cost price stays per base unit (decision for W1: no cost rounding; a cost-per-unit rule is DEC-04).
+
+public sealed record LineUnitSnapshot(string Code, decimal Factor, decimal EnteredQuantity);
+
+public sealed record LineUnitResult(int BaseQuantity, LineUnitSnapshot? Snapshot, string? Error);
+
+public static class LineUnits
+{
+    /// <summary>
+    /// No unit chosen: the base quantity is used as before. Unit chosen: the typed quantity is converted
+    /// exactly; these screens keep whole base quantities (as before), so a result with decimals is refused.
+    /// </summary>
+    public static async Task<LineUnitResult> ResolveAsync(IAppDbContext db, Guid tenantId, Guid variantId,
+        Guid? unitId, decimal? enteredQuantity, int baseQuantity, CancellationToken ct)
+    {
+        if (unitId is null)
+            return new LineUnitResult(baseQuantity, null, null);
+
+        if (enteredQuantity is not > 0m)
+            return new LineUnitResult(0, null, "Quantity must be greater than zero.");
+
+        var units = await db.ProductVariantUnits.AsNoTracking()
+            .Where(x => x.ProductVariantId == variantId && x.TenantId == tenantId)
+            .Select(x => new { x.UnitOfMeasureId, x.IsBase, x.Factor, x.UnitOfMeasure.Code, x.UnitOfMeasure.DecimalPlaces, x.UnitOfMeasure.IsActive })
+            .ToListAsync(ct);
+        var chosen = units.FirstOrDefault(u => u.UnitOfMeasureId == unitId);
+        var baseUnit = units.FirstOrDefault(u => u.IsBase);
+        if (chosen is null || baseUnit is null)
+            return new LineUnitResult(0, null, "This unit is not set for the item.");
+        if (!chosen.IsActive)
+            return new LineUnitResult(0, null, $"Unit {chosen.Code} is inactive.");
+
+        var (converted, error) = UnitConversion.ToBase(
+            enteredQuantity.Value, chosen.Code, chosen.DecimalPlaces, chosen.Factor, baseUnit.Code, baseUnit.DecimalPlaces);
+        if (error is not null)
+            return new LineUnitResult(0, null, error);
+        if (converted!.Value != decimal.Truncate(converted.Value))
+            return new LineUnitResult(0, null,
+                $"{enteredQuantity} {chosen.Code} is {converted} {baseUnit.Code}. This screen takes whole {baseUnit.Code} only.");
+        if (converted.Value > int.MaxValue)
+            return new LineUnitResult(0, null, "Quantity is too large.");
+
+        return new LineUnitResult((int)converted.Value, new LineUnitSnapshot(chosen.Code, chosen.Factor, enteredQuantity.Value), null);
+    }
+}
