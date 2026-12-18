@@ -6,23 +6,19 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { productService } from '../../services/catalog/productService';
+import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
 import { variantService } from '../../services/catalog/variantService';
 import { stockEntryService } from '../../services/inventory/stockEntryService';
 import { supplierService } from '../../services/supplier/supplierService';
 import type { AddStockEntryRequest } from '../../types/inventory';
-import type { ProductVariant } from '../../types/catalog';
+import type { SellableProductSearchResult } from '../../types/billing';
 import type { SupplierListItem } from '../../types/supplier';
 
-interface VariantOption {
-  variantId: string;
-  label: string;
-  costPrice: number;
-}
+
 
 export default function StockEntryPage() {
   const navigate = useNavigate();
-  const [variantOptions, setVariantOptions] = useState<VariantOption[]>([]);
+    const [selectedLabel, setSelectedLabel] = useState('');
   const [suppliers, setSuppliers]           = useState<SupplierListItem[]>([]);
   const [form, setForm] = useState<AddStockEntryRequest>({
     productVariantId: '',
@@ -38,25 +34,7 @@ export default function StockEntryPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadVariants = async () => {
-      try {
-        const productsRes = await productService.getAll({ isActive: true });
-        const products = productsRes.data;
-        const variantPromises = products.map(p =>
-          variantService.getAll(p.id, true).then(res =>
-            res.data.map((v: ProductVariant) => ({
-              variantId: v.id,
-              label: `${p.name} — ${v.sku}${v.size ? ` (${v.size}` : ''}${v.color ? `, ${v.color})` : v.size ? ')' : ''}`,
-              costPrice: v.costPrice,
-            }))
-          ).catch(() => [])
-        );
-        const results = await Promise.all(variantPromises);
-        setVariantOptions(results.flat());
-      } catch {
-        setError('Failed to load product variants.');
-      }
-    };
+   
 
     const loadSuppliers = async () => {
       try {
@@ -67,7 +45,6 @@ export default function StockEntryPage() {
       }
     };
 
-    loadVariants();
     loadSuppliers();
   }, []);
 
@@ -75,20 +52,26 @@ export default function StockEntryPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    if (name === 'productVariantId') {
-      const selected = variantOptions.find(v => v.variantId === value);
-      setForm(prev => ({
-        ...prev,
-        productVariantId: value,
-        costPrice: selected ? selected.costPrice : prev.costPrice,
-      }));
-    } else if (name === 'supplierId') {
+        if (name === 'supplierId') {
       setForm(prev => ({ ...prev, supplierId: value || undefined }));
     } else {
       setForm(prev => ({
         ...prev,
         [name]: name === 'quantity' || name === 'costPrice' ? Number(value) : value,
       }));
+    }
+  };
+
+  const handleVariantSelect = async (variant: SellableProductSearchResult) => {
+    const id = variant.productVariantId;
+    setSelectedLabel(variantLabel(variant));
+    setForm(prev => ({ ...prev, productVariantId: id, costPrice: 0 })); // 0 cannot be saved
+    try {
+      const { data } = await variantService.getById(variant.productId, id);
+      // Fill the last cost, unless the user already chose another item or typed a cost.
+      setForm(prev => (prev.productVariantId === id && prev.costPrice === 0 ? { ...prev, costPrice: data.costPrice } : prev));
+    } catch {
+      setError('The last cost price could not be loaded. Please enter it.');
     }
   };
 
@@ -174,17 +157,11 @@ export default function StockEntryPage() {
         <p style={sectionLabelStyle}>Item</p>
         <div style={{ marginBottom: '20px' }}>
           <label style={labelStyle}>Product variant <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
-          <select name="productVariantId" value={form.productVariantId} onChange={handleChange} style={inputStyle}>
-            <option value="">— Select a variant —</option>
-            {variantOptions.map(v => (
-              <option key={v.variantId} value={v.variantId}>{v.label}</option>
-            ))}
-          </select>
-          {variantOptions.length === 0 && (
-            <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
-              Loading variants… If empty, add products and variants first.
-            </p>
-          )}
+                    <VariantPicker
+            selectedLabel={form.productVariantId ? selectedLabel : ''}
+            onSelect={handleVariantSelect}
+            onClear={() => setForm(prev => ({ ...prev, productVariantId: '' }))}
+          />
         </div>
 
         {/* Section: Quantity & Cost */}
