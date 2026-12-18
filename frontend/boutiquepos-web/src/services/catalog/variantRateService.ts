@@ -1,7 +1,7 @@
 // W1 slice 7a: five selling rates of one item and their change history.
 import apiClient from '../../api/apiClient';
 import { settingsService } from '../settings/settingsService';
-import type { VariantRate, VariantRateChange } from '../../types/rates';
+import type { PriceHistory, VariantRate, VariantRateChange } from '../../types/rates';
 
 const base = (productId: string, variantId: string) => `/products/${productId}/variants/${variantId}/rates`;
 
@@ -14,6 +14,10 @@ export const variantRateService = {
 
   getHistory: (productId: string, variantId: string) =>
     apiClient.get<VariantRateChange[]>(`${base(productId, variantId)}/history`),
+
+  // W1 slice 7b: prices the item was sold and bought at; optional customer or supplier filter.
+  getPriceHistory: (productId: string, variantId: string, filter: { customerId?: string; supplierId?: string } = {}) =>
+    apiClient.get<PriceHistory>(`${base(productId, variantId)}/price-history`, { params: filter }),
 
   // The five slot names from company settings ("Rate 1".."Rate 5" until DEC-03 gives real names).
   getNames: async (): Promise<string[]> => {

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { VariantForm } from '../../components/catalog/VariantForm';
 import VariantUnitsPanel from '../../components/catalog/VariantUnitsPanel';
 import VariantRatesPanel from '../../components/catalog/VariantRatesPanel';
+import PriceHistoryPanel from '../../components/catalog/PriceHistoryPanel';
 import { useAuth } from '../../auth/useAuth';
 import { variantService } from '../../services/catalog/variantService';
 import { productService } from '../../services/catalog/productService';
@@ -24,6 +25,8 @@ export default function ProductVariantsPage() {
   const [unitsFor, setUnitsFor] = useState<ProductVariant | null>(null);
   // W1 slice 7a: the item whose rates are shown under the table.
   const [ratesFor, setRatesFor] = useState<ProductVariant | null>(null);
+  // W1 slice 7b: the item whose price history is shown (Owner/Manager only, it shows cost).
+  const [historyFor, setHistoryFor] = useState<ProductVariant | null>(null);
   const { user } = useAuth();
   const canChangeUnits = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin' || user?.role === 'StoreManager';
 
@@ -190,6 +193,14 @@ export default function ProductVariantsPage() {
                   <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{v.sellingPrice.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)' }}>{v.mrp != null ? v.mrp.toFixed(2) : '-'}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                    {canChangeUnits && (
+                      <button
+                        onClick={() => setHistoryFor(v)}
+                        style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
+                      >
+                        History
+                      </button>
+                    )}
                     <button
                       onClick={() => setRatesFor(v)}
                       style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
@@ -220,6 +231,16 @@ export default function ProductVariantsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {historyFor && productId && canChangeUnits && (
+        <PriceHistoryPanel
+          key={historyFor.id}
+          productId={productId}
+          variantId={historyFor.id}
+          sku={historyFor.sku}
+          onClose={() => setHistoryFor(null)}
+        />
       )}
 
       {ratesFor && productId && (

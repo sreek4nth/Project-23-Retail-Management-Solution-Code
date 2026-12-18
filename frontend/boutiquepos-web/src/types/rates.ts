@@ -12,3 +12,30 @@ export interface VariantRateChange {
   changedByName: string | null;
   changedAt: string;
 }
+
+// W1 slice 7b: GET .../rates/price-history (newest first, quantities in the base unit).
+export interface SoldPrice {
+  date: string; // yyyy-MM-dd
+  invoiceNumber: string | null;
+  customerId: string | null;
+  customerName: string;
+  quantity: number;
+  unitPrice: number;
+  lineDiscountAmount: number;
+  taxInclusive: boolean;
+}
+
+export interface BoughtPrice {
+  date: string;
+  source: string; // "Goods receipt" or "Stock entry"
+  reference: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  quantity: number;
+  unitCost: number;
+}
+
+export interface PriceHistory {
+  sold: SoldPrice[];
+  bought: BoughtPrice[];
+}
