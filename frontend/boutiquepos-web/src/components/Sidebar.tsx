@@ -81,6 +81,9 @@ export default function Sidebar() {
         <NavLink to="/catalog/brands" style={({ isActive }) => getLinkStyle(isActive)}>
           🎯 Brands
         </NavLink>
+        <NavLink to="/catalog/units" style={({ isActive }) => getLinkStyle(isActive)}>
+          📏 Units
+        </NavLink>
         <NavLink to="/catalog/products" style={({ isActive }) => getLinkStyle(isActive)}>
           📦 Products
         </NavLink>

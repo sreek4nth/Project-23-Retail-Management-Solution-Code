@@ -119,6 +119,9 @@ public interface IAppDbContext
     // W1 NR-22 - versioned configuration
     DbSet<ConfigurationValue>       ConfigurationValues      { get; }
 
+    // W1 NR-05 - units
+    DbSet<UnitOfMeasure>            UnitsOfMeasure           { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.Metadata.IModel Model { get; }
