@@ -18,6 +18,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] Auth_Login_Query query)
     {
+        query.ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString(); // W1 slice 8a
         var result = await _mediator.Send(query);
         if (!result.IsSuccess)
             return Unauthorized(new { error = result.Error });

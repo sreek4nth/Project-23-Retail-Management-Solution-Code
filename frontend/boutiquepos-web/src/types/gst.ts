@@ -149,7 +149,11 @@ export type AuditActionLabel =
   | 'PurchaseOrderApproved'
   | 'PurchaseOrderCancelled'
   | 'PurchaseOrderClosed'
-  | 'GoodsReceiptPosted';
+  | 'GoodsReceiptPosted'
+  // W1 slice 8a: login events
+  | 'LoginFailed'
+  | 'LoginRefusedLocked'
+  | 'AccountLocked';
 
 export interface AuditLogEntry {
   id: string;
