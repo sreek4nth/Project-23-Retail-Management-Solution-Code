@@ -12,3 +12,14 @@ export interface UnitFormData {
   name: string;
   decimalPlaces: number;
 }
+
+// W1 slice 6b: one unit of an item (GET /api/products/{productId}/variants/{variantId}/units).
+export interface VariantUnit {
+  id: string;
+  unitId: string;
+  code: string;
+  name: string;
+  decimalPlaces: number;
+  factor: number; // base units in 1 of this unit; 1 for the base unit
+  isBase: boolean;
+}

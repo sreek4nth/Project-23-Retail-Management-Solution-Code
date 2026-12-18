@@ -895,6 +895,55 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("product_variant_barcodes", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.ProductVariantUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Factor")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<bool>("IsBase")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductVariantId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_product_variant_units_one_base")
+                        .HasFilter("\"IsBase\"");
+
+                    b.HasIndex("UnitOfMeasureId")
+                        .HasDatabaseName("ix_product_variant_units_unit");
+
+                    b.HasIndex("ProductVariantId", "UnitOfMeasureId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_product_variant_units_variant_unit");
+
+                    b.ToTable("product_variant_units", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_variant_units_base_factor_one", "NOT \"IsBase\" OR \"Factor\" = 1");
+
+                            t.HasCheckConstraint("ck_product_variant_units_factor_positive", "\"Factor\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.UnitOfMeasure", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4114,6 +4163,25 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ProductVariant");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.ProductVariantUnit", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.UnitOfMeasure", "UnitOfMeasure")
+                        .WithMany()
+                        .HasForeignKey("UnitOfMeasureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductVariant");
+
+                    b.Navigation("UnitOfMeasure");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>

@@ -144,6 +144,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
 
     // W1 NR-05 - units
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
+    public DbSet<ProductVariantUnit> ProductVariantUnits => Set<ProductVariantUnit>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -329,6 +330,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Organization.UserShopGrantTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Settings.ConfigurationValueTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.UnitOfMeasureTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Catalog.ProductVariantUnitTableConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

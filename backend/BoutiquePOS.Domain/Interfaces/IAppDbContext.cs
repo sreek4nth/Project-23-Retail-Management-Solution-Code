@@ -121,6 +121,7 @@ public interface IAppDbContext
 
     // W1 NR-05 - units
     DbSet<UnitOfMeasure>            UnitsOfMeasure           { get; }
+    DbSet<ProductVariantUnit>       ProductVariantUnits      { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
