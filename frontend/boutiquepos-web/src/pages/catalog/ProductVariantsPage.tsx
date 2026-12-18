@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { VariantForm } from '../../components/catalog/VariantForm';
+import VariantUnitsPanel from '../../components/catalog/VariantUnitsPanel';
+import { useAuth } from '../../auth/useAuth';
 import { variantService } from '../../services/catalog/variantService';
 import { productService } from '../../services/catalog/productService';
 import type { ProductVariant, VariantFormData, Product } from '../../types/catalog';
@@ -17,6 +19,10 @@ export default function ProductVariantsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [pageError, setPageError] = useState('');
+  // W1 slice 6b: the item whose units are shown under the table.
+  const [unitsFor, setUnitsFor] = useState<ProductVariant | null>(null);
+  const { user } = useAuth();
+  const canChangeUnits = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin' || user?.role === 'StoreManager';
 
   const load = useCallback(async () => {
     if (!productId) return;
@@ -182,6 +188,12 @@ export default function ProductVariantsPage() {
                   <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)' }}>{v.mrp != null ? v.mrp.toFixed(2) : '-'}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                     <button
+                      onClick={() => setUnitsFor(v)}
+                      style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
+                    >
+                      Units
+                    </button>
+                    <button
                       onClick={() => { setFormError(''); setModal({ mode: 'edit', variant: v }); }}
                       style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
                     >
@@ -199,6 +211,17 @@ export default function ProductVariantsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {unitsFor && productId && (
+        <VariantUnitsPanel
+          key={unitsFor.id}
+          productId={productId}
+          variantId={unitsFor.id}
+          sku={unitsFor.sku}
+          canChange={canChangeUnits}
+          onClose={() => setUnitsFor(null)}
+        />
       )}
 
       {modal && (
