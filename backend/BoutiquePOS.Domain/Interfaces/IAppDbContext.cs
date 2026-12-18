@@ -123,6 +123,10 @@ public interface IAppDbContext
     DbSet<UnitOfMeasure>            UnitsOfMeasure           { get; }
     DbSet<ProductVariantUnit>       ProductVariantUnits      { get; }
 
+    // W1 NR-06/NR-07 - rates
+    DbSet<VariantRate>              VariantRates             { get; }
+    DbSet<VariantRateChange>        VariantRateChanges       { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.Metadata.IModel Model { get; }
