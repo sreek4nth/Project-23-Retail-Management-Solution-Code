@@ -22,6 +22,12 @@ public class PurchaseOrder_LineItem_Response
     public decimal ExpectedCostPrice { get; set; }
     public DateOnly? ExpectedDeliveryDate { get; set; }
     public decimal LineTotal { get; set; }
+
+    // W1 slice 6c: product of the item (to load its units) and the unit typed in (null = base unit).
+    public Guid ProductId { get; set; }
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
 }
 
 public class PurchaseOrder_GetById_Response
@@ -98,6 +104,10 @@ public class PurchaseOrder_GetById_Handler
                     ExpectedCostPrice       = li.ExpectedCostPrice,
                     ExpectedDeliveryDate    = li.ExpectedDeliveryDate,
                     LineTotal               = li.LineTotal,
+                    ProductId               = li.ProductVariant.ProductId,   // W1 slice 6c
+                    EnteredUnitCode         = li.EnteredUnitCode,
+                    EnteredUnitFactor       = li.EnteredUnitFactor,
+                    EnteredQuantity         = li.EnteredQuantity,
                 };
             }).ToList(),
         };

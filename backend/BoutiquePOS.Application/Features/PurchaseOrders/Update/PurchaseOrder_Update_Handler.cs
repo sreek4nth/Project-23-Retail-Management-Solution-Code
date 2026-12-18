@@ -1,4 +1,6 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Features.PurchaseOrders.Create;
+using BoutiquePOS.Application.Features.Units;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -48,6 +50,17 @@ public class PurchaseOrder_Update_Handler
         if (validVariantCount != variantIds.Count)
             return Result<PurchaseOrder_Update_Response>.Failure("One or more product variants were not found for this tenant.");
 
+        // W1 slice 6c: quantities typed in another unit are converted exactly to the base unit first.
+        var resolvedLines = new List<(PurchaseOrder_LineItem_Dto Line, LineUnitResult Unit)>();
+        foreach (var (line, index) in request.LineItems.Select((l, i) => (l, i)))
+        {
+            var unit = await LineUnits.ResolveAsync(_db, tenantId, line.ProductVariantId,
+                line.UnitId, line.EnteredQuantity, line.OrderedQuantity, cancellationToken);
+            if (unit.Error is not null)
+                return Result<PurchaseOrder_Update_Response>.Failure($"Line {index + 1}: {unit.Error}", "INVALID_UNIT_QUANTITY");
+            resolvedLines.Add((line, unit));
+        }
+
         po.SupplierId           = request.SupplierId;
         po.OrderDate            = request.OrderDate;
         po.ExpectedDeliveryDate = request.ExpectedDeliveryDate;
@@ -59,17 +72,20 @@ public class PurchaseOrder_Update_Handler
 
         po.LineItems.Clear();
 
-        foreach (var line in request.LineItems)
+        foreach (var (line, unit) in resolvedLines)
         {
             po.LineItems.Add(new PurchaseOrderLineItem
             {
                 TenantId             = tenantId,
                 PurchaseOrderId      = po.Id,
                 ProductVariantId     = line.ProductVariantId,
-                OrderedQuantity      = line.OrderedQuantity,
+                OrderedQuantity      = unit.BaseQuantity,
                 ExpectedCostPrice    = line.ExpectedCostPrice,
                 ExpectedDeliveryDate = line.ExpectedDeliveryDate,
-                LineTotal            = line.OrderedQuantity * line.ExpectedCostPrice,
+                LineTotal            = unit.BaseQuantity * line.ExpectedCostPrice,
+                EnteredUnitCode      = unit.Snapshot?.Code,            // W1 slice 6c
+                EnteredUnitFactor    = unit.Snapshot?.Factor,
+                EnteredQuantity      = unit.Snapshot?.EnteredQuantity,
                 CreatedAt            = DateTime.UtcNow,
             });
         }

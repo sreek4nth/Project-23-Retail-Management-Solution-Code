@@ -19,6 +19,11 @@ public class StockEntryConfiguration : IEntityTypeConfiguration<StockEntry>
         builder.Property(e => e.EntryDate).IsRequired();
         builder.Property(e => e.CreatedByUserId).IsRequired();
 
+        // W1 slice 6c: unit snapshot (all null when no unit was chosen).
+        builder.Property(e => e.EnteredUnitCode).HasMaxLength(10);
+        builder.Property(e => e.EnteredUnitFactor).HasColumnType("numeric(18,6)");
+        builder.Property(e => e.EnteredQuantity).HasColumnType("numeric(18,3)");
+
         builder.HasIndex(e => new { e.TenantId, e.ProductVariantId });
         builder.HasIndex(e => e.TenantId);
 

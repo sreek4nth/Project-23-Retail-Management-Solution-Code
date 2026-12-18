@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
+import ItemUnitSelect from '../../components/catalog/ItemUnitSelect';
 import { variantService } from '../../services/catalog/variantService';
 import { stockEntryService } from '../../services/inventory/stockEntryService';
 import { supplierService } from '../../services/supplier/supplierService';
@@ -19,6 +20,9 @@ import type { SupplierListItem } from '../../types/supplier';
 export default function StockEntryPage() {
   const navigate = useNavigate();
     const [selectedLabel, setSelectedLabel] = useState('');
+  // W1 slice 6c: product of the chosen item (to load its units) and the unit typed in ('' = base unit).
+  const [productId, setProductId] = useState('');
+  const [unitId, setUnitId] = useState('');
   const [suppliers, setSuppliers]           = useState<SupplierListItem[]>([]);
   const [form, setForm] = useState<AddStockEntryRequest>({
     productVariantId: '',
@@ -65,6 +69,8 @@ export default function StockEntryPage() {
   const handleVariantSelect = async (variant: SellableProductSearchResult) => {
     const id = variant.productVariantId;
     setSelectedLabel(variantLabel(variant));
+    setProductId(variant.productId);
+    setUnitId('');
     setForm(prev => ({ ...prev, productVariantId: id, costPrice: 0 })); // 0 cannot be saved
     try {
       const { data } = await variantService.getById(variant.productId, id);
@@ -80,11 +86,15 @@ export default function StockEntryPage() {
     setError(null);
     setSuccess(null);
     if (!form.productVariantId) { setError('Please select a product variant.'); return; }
-    if (form.quantity < 1)       { setError('Quantity must be at least 1.'); return; }
+    if (unitId ? !(form.quantity > 0) : form.quantity < 1) { setError(unitId ? 'Quantity must be greater than zero.' : 'Quantity must be at least 1.'); return; }
     if (form.costPrice <= 0)     { setError('Cost price must be greater than zero.'); return; }
     setSubmitting(true);
     try {
-      const result = await stockEntryService.addStockEntry(form);
+      // W1 slice 6c: with another unit, the typed quantity goes as enteredQuantity; the server converts it.
+      const result = await stockEntryService.addStockEntry(
+        unitId ? { ...form, unitId, enteredQuantity: form.quantity, quantity: 0 } : form,
+      );
+      setUnitId('');
       setSuccess(`Stock entry recorded. Updated on-hand quantity: ${result.updatedQuantityOnHand} units.`);
       setForm(prev => ({
         ...prev,
@@ -169,7 +179,14 @@ export default function StockEntryPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
           <div>
             <label style={labelStyle}>Quantity <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
-            <input type="number" name="quantity" min={1} value={form.quantity} onChange={handleChange} style={inputStyle} />
+            <input type="number" name="quantity" min={unitId ? 0 : 1} step={unitId ? 'any' : 1} value={form.quantity} onChange={handleChange} style={inputStyle} />
+            <ItemUnitSelect
+              productId={productId}
+              variantId={form.productVariantId}
+              value={unitId}
+              quantity={form.quantity}
+              onChange={unit => setUnitId(unit?.unitId ?? '')}
+            />
           </div>
           <div>
             <label style={labelStyle}>Cost price (₹) <span style={{ color: 'var(--rs-danger)' }}>*</span></label>

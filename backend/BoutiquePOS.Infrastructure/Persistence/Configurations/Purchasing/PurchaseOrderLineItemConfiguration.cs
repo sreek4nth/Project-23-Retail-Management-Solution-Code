@@ -23,6 +23,11 @@ public class PurchaseOrderLineItemConfiguration : IEntityTypeConfiguration<Purch
                .IsRequired()
                .HasColumnType("numeric(18,2)");
 
+        // W1 slice 6c: unit snapshot (all null when no unit was chosen).
+        builder.Property(e => e.EnteredUnitCode).HasMaxLength(10);
+        builder.Property(e => e.EnteredUnitFactor).HasColumnType("numeric(18,6)");
+        builder.Property(e => e.EnteredQuantity).HasColumnType("numeric(18,3)");
+
         builder.HasIndex(e => new { e.TenantId, e.PurchaseOrderId });
         builder.HasIndex(e => new { e.TenantId, e.ProductVariantId });
 

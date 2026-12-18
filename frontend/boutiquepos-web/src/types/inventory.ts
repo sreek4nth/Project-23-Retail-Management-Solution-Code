@@ -10,6 +10,9 @@ export interface AddStockEntryRequest {
   entryDate: string;
   notes?: string;
   supplierId?: string;
+  // W1 slice 6c: quantity typed in another unit of the item. The server converts it to the base unit.
+  unitId?: string;
+  enteredQuantity?: number;
 }
 
 export interface AddStockEntryResponse {

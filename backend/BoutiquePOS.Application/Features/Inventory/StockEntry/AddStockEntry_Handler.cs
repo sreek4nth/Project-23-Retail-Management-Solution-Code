@@ -2,6 +2,7 @@
 // No purchase order logic is introduced. All existing stock entry behaviour is preserved.
 
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Features.Units;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -45,6 +46,13 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
         if (variant is null)
             return Result<AddStockEntry_Response>.Failure("Product variant not found.");
 
+        // W1 slice 6c: a quantity typed in another unit is converted exactly to the base unit.
+        var lineUnit = await LineUnits.ResolveAsync(_db, tenantId, request.ProductVariantId,
+            request.UnitId, request.EnteredQuantity, request.Quantity, cancellationToken);
+        if (lineUnit.Error is not null)
+            return Result<AddStockEntry_Response>.Failure(lineUnit.Error, "INVALID_UNIT_QUANTITY");
+        request.Quantity = lineUnit.BaseQuantity; // everything below works in the base unit, as before
+
         // Phase 8 - validate supplier when provided
         if (request.SupplierId.HasValue)
         {
@@ -67,6 +75,9 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
             Notes             = request.Notes,
             CreatedByUserId   = _user.UserId,
             SupplierId        = request.SupplierId,   // Phase 8
+            EnteredUnitCode   = lineUnit.Snapshot?.Code,            // W1 slice 6c
+            EnteredUnitFactor = lineUnit.Snapshot?.Factor,
+            EnteredQuantity   = lineUnit.Snapshot?.EnteredQuantity,
             CreatedAt         = DateTime.UtcNow,
         };
 

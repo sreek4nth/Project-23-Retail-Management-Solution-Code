@@ -9,6 +9,9 @@ export interface PurchaseOrderLineItemInput {
   orderedQuantity: number;
   expectedCostPrice: number;
   expectedDeliveryDate?: string; // yyyy-MM-dd
+  // W1 slice 6c: quantity typed in another unit of the item (server converts it to the base unit).
+  unitId?: string;
+  enteredQuantity?: number;
 }
 
 // ─── List item (from GET /api/purchase-orders) ─────────────────────────────────
@@ -37,6 +40,11 @@ export interface PurchaseOrderLineItemDetail {
   expectedCostPrice: number;
   expectedDeliveryDate?: string;
   lineTotal: number;
+  // W1 slice 6c: product of the item and the unit the quantity was typed in (null = base unit).
+  productId: string;
+  enteredUnitCode?: string | null;
+  enteredUnitFactor?: number | null;
+  enteredQuantity?: number | null;
 }
 
 // ─── Detail (from GET /api/purchase-orders/:id) ────────────────────────────────
