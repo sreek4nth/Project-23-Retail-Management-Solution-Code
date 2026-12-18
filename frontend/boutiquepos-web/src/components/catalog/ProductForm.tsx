@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import type { Product, ProductFormData, Category, Brand } from '../../types/catalog';
+import InlineCreate from './InlineCreate';
 
 interface Props {
   initial?: Product;
   categories: Category[];
   brands: Brand[];
     brandRequired?: boolean; // W1 slice 5c: company setting "Brand is required for products"
+  // W1 slice 5d: save a new category or brand; the form then selects it.
+  onCreateCategory?: (name: string) => Promise<Category>;
+  onCreateBrand?: (name: string) => Promise<Brand>;
   onSubmit: (data: ProductFormData) => Promise<void>;
   onCancel: () => void;
   loading?: boolean;
@@ -40,7 +44,7 @@ const sectionLabelStyle: React.CSSProperties = {
   margin: '0 0 8px 0',
 };
 
-export function ProductForm({ initial, categories,brands, brandRequired = false, onSubmit, onCancel, loading, error }: Props) {
+export function ProductForm({ initial, categories, brands, brandRequired = false, onCreateCategory, onCreateBrand, onSubmit, onCancel, loading, error }: Props) {
   const [form, setForm] = useState<ProductFormData>({
     name: initial?.name ?? '',
     productCode: initial?.productCode ?? '',
@@ -144,6 +148,15 @@ export function ProductForm({ initial, categories,brands, brandRequired = false,
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
+            {onCreateCategory && (
+              <InlineCreate
+                label="category"
+                onCreate={async (name) => {
+                  const created = await onCreateCategory(name);
+                  setForm((f) => ({ ...f, categoryId: created.id }));
+                }}
+              />
+            )}
           </div>
           <div>
                         <label style={labelStyle}>
@@ -160,6 +173,15 @@ export function ProductForm({ initial, categories,brands, brandRequired = false,
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
+            {onCreateBrand && (
+              <InlineCreate
+                label="brand"
+                onCreate={async (name) => {
+                  const created = await onCreateBrand(name);
+                  setForm((f) => ({ ...f, brandId: created.id }));
+                }}
+              />
+            )}
           </div>
         </div>
       </div>
