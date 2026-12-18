@@ -33,6 +33,14 @@ export interface CartItem {
   isTaxInclusive: boolean;
   // C4 P0-5: manager-approved manual selling price; undefined = catalogue price.
   overrideUnitPrice?: number;
+  // W1 slice 7c (NR-06): selling rates. productId is needed to load the item's rates;
+  // rates = the item's rates that have a price; rateSlot/rateUnitPrice/rateName = the rate chosen
+  // (undefined = selling price). The server takes the price from the rate itself.
+  productId?: string;
+  rates?: { slot: number; price: number }[];
+  rateSlot?: number;
+  rateUnitPrice?: number;
+  rateName?: string;
 }
 
 export interface InvoiceDiscount {
@@ -91,6 +99,8 @@ export interface CompleteSaleLineRequest {
   lineDiscountValue?: number;
   // C4 P0-5: manual selling price (needs manager approval).
   overrideUnitPrice?: number;
+  // W1 slice 7c: selling rate slot 1-5 (undefined = selling price).
+  rateSlot?: number;
 }
 
 export interface CompleteSalePaymentRequest {

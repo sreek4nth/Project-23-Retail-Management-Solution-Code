@@ -1,6 +1,6 @@
 // C4 P0-5: manual price override helpers.
 import { describe, it, expect } from 'vitest';
-import { effectiveUnitPrice, hasPriceOverride, parseOverridePrice } from './priceOverride';
+import { effectiveUnitPrice, hasPriceOverride, listUnitPrice, parseOverridePrice } from './priceOverride';
 
 describe('priceOverride', () => {
   it('uses the override when set, else the catalogue price', () => {
@@ -23,5 +23,15 @@ describe('priceOverride', () => {
     expect(parseOverridePrice('0')).toBeNull();
     expect(parseOverridePrice('-5')).toBeNull();
     expect(parseOverridePrice('abc')).toBeNull();
+  });
+});
+
+// W1 slice 7c: a chosen selling rate is the list price; an override still wins.
+describe('selling rates', () => {
+  it('uses the rate as list price and the override above it', () => {
+    expect(listUnitPrice({ sellingPrice: 100 })).toBe(100);
+    expect(listUnitPrice({ sellingPrice: 100, rateUnitPrice: 90 })).toBe(90);
+    expect(effectiveUnitPrice({ sellingPrice: 100, rateUnitPrice: 90 })).toBe(90);
+    expect(effectiveUnitPrice({ sellingPrice: 100, rateUnitPrice: 90, overrideUnitPrice: 80 })).toBe(80);
   });
 });

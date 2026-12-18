@@ -4,8 +4,13 @@
 // approval token to each overridden line's price.
 import type { CartItem } from '../../types/billing';
 
-export function effectiveUnitPrice(item: Pick<CartItem, 'sellingPrice' | 'overrideUnitPrice'>): number {
-  return item.overrideUnitPrice ?? item.sellingPrice;
+// W1 slice 7c: the line's list price is the chosen selling rate, else the catalogue SellingPrice.
+export function listUnitPrice(item: Pick<CartItem, 'sellingPrice' | 'rateUnitPrice'>): number {
+  return item.rateUnitPrice ?? item.sellingPrice;
+}
+
+export function effectiveUnitPrice(item: Pick<CartItem, 'sellingPrice' | 'overrideUnitPrice' | 'rateUnitPrice'>): number {
+  return item.overrideUnitPrice ?? listUnitPrice(item);
 }
 
 export function hasPriceOverride(items: Pick<CartItem, 'overrideUnitPrice'>[]): boolean {
