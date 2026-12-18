@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,23 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
         _passwordHasher = passwordHasher;
     }
 
+    // W1 slice 8a (CTL-15/OPS-14): every login attempt for a known company is written to its audit log,
+    // so the Owner sees failures, lockouts and logins. The password is never recorded. An unknown company
+    // slug has no audit log to write to, so it is not recorded.
+    private void LogEvent(Guid tenantId, BoutiquePOS.Domain.Entities.User? user, AuditAction action, string description, string? ip) =>
+        _context.AuditLogs.Add(new BoutiquePOS.Domain.Entities.Audit.AuditLog
+        {
+            TenantId = tenantId,
+            UserId = user?.Id ?? Guid.Empty,
+            UserRole = user?.Role.ToString() ?? string.Empty,
+            Action = action,
+            EntityType = "User",
+            EntityId = user?.Id,
+            Description = description,
+            OccurredAt = DateTime.UtcNow,
+            IpAddress = ip,
+        });
+
     public async Task<Result<Auth_Login_Response>> Handle(Auth_Login_Query request, CancellationToken cancellationToken)
     {
         var tenant = await _context.Tenants
@@ -33,12 +51,20 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
             .FirstOrDefaultAsync(u => u.Email == request.Email && u.TenantId == tenant.Id && u.IsActive, cancellationToken);
 
         if (user == null)
+        {
+            LogEvent(tenant.Id, null, AuditAction.LoginFailed,
+                $"Login failed for {Shorten(request.Email)}: no active account with this email.", request.ClientIp);
+            await _context.SaveChangesAsync(cancellationToken);
             return Result<Auth_Login_Response>.Failure("Invalid email or password.");
+        }
 
         // C2: Check lockout BEFORE password verify
         if (user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.UtcNow)
         {
             var remaining = (int)Math.Ceiling((user.LockedUntil.Value - DateTime.UtcNow).TotalMinutes);
+            LogEvent(tenant.Id, user, AuditAction.LoginRefusedLocked,
+                $"Login refused for {user.Email}: account locked for {remaining} more minute(s).", request.ClientIp);
+            await _context.SaveChangesAsync(cancellationToken);
             return Result<Auth_Login_Response>.Failure(
                 $"Account is locked due to repeated failed attempts. Try again in {remaining} minute(s).");
         }
@@ -47,10 +73,14 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
         {
             // C2: Increment failed attempt counter and lock if threshold reached
             user.FailedLoginCount += 1;
+            LogEvent(tenant.Id, user, AuditAction.LoginFailed,
+                $"Login failed for {user.Email}: wrong password (attempt {user.FailedLoginCount} of {MaxFailedAttempts}).", request.ClientIp);
             if (user.FailedLoginCount >= MaxFailedAttempts)
             {
                 user.LockedUntil = DateTime.UtcNow.AddMinutes(LockoutMinutes);
                 user.FailedLoginCount = 0;
+                LogEvent(tenant.Id, user, AuditAction.AccountLocked,
+                    $"Account {user.Email} locked for {LockoutMinutes} minutes after {MaxFailedAttempts} wrong passwords.", request.ClientIp);
             }
             await _context.SaveChangesAsync(cancellationToken);
             return Result<Auth_Login_Response>.Failure("Invalid email or password.");
@@ -61,8 +91,9 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
         {
             user.FailedLoginCount = 0;
             user.LockedUntil = null;
-            await _context.SaveChangesAsync(cancellationToken);
         }
+        LogEvent(tenant.Id, user, AuditAction.UserLoggedIn, $"{user.Email} logged in.", request.ClientIp);
+        await _context.SaveChangesAsync(cancellationToken);
 
         var token = _jwtService.GenerateToken(user.Id, user.Email, user.Role.ToString(), tenant.Id);
 
@@ -74,5 +105,12 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
             Token = token,
             Role = user.Role.ToString()
         });
+    }
+
+    // An attempted email is kept short in the log (it was typed by an unknown person).
+    private static string Shorten(string? email)
+    {
+        var e = (email ?? string.Empty).Trim();
+        return e.Length <= 100 ? e : e[..100] + "...";
     }
 }

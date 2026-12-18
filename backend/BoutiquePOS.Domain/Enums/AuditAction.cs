@@ -82,4 +82,10 @@ public enum AuditAction
     
     // W1 NR-22 - versioned configuration change (before/after, secrets redacted)
     ConfigurationChanged = 112,
+
+    // W1 slice 8a (CTL-15/OPS-14) - login events (stored as int; appended, no migration).
+    // A successful login uses the existing UserLoggedIn (40).
+    LoginFailed        = 113, // wrong password, or unknown/inactive account
+    LoginRefusedLocked = 114, // the account was already locked
+    AccountLocked      = 115, // too many wrong passwords: the account is now locked
 }

@@ -9,7 +9,9 @@ namespace BoutiquePOS.API.Controllers;
 
 [ApiController]
 [Route("api/audit-log")]
-[Authorize]
+// W1 slice 8a: Owner/Manager only (the menu already showed it only to them; the API allowed every role).
+// The log holds login events with IP addresses, price overrides and approvals.
+[Authorize(Policy = BoutiquePOS.API.Authorization.PolicyNames.RequireManager)]
 public class AuditLogController : ControllerBase
 {
     private readonly IMediator _mediator;

@@ -38,6 +38,10 @@ const ACTION_LABELS: Record<AuditActionLabel, string> = {
   PurchaseOrderCancelled: 'PO Cancelled',
   PurchaseOrderClosed: 'PO Closed',
   GoodsReceiptPosted: 'Goods Receipt Posted',
+  // W1 slice 8a: login events
+  LoginFailed: 'Login Failed',
+  LoginRefusedLocked: 'Login Refused (Locked)',
+  AccountLocked: 'Account Locked',
 };
 
 // Mapped onto the app-wide 4-tone badge system (success / warning / danger /
@@ -53,6 +57,9 @@ const ACTION_COLOR: Record<string, { bg: string; text: string }> = {
   ExchangeProcessed: { bg: 'var(--rs-warning-bg)', text: 'var(--rs-warning)' },
   RefundRecorded:   { bg: 'var(--rs-danger-bg)',  text: 'var(--rs-danger)' },
   UserLoggedIn:     { bg: 'var(--rs-neutral-100)', text: 'var(--rs-neutral-600)' },
+  LoginFailed:      { bg: 'var(--rs-warning-bg)', text: 'var(--rs-warning)' },
+  LoginRefusedLocked: { bg: 'var(--rs-danger-bg)', text: 'var(--rs-danger)' },
+  AccountLocked:    { bg: 'var(--rs-danger-bg)', text: 'var(--rs-danger)' },
   GstConfigurationCreated: { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
   GstConfigurationUpdated: { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
   HsnCodeCreated:   { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
