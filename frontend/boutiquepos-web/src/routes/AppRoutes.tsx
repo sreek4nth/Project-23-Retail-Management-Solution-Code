@@ -14,6 +14,7 @@ import DashboardPage from '../pages/DashboardPage';
 // Phase 1 — Product Master
 import CategoriesPage from '../pages/catalog/CategoriesPage';
 import BrandsPage from '../pages/catalog/BrandsPage';
+import UnitsPage from '../pages/catalog/UnitsPage';
 import ProductsPage from '../pages/catalog/ProductsPage';
 import ProductVariantsPage from '../pages/catalog/ProductVariantsPage';
 import CatalogImportPage from '../pages/catalog/CatalogImportPage';
@@ -112,6 +113,7 @@ export default function AppRoutes() {
           {/* Phase 1 — Product Master */}
           <Route path="/catalog/categories" element={<CategoriesPage />} />
           <Route path="/catalog/brands" element={<BrandsPage />} />
+          <Route path="/catalog/units" element={<UnitsPage />} />
           <Route path="/catalog/products" element={<ProductsPage />} />
           <Route path="/catalog/products/:productId/variants" element={<ProductVariantsPage />} />
           <Route path="/catalog/import" element={<CatalogImportPage />} />

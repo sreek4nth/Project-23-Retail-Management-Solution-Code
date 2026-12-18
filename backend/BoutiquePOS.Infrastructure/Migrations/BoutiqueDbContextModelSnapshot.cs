@@ -895,6 +895,49 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("product_variant_barcodes", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.UnitOfMeasure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DecimalPlaces")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_units_of_measure_tenant_code");
+
+                    b.ToTable("units_of_measure", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_units_of_measure_decimal_places", "\"DecimalPlaces\" BETWEEN 0 AND 3");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>
                 {
                     b.Property<Guid>("Id")
