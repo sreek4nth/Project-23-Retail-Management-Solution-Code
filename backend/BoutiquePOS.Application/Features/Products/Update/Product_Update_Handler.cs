@@ -86,6 +86,9 @@ public class Product_Update_Handler : IRequestHandler<Product_Update_Command, Re
         if (!categoryExists)
             return Result<Product_Update_Response>.Failure("Category not found or inactive.");
 
+        if (!request.BrandId.HasValue && await BrandRule.IsRequiredAsync(_context, tenantId, cancellationToken))
+            return Result<Product_Update_Response>.Failure(BrandRule.Message, "BRAND_REQUIRED");
+            
         if (request.BrandId.HasValue)
         {
             var brandExists = await _context.Brands

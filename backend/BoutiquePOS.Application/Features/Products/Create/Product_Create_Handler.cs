@@ -93,7 +93,9 @@ public class Product_Create_Handler : IRequestHandler<Product_Create_Command, Re
 
         if (category is null)
             return Result<Product_Create_Response>.Failure("Category not found or inactive.");
-
+        if (!request.BrandId.HasValue && await BrandRule.IsRequiredAsync(_context, tenantId, cancellationToken))
+            return Result<Product_Create_Response>.Failure(BrandRule.Message, "BRAND_REQUIRED");
+            
         Brand? brand = null;
         if (request.BrandId.HasValue)
         {

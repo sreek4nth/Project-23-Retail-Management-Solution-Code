@@ -5,6 +5,7 @@ interface Props {
   initial?: Product;
   categories: Category[];
   brands: Brand[];
+    brandRequired?: boolean; // W1 slice 5c: company setting "Brand is required for products"
   onSubmit: (data: ProductFormData) => Promise<void>;
   onCancel: () => void;
   loading?: boolean;
@@ -39,7 +40,7 @@ const sectionLabelStyle: React.CSSProperties = {
   margin: '0 0 8px 0',
 };
 
-export function ProductForm({ initial, categories, brands, onSubmit, onCancel, loading, error }: Props) {
+export function ProductForm({ initial, categories,brands, brandRequired = false, onSubmit, onCancel, loading, error }: Props) {
   const [form, setForm] = useState<ProductFormData>({
     name: initial?.name ?? '',
     productCode: initial?.productCode ?? '',
@@ -145,13 +146,16 @@ export function ProductForm({ initial, categories, brands, onSubmit, onCancel, l
             </select>
           </div>
           <div>
-            <label style={labelStyle}>Brand</label>
+                        <label style={labelStyle}>
+              Brand {brandRequired && <span style={{ color: 'var(--rs-danger)' }}>*</span>}
+            </label>
             <select
               value={form.brandId}
               onChange={(e) => setForm((f) => ({ ...f, brandId: e.target.value }))}
+              required={brandRequired}
               style={inputStyle}
             >
-              <option value="">No brand</option>
+              <option value="">{brandRequired ? 'Select brand...' : 'No brand'}</option>
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
