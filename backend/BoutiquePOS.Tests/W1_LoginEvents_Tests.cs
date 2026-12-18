@@ -21,7 +21,7 @@ public class W1_LoginEvents_Tests
 
     private sealed class FakeJwt : IJwtService
     {
-        public string GenerateToken(Guid userId, string email, string role, Guid tenantId) => "token";
+        public string GenerateToken(Guid userId, string email, string role, Guid tenantId, bool isSupportAccount = false) => "token";
     }
 
     private sealed record World(BoutiqueDbContext Db, Guid TenantId, string Slug, User User);

@@ -24,4 +24,8 @@ public class User : BaseEntity
     // C2: Offline identity lockout (DEF-04)
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockedUntil { get; set; }
+
+    // W1 slice 8b (ADM-20/OPS-21): a support account can log in and use the API only while the
+    // Owner has given it an open support grant (SupportAccessGrant). False for every existing user.
+    public bool IsSupportAccount { get; set; }
 }

@@ -42,6 +42,11 @@ const ACTION_LABELS: Record<AuditActionLabel, string> = {
   LoginFailed: 'Login Failed',
   LoginRefusedLocked: 'Login Refused (Locked)',
   AccountLocked: 'Account Locked',
+  // W1 slice 8b: support access
+  SupportAccountChanged: 'Support Account Changed',
+  SupportAccessGranted: 'Support Access Given',
+  SupportAccessRevoked: 'Support Access Stopped',
+  SupportAccessRefused: 'Support Login Refused',
 };
 
 // Mapped onto the app-wide 4-tone badge system (success / warning / danger /
@@ -60,6 +65,8 @@ const ACTION_COLOR: Record<string, { bg: string; text: string }> = {
   LoginFailed:      { bg: 'var(--rs-warning-bg)', text: 'var(--rs-warning)' },
   LoginRefusedLocked: { bg: 'var(--rs-danger-bg)', text: 'var(--rs-danger)' },
   AccountLocked:    { bg: 'var(--rs-danger-bg)', text: 'var(--rs-danger)' },
+  SupportAccessGranted: { bg: 'var(--rs-warning-bg)', text: 'var(--rs-warning)' },
+  SupportAccessRefused: { bg: 'var(--rs-danger-bg)', text: 'var(--rs-danger)' },
   GstConfigurationCreated: { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
   GstConfigurationUpdated: { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
   HsnCodeCreated:   { bg: 'var(--rs-info-bg)', text: 'var(--rs-info)' },
