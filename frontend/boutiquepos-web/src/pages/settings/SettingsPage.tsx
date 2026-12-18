@@ -69,7 +69,7 @@ export default function SettingsPage() {
     <div className="rms-page">
       <h2>Settings</h2>
             {/* Update this line when more screens use these values. */}
-      <p className="rms-muted">Values are saved. So far only "Brand is required for products" is used, by the Products page.</p>
+      <p className="rms-muted">Values are saved. Used so far: "Brand is required for products" (Products page) and the rate names (Rates on the Variants page).</p>
 
       {isOwner && (
         <div className="rms-form">

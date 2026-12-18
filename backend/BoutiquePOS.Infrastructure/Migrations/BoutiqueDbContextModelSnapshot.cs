@@ -987,6 +987,88 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.VariantRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductVariantId", "Slot")
+                        .IsUnique()
+                        .HasDatabaseName("uq_variant_rates_variant_slot");
+
+                    b.ToTable("variant_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_variant_rates_price", "\"Price\" >= 0");
+
+                            t.HasCheckConstraint("ck_variant_rates_slot", "\"Slot\" BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.VariantRateChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("NewPrice")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("OldPrice")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductVariantId", "ChangedAt")
+                        .HasDatabaseName("ix_variant_rate_changes_variant_time");
+
+                    b.ToTable("variant_rate_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_variant_rate_changes_slot", "\"Slot\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4202,6 +4284,26 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Navigation("ProductVariant");
 
                     b.Navigation("UnitOfMeasure");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.VariantRate", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductVariant");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.VariantRateChange", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>

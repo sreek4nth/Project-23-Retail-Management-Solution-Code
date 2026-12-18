@@ -146,6 +146,10 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
     public DbSet<ProductVariantUnit> ProductVariantUnits => Set<ProductVariantUnit>();
 
+    // W1 NR-06/NR-07 - rates
+    public DbSet<VariantRate> VariantRates => Set<VariantRate>();
+    public DbSet<VariantRateChange> VariantRateChanges => Set<VariantRateChange>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -331,6 +335,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Settings.ConfigurationValueTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.UnitOfMeasureTableConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Catalog.ProductVariantUnitTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Catalog.VariantRateTableConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Catalog.VariantRateChangeTableConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
         foreach (var property in modelBuilder.Model.GetEntityTypes()

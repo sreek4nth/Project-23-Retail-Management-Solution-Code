@@ -86,7 +86,13 @@ public sealed class SettingRegistry : ISettingRegistry
                     // Products belong to the whole company, so this is set once for the company.
         new SettingDefinition("catalog.brand_required", SettingType.Boolean, "false", GroupOnly,
             "Brand is required for products."),
+        // W1 slice 7a: names of the five selling rate slots. Real names are customer decision DEC-03.
+        RateName(1), RateName(2), RateName(3), RateName(4), RateName(5),
     });
+
+    private static SettingDefinition RateName(int slot) =>
+        new($"catalog.rate_name_{slot}", SettingType.Text, $"Rate {slot}", GroupOnly,
+            $"Name of selling rate {slot}.", MaxLength: 30);
 
     private readonly Dictionary<string, SettingDefinition> _byKey;
 
