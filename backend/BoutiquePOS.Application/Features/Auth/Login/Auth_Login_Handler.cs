@@ -1,5 +1,4 @@
 using BoutiquePOS.Application.Common;
-using BoutiquePOS.Domain.Entities.Audit;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
 using MediatR;
@@ -27,7 +26,7 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
     // so the Owner sees failures, lockouts and logins. The password is never recorded. An unknown company
     // slug has no audit log to write to, so it is not recorded.
     private void LogEvent(Guid tenantId, BoutiquePOS.Domain.Entities.User? user, AuditAction action, string description, string? ip) =>
-        _context.AuditLogs.Add(new AuditLog
+        _        _context.AuditLogs.Add(new BoutiquePOS.Domain.Entities.Audit.AuditLog
         {
             TenantId = tenantId,
             UserId = user?.Id ?? Guid.Empty,
