@@ -55,14 +55,21 @@ export default function SettingCard({ definition, current, scope, onStart, onSav
       </p>
 
       {!canSetHere ? (
-        <p className="rms-muted">This setting is not personal. The owner can set it for all shops or for one shop.</p>
+                <p className="rms-muted">
+          {definition.allowedLevels.includes('Shop')
+            ? 'This setting is not personal. The owner can set it for all shops or for one shop.'
+            : 'This setting is not personal. The owner can set it for all shops only.'}
+        </p>
       ) : (
         <form className="rms-form" onSubmit={handleSubmit}>
           <label>
             New value
-            {definition.type === 'Choice' ? (
+            
+                        {definition.type === 'Choice' || definition.type === 'Boolean' ? (
               <select value={value} onChange={(e) => setValue(e.target.value)}>
-                {definition.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+                {(definition.type === 'Boolean' ? ['true', 'false'] : definition.options ?? []).map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
               </select>
             ) : (
               <input

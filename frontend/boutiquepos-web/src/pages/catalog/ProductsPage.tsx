@@ -5,6 +5,7 @@ import Pager from '../../components/common/Pager';
 import { productService } from '../../services/catalog/productService';
 import { categoryService } from '../../services/catalog/categoryService';
 import { brandService } from '../../services/catalog/brandService';
+import { settingsService } from '../../services/settings/settingsService';
 import type { Product, ProductFormData, Category, Brand } from '../../types/catalog';
 
 type Modal = { mode: 'create' } | { mode: 'edit'; product: Product } | null;
@@ -14,6 +15,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
+    const [brandRequired, setBrandRequired] = useState(false);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<Modal>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -70,6 +72,13 @@ export default function ProductsPage() {
   }, [searchText]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
+  
+  // W1 slice 5c: company setting "Brand is required for products". The server checks it too.
+  useEffect(() => {
+    settingsService.getEffective({ id: 'company', label: 'Company', level: 'Group', scopeId: '' })
+      .then(({ data }) => setBrandRequired(data.find((s) => s.key === 'catalog.brand_required')?.value === 'true'))
+      .catch(() => setBrandRequired(false)); // if it cannot be read, the server still refuses on save
+  }, []);
   useEffect(() => { load(); }, [load]);
 
   const handleSubmit = async (data: ProductFormData) => {
@@ -312,6 +321,7 @@ export default function ProductsPage() {
               initial={modal.mode === 'edit' ? modal.product : undefined}
               categories={categories}
               brands={brands}
+                            brandRequired={brandRequired}
               onSubmit={handleSubmit}
               onCancel={() => setModal(null)}
               loading={submitting}

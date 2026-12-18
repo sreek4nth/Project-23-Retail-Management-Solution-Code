@@ -6,7 +6,8 @@ namespace BoutiquePOS.Application.Features.Settings;
 // Only keys listed here can be stored (no free-form configuration). Values are validated and
 // normalised before saving. Secret settings are never returned or audited in clear text.
 // Business rules that need a customer decision (rates, units, numbering, tax) are NOT added here
-// until the decision is approved.
+// until the decision is approved. A switch for such a rule may be added only with a default that
+// keeps today's behaviour (for example catalog.brand_required = false, pending DEC-06).
 
 public enum SettingType
 {
@@ -71,8 +72,9 @@ public sealed class SettingRegistry : ISettingRegistry
     private static readonly IReadOnlySet<ConfigLevel> AllLevels = Enum.GetValues<ConfigLevel>().ToHashSet();
     private static readonly IReadOnlySet<ConfigLevel> UpToCounter =
         new HashSet<ConfigLevel> { ConfigLevel.Group, ConfigLevel.LegalEntity, ConfigLevel.Shop, ConfigLevel.Counter };
+            private static readonly IReadOnlySet<ConfigLevel> GroupOnly = new HashSet<ConfigLevel> { ConfigLevel.Group };
 
-    /// <summary>Default registry: neutral presentation settings only (no customer business rules yet).</summary>
+    ///     /// <summary>Default registry: neutral settings; rule switches default to today's behaviour.</summary>
     public static SettingRegistry Default { get; } = new(new[]
     {
         new SettingDefinition("ui.page_size", SettingType.Integer, "25", AllLevels,
@@ -81,6 +83,9 @@ public sealed class SettingRegistry : ISettingRegistry
             "Colour theme.", Options: new[] { "system", "light", "dark" }),
         new SettingDefinition("receipt.footer_text", SettingType.Text, "", UpToCounter,
             "Text printed at the bottom of receipts.", MaxLength: 200),
+                    // Products belong to the whole company, so this is set once for the company.
+        new SettingDefinition("catalog.brand_required", SettingType.Boolean, "false", GroupOnly,
+            "Brand is required for products."),
     });
 
     private readonly Dictionary<string, SettingDefinition> _byKey;

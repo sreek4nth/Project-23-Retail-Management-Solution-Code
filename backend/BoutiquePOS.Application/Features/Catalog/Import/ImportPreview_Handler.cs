@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Features.Products;
 using BoutiquePOS.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
@@ -115,6 +116,7 @@ public class ImportPreview_Handler : IRequestHandler<ImportPreview_Query, Result
             .ToListAsync(cancellationToken);
         var brandByName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         foreach (var b in brands) brandByName[b.Name] = b.Id;
+                var brandRequired = await BrandRule.IsRequiredAsync(_context, tenantId, cancellationToken); // W1 slice 5c
 
         // Pre-load existing SKUs and barcodes for DB-duplicate detection.
         var existingSkus = new HashSet<string>(
@@ -164,7 +166,11 @@ public class ImportPreview_Handler : IRequestHandler<ImportPreview_Query, Result
             if (string.IsNullOrWhiteSpace(categoryName)) Err("category is required.");
             else if (!categoryByName.ContainsKey(categoryName)) Err($"Category '{categoryName}' not found or inactive.");
 
-            if (!string.IsNullOrWhiteSpace(brandName) && !brandByName.ContainsKey(brandName))
+                       if (string.IsNullOrWhiteSpace(brandName))
+            {
+                if (brandRequired) Err("brand is required.");
+            }
+            else if (!brandByName.ContainsKey(brandName))
                 Err($"Brand '{brandName}' not found or inactive.");
 
             if (!string.IsNullOrWhiteSpace(hsnCode) && hsnCode.Length > 20)
