@@ -13,6 +13,7 @@ public class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
         builder.Property(e => e.Quantity).HasPrecision(18, 3);
         builder.Property(e => e.UnitPrice).HasColumnType("numeric(18,2)");
         builder.Property(e => e.ListUnitPriceSnapshot).HasColumnType("numeric(18,2)");
+        builder.Property(e => e.RateNameSnapshot).HasMaxLength(30); // W1 slice 7c
         builder.Property(e => e.LineDiscountValue).HasColumnType("numeric(18,2)");
         builder.Property(e => e.LineDiscountAmount).HasColumnType("numeric(18,2)");
         builder.Property(e => e.GstRate).HasColumnType("numeric(5,2)");

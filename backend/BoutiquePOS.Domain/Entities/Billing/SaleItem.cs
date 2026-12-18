@@ -14,7 +14,12 @@ public class SaleItem : TenantAwareEntity
     // C4 P0-5 (DEC-06 #2): manual selling-price override. When the cashier sold
     // the line at a manager-approved price, UnitPrice is that price and this holds
     // the catalogue SellingPrice at the time of sale. Null when no override.
+    // W1 slice 7c: when a selling rate was chosen, it holds that rate's price instead.
     public decimal? ListUnitPriceSnapshot { get; set; }
+
+    // W1 slice 7c (NR-06): the selling rate used for this line, as it was then (null = selling price).
+    public int? RateSlotSnapshot { get; set; }
+    public string? RateNameSnapshot { get; set; }
     public DiscountType? LineDiscountType { get; set; }
     public decimal? LineDiscountValue { get; set; }
     public decimal LineDiscountAmount { get; set; }

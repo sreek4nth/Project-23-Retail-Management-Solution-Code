@@ -88,6 +88,10 @@ public sealed class SettingRegistry : ISettingRegistry
             "Brand is required for products."),
         // W1 slice 7a: names of the five selling rate slots. Real names are customer decision DEC-03.
         RateName(1), RateName(2), RateName(3), RateName(4), RateName(5),
+        // W1 slice 7c: OFF = only Owner/Manager can bill at rates 1-5; a cashier bills at the selling price.
+        // The real rule is customer decision DEC-03.
+        new SettingDefinition("billing.cashier_can_choose_rate", SettingType.Boolean, "false", GroupOnly,
+            "Cashiers can choose selling rates on bill lines."),
     });
 
     private static SettingDefinition RateName(int slot) =>
