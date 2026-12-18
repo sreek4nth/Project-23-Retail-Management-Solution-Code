@@ -81,6 +81,19 @@ export default function ProductsPage() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // W1 slice 5d: a category or brand added inside the product form joins the lists at once.
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  const createCategory = async (name: string) => {
+    const { data } = await categoryService.create({ name });
+    setCategories((prev) => [...prev, data].sort(byName));
+    return data;
+  };
+  const createBrand = async (name: string) => {
+    const { data } = await brandService.create({ name });
+    setBrands((prev) => [...prev, data].sort(byName));
+    return data;
+  };
+
   const handleSubmit = async (data: ProductFormData) => {
     setSubmitting(true);
     setFormError('');
@@ -322,6 +335,8 @@ export default function ProductsPage() {
               categories={categories}
               brands={brands}
                             brandRequired={brandRequired}
+              onCreateCategory={createCategory}
+              onCreateBrand={createBrand}
               onSubmit={handleSubmit}
               onCancel={() => setModal(null)}
               loading={submitting}

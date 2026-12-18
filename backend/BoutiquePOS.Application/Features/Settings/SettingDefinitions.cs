@@ -74,7 +74,7 @@ public sealed class SettingRegistry : ISettingRegistry
         new HashSet<ConfigLevel> { ConfigLevel.Group, ConfigLevel.LegalEntity, ConfigLevel.Shop, ConfigLevel.Counter };
             private static readonly IReadOnlySet<ConfigLevel> GroupOnly = new HashSet<ConfigLevel> { ConfigLevel.Group };
 
-    ///     /// <summary>Default registry: neutral settings; rule switches default to today's behaviour.</summary>
+    /// <summary>Default registry: neutral settings; rule switches default to today's behaviour.</summary>
     public static SettingRegistry Default { get; } = new(new[]
     {
         new SettingDefinition("ui.page_size", SettingType.Integer, "25", AllLevels,
