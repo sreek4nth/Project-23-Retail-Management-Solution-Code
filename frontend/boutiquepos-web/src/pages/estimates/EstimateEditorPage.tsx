@@ -290,6 +290,11 @@ export default function EstimateEditorPage() {
           </button>
         )}
         {estimate && <button type="button" className="rms-button" disabled={busy || dirty} onClick={copy}>Copy</button>}
+        {/* W2 slice 9: printable / PDF estimate (saved version) */}
+        {estimate && (
+          <button type="button" className="rms-button" disabled={dirty} title={dirty ? 'Save first' : undefined}
+            onClick={() => window.open(`/estimates/${estimate.estimateId}/print`, '_blank')}>Print / PDF</button>
+        )}
         {estimate && (estimate.status === 'Draft' || estimate.status === 'PartlyConverted') && (
           <button type="button" className="rms-button" disabled={busy || dirty} onClick={cancelEstimate}>Cancel estimate</button>
         )}

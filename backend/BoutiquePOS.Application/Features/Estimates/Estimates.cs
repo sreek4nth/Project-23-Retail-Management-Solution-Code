@@ -81,6 +81,12 @@ public class EstimateResponse
     public DateTime? UpdatedAt { get; set; }
     public List<EstimateLineResponse> Lines { get; set; } = new();
 
+    // W2 slice 9 (NR-21, check W2-04): who issues the estimate, for the printed / PDF document.
+    // Filled when one estimate is read: the business name and GSTIN from the GST settings, and the shop.
+    public string? SellerName { get; set; }
+    public string? SellerGstin { get; set; }
+    public string? ShopLabel { get; set; }
+
     public static EstimateResponse From(Estimate e) => new()
     {
         EstimateId = e.Id,
@@ -454,6 +460,16 @@ public class GetEstimate_Handler : IRequestHandler<GetEstimate_Query, Result<Est
             foreach (var l in response.Lines.Where(l => l.ConvertedSaleId != null))
                 l.ConvertedInvoiceNumber = numbers.GetValueOrDefault(l.ConvertedSaleId!.Value);
         }
+        // W2 slice 9: issuer details for the estimate document (read only).
+        var gst = await _db.GstConfigurations.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && g.IsActive)
+            .Select(g => new { g.LegalBusinessName, g.GstRegistrationNumber })
+            .FirstOrDefaultAsync(ct);
+        response.SellerName = gst?.LegalBusinessName;
+        response.SellerGstin = gst?.GstRegistrationNumber;
+        if (e.ShopId is Guid shopId)
+            response.ShopLabel = await _db.Shops.AsNoTracking().Where(s => s.Id == shopId)
+                .Select(s => s.Code + " – " + s.Name).FirstOrDefaultAsync(ct);
         return Result<EstimateResponse>.Success(response);
     }
 }
