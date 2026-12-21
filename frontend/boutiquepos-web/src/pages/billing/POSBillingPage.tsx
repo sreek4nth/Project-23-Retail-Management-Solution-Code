@@ -297,7 +297,7 @@ export default function POSBillingPage() {
   const handleScan = async (barcode: string): Promise<ScanResult> => {
     return scanToCart(
       barcode,
-      (b) => productSearchService.search(b),
+      (b) => productSearchService.findByCode(b), // W2 slice 1: exact code only (GAP-W0-001)
       (item) => handleSelect(item)
     );
   };

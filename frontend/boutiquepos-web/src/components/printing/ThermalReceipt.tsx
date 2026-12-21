@@ -12,7 +12,13 @@ interface ThermalReceiptProps {
 }
 
 const fmt = (n: number) => '₹' + n.toFixed(2);
-const dash = '─'.repeat(32);
+
+// W2 slice 1 (GAP-W0-006): the time comes from the posting timestamp, shown in shop time (IST).
+// invoiceDate is a date only, so formatting it as a time always showed 05:30.
+export const receiptTime = (postedAt?: string) =>
+  postedAt
+    ? new Date(postedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+    : '';
 const dotline = '·'.repeat(32);
 
 export default function ThermalReceipt({ invoice, printType }: ThermalReceiptProps) {
@@ -79,7 +85,7 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
           <span>{new Date(invoice.invoiceDate).toLocaleDateString('en-IN')}</span>
         </div>
         <div className="row small">
-          <span>Time: {new Date(invoice.invoiceDate).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+          <span>{invoice.postedAt ? `Time: ${receiptTime(invoice.postedAt)}` : ''}</span>
           <span>Tax: {isIntrastate ? 'CGST+SGST' : isInterstate ? 'IGST' : 'Jurisdiction unavailable'}</span>
         </div>
         {invoice.customerName && (
@@ -169,12 +175,6 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
         </div>
         <div className="center small" style={{ color: '#555' }}>
           Goods once sold will not be returned
-        </div>
-        <div className="center small" style={{ color: '#555', marginTop: '4px' }}>
-          {dash}
-        </div>
-        <div className="center small" style={{ color: '#777' }}>
-          BoutiquePOS · Powered by RedSky
         </div>
 
         {/* Reprint watermark */}

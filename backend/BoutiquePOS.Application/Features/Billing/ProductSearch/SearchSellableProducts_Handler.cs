@@ -15,6 +15,12 @@ public class SearchSellableProducts_Query : IRequest<Result<List<SearchSellableP
     /// <summary>Matches against Product.Name, Product.ProductCode, and ProductVariant.Sku.</summary>
     public string? SearchTerm { get; set; }
     public Guid? CategoryId { get; set; }
+
+    /// <summary>
+    /// W2 slice 1 (GAP-W0-001): scanner lookup. When true, only an item whose barcode or SKU equals the
+    /// term exactly (ignoring case and surrounding spaces) is returned; partial matches never are.
+    /// </summary>
+    public bool ExactCode { get; set; }
 }
 
 public class SearchSellableProducts_Response
@@ -68,7 +74,16 @@ public class SearchSellableProducts_Handler
 
  var ordered = query.OrderBy(v => v.Product.Name);
 
-        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        if (request.ExactCode)
+        {
+            // Scanner path: no partial matches. An empty code finds nothing.
+            if (string.IsNullOrWhiteSpace(request.SearchTerm))
+                return Result<List<SearchSellableProducts_Response>>.Success(new List<SearchSellableProducts_Response>());
+            var code = request.SearchTerm.Trim().ToLower();
+            query = query.Where(v => v.Barcodes.Any(b => b.Barcode.ToLower() == code) || v.Sku.ToLower() == code);
+            ordered = query.OrderBy(v => v.Product.Name);
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
             var term = request.SearchTerm.Trim().ToLower();
             query = query.Where(v =>

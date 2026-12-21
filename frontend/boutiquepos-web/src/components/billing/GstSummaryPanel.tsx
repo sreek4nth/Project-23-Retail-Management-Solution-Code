@@ -15,7 +15,7 @@ export default function GstSummaryPanel({ items, invoiceDiscountType, invoiceDis
       quantity: i.quantity,
       unitPrice: effectiveUnitPrice(i),
            gstRate: i.gstRate,
-      taxInclusive: false, // TODO DEC-09 frontend: wire Product.IsTaxInclusive
+      taxInclusive: i.isTaxInclusive, // W2 slice 1 (GAP-W0-005): same basis as checkout and the posted invoice
       lineDiscountType: i.lineDiscountType,
       lineDiscountValue: i.lineDiscountValue,
     })),

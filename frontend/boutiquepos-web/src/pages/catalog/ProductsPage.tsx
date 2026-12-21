@@ -63,9 +63,15 @@ export default function ProductsPage() {
     }
   }, [search, filterCategory, filterBrand, page]);
 
+  // W2 slice 1: go back to page 1 only when the search text really changed. Before, the timer also
+  // fired once when the page opened and could undo a quick "Next" click (seen as a flaky test).
+  const appliedSearch = useRef('');
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchText.trim());
+      const trimmed = searchText.trim();
+      if (trimmed === appliedSearch.current) return;
+      appliedSearch.current = trimmed;
+      setSearch(trimmed);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);

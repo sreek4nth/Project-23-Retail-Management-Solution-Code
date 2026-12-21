@@ -41,6 +41,8 @@ public class GetGstInvoice_Response
     public Guid SaleId { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
     public string InvoiceDate { get; set; } = string.Empty;
+    /// <summary>W2 slice 1 (GAP-W0-006): when the invoice was posted (UTC). InvoiceDate has no time.</summary>
+    public DateTime PostedAt { get; set; }
     public string? GstType { get; set; }
     public string SupplierGstin { get; set; } = string.Empty;
     public string LegalBusinessName { get; set; } = string.Empty;
@@ -158,6 +160,7 @@ public class GetGstInvoice_Handler
             CancelledAt = sale.VoidedAt,
             InvoiceNumber = invoice.InvoiceNumber,
             InvoiceDate = invoice.InvoiceDate.ToString("yyyy-MM-dd"),
+            PostedAt = DateTime.SpecifyKind(invoice.CreatedAt, DateTimeKind.Utc),
             GstType = gstType,
             SupplierGstin = invoice.SupplierGstinSnapshot ?? string.Empty,
             LegalBusinessName = invoice.LegalBusinessNameSnapshot ?? string.Empty,

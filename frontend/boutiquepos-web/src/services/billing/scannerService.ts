@@ -23,6 +23,10 @@ export async function scanToCart(
     if (matches.length === 0) {
       return { ok: false, message: 'No product matches that barcode' };
     }
+    // W2 slice 1 (GAP-W0-001): the lookup is exact; two items with the same code must not be guessed.
+    if (matches.length > 1) {
+      return { ok: false, message: 'More than one product has this code' };
+    }
     const first = matches[0];
     if (first.quantityAvailable <= 0) {
       return { ok: false, message: 'Out of stock' };
