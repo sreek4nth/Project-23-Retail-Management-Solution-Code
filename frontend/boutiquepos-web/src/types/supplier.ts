@@ -83,8 +83,9 @@ export interface SupplierPurchaseHistoryItem {
   sku: string;
   variantLabel?: string;
   quantity: number;
-  costPrice: number;
-  totalValue: number;
+  // W2 slice 3: null when the user may not see cost.
+  costPrice: number | null;
+  totalValue: number | null;
   referenceNumber?: string;
   entryDate: string;
   notes?: string;

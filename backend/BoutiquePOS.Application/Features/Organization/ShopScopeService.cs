@@ -116,6 +116,31 @@ public class ShopScopeService : IShopScopeService
         context.Shops.AsNoTracking().IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId, cancellationToken);
 
     /// <summary>
+    /// W2 slice 3 (GAP-W1-024, sir's W2 item 5): may this user see cost prices? Conservative
+    /// default: owners and super admins, plus staff given ViewCost on at least one active shop.
+    /// Cost is one value per item (not per shop), so any ViewCost grant is enough. Hiding the
+    /// value on screen is not the control: the server leaves it out of the response.
+    /// </summary>
+    public static async Task<bool> CanViewCostAsync(
+        IAppDbContext context, Guid tenantId, Guid userId, string? role, CancellationToken cancellationToken = default)
+    {
+        var active = await context.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, cancellationToken);
+        if (!active)
+            return false;
+        if (IsGroupWideRole(role))
+            return true;
+
+        var now = DateTime.UtcNow;
+        return await context.UserShopGrants.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && g.UserId == userId && g.Capability == ShopCapability.ViewCost
+                        && g.RevokedAt == null && (g.ExpiresAt == null || g.ExpiresAt > now))
+            .Join(context.Shops.AsNoTracking().Where(s => s.TenantId == tenantId && s.IsActive),
+                  g => g.ShopId, s => s.Id, (g, s) => g.Id)
+            .AnyAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// W2 slice 2a: shops whose records this user may list. Null means every shop (owners and super
     /// admins). An inactive user gets an empty set. Records with no shop are listed for everyone.
     /// </summary>

@@ -29,6 +29,9 @@ const labelStyle: React.CSSProperties = {
 };
 
 export function VariantForm({ initial, onSubmit, onCancel, loading, error }: Props) {
+  // W2 slice 3 (GAP-W1-024): when the server left cost out, the form does not show or send it,
+  // so saving keeps the stored cost.
+  const costHidden = !!initial && initial.costPrice == null;
   const [form, setForm] = useState<VariantFormData>({
     sku: initial?.sku ?? '',
     size: initial?.size ?? '',
@@ -44,7 +47,7 @@ export function VariantForm({ initial, onSubmit, onCancel, loading, error }: Pro
         sku: initial.sku,
         size: initial.size ?? '',
         color: initial.color ?? '',
-        costPrice: initial.costPrice,
+        costPrice: initial.costPrice ?? null,
         sellingPrice: initial.sellingPrice,
         mrp: initial.mrp,
       });
@@ -55,6 +58,7 @@ export function VariantForm({ initial, onSubmit, onCancel, loading, error }: Pro
     e.preventDefault();
     await onSubmit({
       ...form,
+      costPrice: costHidden ? null : form.costPrice,
       size: form.size || undefined,
       color: form.color || undefined,
       mrp: form.mrp ?? undefined,
@@ -124,17 +128,23 @@ export function VariantForm({ initial, onSubmit, onCancel, loading, error }: Pro
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
         <div>
           <label style={labelStyle}>
-            Cost Price (₹) <span style={{ color: 'var(--rs-danger)' }}>*</span>
+            Cost Price (₹) {!costHidden && <span style={{ color: 'var(--rs-danger)' }}>*</span>}
           </label>
-          <input
-            type="number"
-            value={form.costPrice}
-            onChange={(e) => setForm((f) => ({ ...f, costPrice: parseFloat(e.target.value) || 0 }))}
-            min={0}
-            step="0.01"
-            required
-            style={inputStyle}
-          />
+          {costHidden ? (
+            <div data-testid="cost-hidden" style={{ ...inputStyle, color: 'var(--rs-neutral-600)', background: 'var(--rs-neutral-100)' }}>
+              Hidden. The saved cost is kept.
+            </div>
+          ) : (
+            <input
+              type="number"
+              value={form.costPrice ?? 0}
+              onChange={(e) => setForm((f) => ({ ...f, costPrice: parseFloat(e.target.value) || 0 }))}
+              min={0}
+              step="0.01"
+              required
+              style={inputStyle}
+            />
+          )}
         </div>
         <div>
           <label style={labelStyle}>

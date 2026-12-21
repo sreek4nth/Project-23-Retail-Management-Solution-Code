@@ -21,8 +21,9 @@ public class Supplier_PurchaseHistory_Response
     public string Sku { get; set; } = string.Empty;
     public string? VariantLabel { get; set; }
     public int Quantity { get; set; }
-    public decimal CostPrice { get; set; }
-    public decimal TotalValue { get; set; }
+    // W2 slice 3: null when the user may not see cost (GAP-W1-024).
+    public decimal? CostPrice { get; set; }
+    public decimal? TotalValue { get; set; }
     public string? ReferenceNumber { get; set; }
     public DateOnly EntryDate { get; set; }
     public string? Notes { get; set; }
@@ -35,11 +36,13 @@ public class Supplier_GetPurchaseHistory_Handler
 {
     private readonly IAppDbContext  _db;
     private readonly ITenantContext _tenant;
+    private readonly ICurrentUserContext _user;
 
-    public Supplier_GetPurchaseHistory_Handler(IAppDbContext db, ITenantContext tenant)
+    public Supplier_GetPurchaseHistory_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user)
     {
         _db     = db;
         _tenant = tenant;
+        _user   = user;
     }
 
     public async Task<Result<List<Supplier_PurchaseHistory_Response>>> Handle(
@@ -69,13 +72,17 @@ public class Supplier_GetPurchaseHistory_Handler
                                   ? $"{se.ProductVariant.Size} {se.ProductVariant.Color}".Trim()
                                   : null,
                 Quantity      = se.Quantity,
-                CostPrice     = se.CostPrice,
-                TotalValue    = se.Quantity * se.CostPrice,
+                CostPrice     = (decimal?)se.CostPrice,
+                TotalValue    = (decimal?)(se.Quantity * se.CostPrice),
                 ReferenceNumber = se.ReferenceNumber,
                 EntryDate     = se.EntryDate,
                 Notes         = se.Notes,
             })
             .ToListAsync(cancellationToken);
+
+        // W2 slice 3 (GAP-W1-024): purchase cost is left out for users who may not see cost.
+        if (!await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewCostAsync(_db, tenantId, _user.UserId, _user.Role, cancellationToken))
+            history.ForEach(h => { h.CostPrice = null; h.TotalValue = null; });
 
         return Result<List<Supplier_PurchaseHistory_Response>>.Success(history);
     }

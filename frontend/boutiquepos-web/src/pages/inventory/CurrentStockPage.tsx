@@ -4,6 +4,7 @@
 // sideways instead of wrapping column headers onto multiple lines. Logic unchanged.
 
 import { useEffect, useState } from 'react';
+import { costText, COST_HIDDEN } from '../../services/catalog/costText';
 import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../../services/inventory/inventoryService';
 import type { CurrentStockItem } from '../../types/inventory';
@@ -29,7 +30,9 @@ export default function CurrentStockPage() {
       i.sku.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const totalValue = filtered.reduce((sum, i) => sum + i.inventoryValue, 0);
+  // W2 slice 3: the server leaves cost out for users who may not see it.
+  const costHidden = filtered.some((i) => i.inventoryValue == null);
+  const totalValue = filtered.reduce((sum, i) => sum + (i.inventoryValue ?? 0), 0);
   const totalUnits = filtered.reduce((sum, i) => sum + i.quantityOnHand, 0);
 
   const thStyle: React.CSSProperties = {
@@ -160,10 +163,10 @@ export default function CurrentStockPage() {
                       {item.quantityOnHand}
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right', color: 'var(--rs-neutral-600)' }}>
-                      ₹{item.costPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      {costText(item.costPrice)}
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>
-                      ₹{item.inventoryValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      {costText(item.inventoryValue)}
                     </td>
                     <td style={{ ...tdStyle, color: 'var(--rs-neutral-600)', fontSize: '12px' }}>
                       {new Date(item.lastUpdatedAt).toLocaleDateString('en-IN', {
@@ -185,7 +188,7 @@ export default function CurrentStockPage() {
           }}>
             <span>{filtered.length} variants · {totalUnits.toLocaleString()} units</span>
             <span style={{ fontWeight: '500', color: 'var(--rs-neutral-900)' }}>
-              Total: ₹{totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              Total: {costHidden ? COST_HIDDEN : costText(totalValue)}
             </span>
           </div>
         </div>

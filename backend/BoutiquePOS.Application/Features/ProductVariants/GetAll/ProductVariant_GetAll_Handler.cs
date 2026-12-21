@@ -18,7 +18,8 @@ public class ProductVariant_GetAll_Response
     public string Sku { get; set; } = string.Empty;
     public string? Size { get; set; }
     public string? Color { get; set; }
-    public decimal CostPrice { get; set; }
+    // W2 slice 3: null when the user may not see cost (GAP-W1-024).
+    public decimal? CostPrice { get; set; }
     public decimal SellingPrice { get; set; }
     public decimal? Mrp { get; set; }
     public bool IsActive { get; set; }
@@ -29,11 +30,13 @@ public class ProductVariant_GetAll_Handler : IRequestHandler<ProductVariant_GetA
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public ProductVariant_GetAll_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public ProductVariant_GetAll_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<List<ProductVariant_GetAll_Response>>> Handle(
@@ -71,6 +74,10 @@ public class ProductVariant_GetAll_Handler : IRequestHandler<ProductVariant_GetA
                 CreatedAt = v.CreatedAt
             })
             .ToListAsync(cancellationToken);
+
+        // W2 slice 3 (GAP-W1-024): cost is left out for users who may not see it.
+        if (!await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewCostAsync(_context, tenantId, _user.UserId, _user.Role, cancellationToken))
+            variants.ForEach(v => v.CostPrice = null);
 
         return Result<List<ProductVariant_GetAll_Response>>.Success(variants);
     }
