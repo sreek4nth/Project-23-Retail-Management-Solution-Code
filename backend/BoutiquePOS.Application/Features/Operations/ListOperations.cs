@@ -34,6 +34,7 @@ public static class OperationStatusText
         OperationJournal.Exchange => "Exchange",
         OperationJournal.PurchaseReturn => "Purchase return",
         OperationJournal.SupplierPayment => "Supplier payment",
+        OperationJournal.StockTransfer => "Stock transfer",
         _ => operationType,
     };
 
@@ -285,6 +286,10 @@ public class ListOperations_Handler : IRequestHandler<ListOperations_Query, Resu
                 case OperationJournal.PurchaseReturn:
                     item.Reference = $"Purchase return {Str("ReturnNumber")}";
                     item.RecordKind = "purchaseReturn"; item.RecordId = Id("PurchaseReturnId");
+                    break;
+                case OperationJournal.StockTransfer:
+                    item.Reference = $"Stock transfer {Str("TransferNumber")}";
+                    item.RecordKind = "stockTransfer"; item.RecordId = Id("StockTransferId");
                     break;
                 case OperationJournal.SupplierPayment:
                     item.Reference = Num("Amount") is decimal amount ? $"Supplier payment {amount:0.00}" : "Supplier payment";

@@ -8,6 +8,7 @@ export const OPERATION_TYPES: { value: string; label: string }[] = [
   { value: 'ProcessExchange', label: 'Exchange' },
   { value: 'PostPurchaseReturn', label: 'Purchase return' },
   { value: 'RecordSupplierPayment', label: 'Supplier payment' },
+  { value: 'StockTransfer', label: 'Stock transfer' },
 ];
 
 export const operationsService = {
