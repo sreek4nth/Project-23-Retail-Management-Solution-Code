@@ -30,12 +30,19 @@ export default function DashboardPage() {
   const [syncErrorCount, setSyncErrorCount] = useState(0);
   const [pendingPoCount, setPendingPoCount] = useState(0);
 
+  // W2 slice 10 (GAP-W1-007, manual check 21 Dec 2026): integration errors and purchase orders
+  // are owner / manager data on the server; a cashier's dashboard no longer asks for them (it got
+  // a 403 and the "no permission" notice).
+  const managerData = user?.role === 'BoutiqueOwner' || user?.role === 'StoreManager' || user?.role === 'SuperAdmin';
+
   useEffect(() => {
     dashboardService
       .getSummary()
       .then(setData)
       .catch(() => setError('Failed to load dashboard. Please refresh.'))
       .finally(() => setLoading(false));
+
+    if (!managerData) return;
 
     monitoringService
       .getErrorLogs()
@@ -50,7 +57,7 @@ export default function DashboardPage() {
       .catch(() => {
         /* silently skip — alert strip just won't show this item */
       });
-  }, []);
+  }, [managerData]);
 
   const gridStyle: React.CSSProperties = {
     display: 'grid',
