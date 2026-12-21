@@ -10,6 +10,7 @@ import { SupplierForm } from '../../components/suppliers/SupplierForm';
 import RecordSupplierPaymentModal from '../../components/suppliers/RecordSupplierPaymentModal';
 import { useAuth } from '../../auth/useAuth';
 import ResolveDiscrepancyDialog from '../../components/suppliers/ResolveDiscrepancyDialog';
+import SupplierTermsPanel from '../../components/suppliers/SupplierTermsPanel';
 import { supplierBillService } from '../../services/supplierBills/supplierBillService';
 import type { SupplierBillListItem } from '../../types/supplierBill';
 import type { SupplierDetail, SupplierFormData, SupplierPurchaseHistoryItem, RecordSupplierPaymentResult } from '../../types/supplier';
@@ -313,6 +314,9 @@ export default function SupplierDetailPage() {
           </div>
         )}
       </div>
+
+      {/* W3 slice 4: purchase terms (owner/manager) */}
+      {isOwnerOrManager && supplierId && <SupplierTermsPanel supplierId={supplierId} />}
 
       {/* ── Supplier Bills (C4 final run, G-08) ── */}
       {isOwnerOrManager && (

@@ -26,6 +26,12 @@ public class Supplier : TenantAwareEntity
     /// <summary>Free-text operational notes or classification remarks.</summary>
     public string? Remarks { get; set; }
 
+    // W3 slice 4 (NR-17): purchase terms as agreed with this supplier (empty = not recorded).
+    // They are copied onto each bill when it posts, so later changes do not alter old bills.
+    public int? CreditDays { get; set; }
+    public decimal? CashDiscountPercent { get; set; }
+    public int? CashDiscountDays { get; set; }
+
     public Guid CreatedByUserId { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 

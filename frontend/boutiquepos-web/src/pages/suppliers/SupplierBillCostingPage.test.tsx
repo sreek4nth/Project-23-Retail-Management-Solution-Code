@@ -10,6 +10,8 @@ import SupplierBillCostingPage from './SupplierBillCostingPage';
 
 const getCosting = vi.fn();
 vi.mock('../../services/supplierBills/supplierBillService', () => ({ supplierBillService: { getCosting: (...a: unknown[]) => getCosting(...a) } }));
+// W3 slice 4: the settlement panel has its own tests.
+vi.mock('../../components/suppliers/SupplierBillSettlementPanel', () => ({ default: () => null }));
 
 let root: Root;
 let box: HTMLDivElement;

@@ -18,3 +18,19 @@ public class SupplierLedgerConfiguration : IEntityTypeConfiguration<SupplierLedg
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.OccurredAt });
     }
 }
+
+// W3 slice 4: later cash discounts on posted bills; one posted (not reversed) per bill.
+public class SupplierCashDiscountConfiguration : IEntityTypeConfiguration<SupplierCashDiscount>
+{
+    public void Configure(EntityTypeBuilder<SupplierCashDiscount> builder)
+    {
+        builder.ToTable("supplier_cash_discounts");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.Reference).HasMaxLength(100);
+        builder.Property(x => x.ReversalReason).HasMaxLength(300);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.HasIndex(x => new { x.TenantId, x.SupplierBillId }).IsUnique().HasFilter("\"Status\" = 'Posted'");
+        builder.HasIndex(x => new { x.TenantId, x.SupplierId });
+    }
+}

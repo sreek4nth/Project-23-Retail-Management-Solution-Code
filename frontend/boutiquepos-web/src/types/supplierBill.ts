@@ -159,3 +159,44 @@ export interface SupplierBillListItem {
   postedAt?: string;
   lines: SupplierBillListLine[];
 }
+
+// W3 slice 4 (NR-17; check W3-02): supplier terms, later cash discount and the bill settlement view.
+export interface SupplierTerms {
+  supplierId: string;
+  creditDays?: number | null;
+  cashDiscountPercent?: number | null;
+  cashDiscountDays?: number | null;
+}
+
+export interface SupplierCashDiscountResult {
+  cashDiscountId: string;
+  supplierBillId: string;
+  billNumber: string;
+  discountDate: string;
+  amount: number;
+  withinTerms: boolean;
+  status: 'Posted' | 'Reversed';
+  isReplay?: boolean;
+}
+
+export interface SupplierBillSettlement {
+  supplierBillId: string;
+  billNumber: string;
+  billDate: string;
+  state: string;
+  grandTotal: number;
+  dueDate?: string | null;
+  termsCashDiscountPercent?: number | null;
+  cashDiscountUntil?: string | null;
+  cashDiscounts: {
+    cashDiscountId: string;
+    discountDate: string;
+    amount: number;
+    withinTerms: boolean;
+    reference?: string | null;
+    status: 'Posted' | 'Reversed';
+    reversalReason?: string | null;
+  }[];
+  ledger: { occurredAt: string; movementType: string; amountDelta: number; reason: string }[];
+  netOwed: number;
+}

@@ -38,6 +38,8 @@ public static class OperationStatusText
         OperationJournal.GoodsReceipt => "Goods receipt",
         OperationJournal.SupplierBill => "Supplier bill",
         OperationJournal.DirectPurchase => "Direct purchase",
+        OperationJournal.CashDiscount => "Supplier cash discount",
+        OperationJournal.CashDiscountReversal => "Cash discount reversal",
         _ => operationType,
     };
 
@@ -305,6 +307,11 @@ public class ListOperations_Handler : IRequestHandler<ListOperations_Query, Resu
                 case OperationJournal.DirectPurchase:
                     item.Reference = $"Direct purchase {Str("PurchaseNumber")}: bill {Str("BillNumber")}, receipt {Str("ReceiptNumber")}";
                     item.RecordKind = "goodsReceipt"; item.RecordId = Id("GoodsReceiptId");
+                    break;
+                case OperationJournal.CashDiscount:
+                case OperationJournal.CashDiscountReversal:
+                    item.Reference = $"Cash discount {(Num("Amount") is decimal cd ? cd.ToString("0.00") : "")} on bill {Str("BillNumber")} ({Str("Status")})";
+                    item.RecordKind = "supplierBill"; item.RecordId = Id("SupplierBillId");
                     break;
                 case OperationJournal.SupplierPayment:
                     item.Reference = Num("Amount") is decimal amount ? $"Supplier payment {amount:0.00}" : "Supplier payment";

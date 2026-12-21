@@ -227,6 +227,8 @@ public class PostSupplierBill_Handler
                 // W3 slice 3: landed-cost allocation, once, frozen with the rules used.
                 PurchaseCosting.Allocate(bill, bill.Lines.OrderBy(l => l.LineNumber).ToList(),
                     await PurchaseCostingPolicy.ReadAsync(_db, tenantId, cancellationToken));
+                // W3 slice 4: supplier terms frozen on the bill.
+                await SupplierTerms.FreezeAsync(_db, bill, cancellationToken);
 
                 _db.SupplierLedgers.Add(new SupplierLedger
                 {

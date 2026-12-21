@@ -167,6 +167,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<StockCountLine> StockCountLines => Set<StockCountLine>();
     public DbSet<PlaceMinimumStock> PlaceMinimumStocks => Set<PlaceMinimumStock>();
+    // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
+    public DbSet<SupplierCashDiscount> SupplierCashDiscounts => Set<SupplierCashDiscount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -318,6 +320,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new PurchaseReturnConfiguration());
         modelBuilder.ApplyConfiguration(new PurchaseReturnLineItemConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierLedgerConfiguration());
+        modelBuilder.ApplyConfiguration(new SupplierCashDiscountConfiguration());   // W3 slice 4
 
         // C4 Phase D: Customer credit, store credit, collections
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerLedgerConfiguration());
