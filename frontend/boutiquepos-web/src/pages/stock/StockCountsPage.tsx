@@ -124,7 +124,7 @@ export default function StockCountsPage() {
       <h2 style={{ marginTop: '32px' }}>Counts</h2>
       {counts.length === 0 ? <p>No counts yet.</p> : counts.map((c) => (
         <div key={c.stockCountId} data-testid={`count-${c.countNumber}`} style={{ borderTop: '1px solid var(--rs-neutral-200)', padding: '8px 0' }}>
-          <button type="button" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 600 }}
+          <button type="button" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 600, color: 'var(--rs-neutral-900, #111827)', textAlign: 'left' }}
             onClick={() => setOpen(open === c.stockCountId ? null : c.stockCountId)}>
             {c.countNumber} · {c.placeLabel} · {STATUS_TEXT[c.status]}
           </button>

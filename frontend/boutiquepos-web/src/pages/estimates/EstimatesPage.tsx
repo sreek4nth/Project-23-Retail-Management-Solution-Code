@@ -50,7 +50,7 @@ export default function EstimatesPage() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ textAlign: 'left' }}>
-              <th>Number</th><th>Customer</th><th>Status</th><th>Copied from</th><th>Lines</th><th style={{ textAlign: 'right' }}>Total</th><th>Date</th>
+              <th>Number</th><th>Customer</th><th>Status</th><th>Copied from</th><th>Lines</th><th style={{ textAlign: 'right', paddingRight: '24px' }}>Total</th><th>Date</th>
             </tr>
           </thead>
           <tbody>
@@ -61,7 +61,7 @@ export default function EstimatesPage() {
                 <td>{ESTIMATE_STATUS_TEXT[e.status]}</td>
                 <td>{e.originEstimateNumber ?? '—'}</td>
                 <td>{e.lineCount}</td>
-                <td style={{ textAlign: 'right' }}>{inr(e.grandTotal)}</td>
+                <td style={{ textAlign: 'right', paddingRight: '24px' }}>{inr(e.grandTotal)}</td>
                 <td>{new Date(e.createdAt).toLocaleDateString('en-IN')}</td>
               </tr>
             ))}

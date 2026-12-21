@@ -19,6 +19,24 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    // W2 slice 10 (UX-03, check W2-05): pick a result by keyboard - Down / Up move, Enter picks.
+    const [active, setActive] = useState(0);
+    useEffect(() => { setActive(0); }, [results]);
+
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (results.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActive((i) => Math.min(i + 1, results.length - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive((i) => Math.max(i - 1, 0));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const item = results[Math.min(active, results.length - 1)];
+        if (item && item.quantityAvailable > 0) onSelect(item);
+      }
+    };
 
     useImperativeHandle(ref, () => ({
       focus: () => inputRef.current?.focus(),
@@ -53,6 +71,9 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
           placeholder="Search by product name, code, or SKU..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          onKeyDown={onKeyDown}
+          aria-label="Search products (Down / Up to move, Enter to add)"
+          aria-activedescendant={results.length > 0 ? `product-result-${active}` : undefined}
           data-testid="product-search-input"
           style={{
             padding: '10px 12px',
@@ -72,11 +93,17 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
         <SearchLimitNote count={results.length} />
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          {results.map((item) => (
+          {results.map((item, index) => (
             <div
               key={item.productVariantId}
+              id={`product-result-${index}`}
+              role="option"
+              aria-selected={index === active}
+              data-testid={`product-result-${item.sku}`}
               onClick={() => item.quantityAvailable > 0 && onSelect(item)}
+              onMouseEnter={() => setActive(index)}
               style={{
+                background: index === active ? 'var(--rs-primary-tint, #e0f2fe)' : undefined,
                 padding: '10px 12px',
                 borderBottom: '1px solid var(--rs-neutral-300)',
                 cursor: item.quantityAvailable > 0 ? 'pointer' : 'not-allowed',
