@@ -52,6 +52,22 @@ public static class LineUnits
     }
 
     /// <summary>
+    /// W2 slice 4b (GAP-W1-026): a later line (a return of a sale line, a receipt of a PO line) in the
+    /// unit of the original line. Uses the factor saved on the original line, never today's factor.
+    /// When the base quantity is a whole number of that unit, returns "2 TIN"; otherwise (for example
+    /// 5 LTR from a 20 LTR tin) the line stays in the base unit only (null).
+    /// </summary>
+    public static LineUnitSnapshot? FromOriginal(string? code, decimal? factor, decimal baseQuantity)
+    {
+        if (string.IsNullOrEmpty(code) || factor is not > 0m)
+            return null;
+        var units = baseQuantity / factor.Value;
+        return units == decimal.Truncate(units) && units > 0m
+            ? new LineUnitSnapshot(code, factor.Value, units)
+            : null;
+    }
+
+    /// <summary>
     /// W2 slice 4a (GAP-W1-026): a sale line typed in one of the item's units. Same exact conversion
     /// and checks as above, but billing keeps decimal base quantities (Sale lines are decimal), so a
     /// result such as 0.5 TIN = 10 LTR is allowed when the base unit allows it. The factor is taken

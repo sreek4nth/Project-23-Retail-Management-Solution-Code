@@ -4,6 +4,7 @@
 
 import type { ReturnableItem, ReturnItemInput, ReturnQuote } from '../../types/returns';
 import { lineRefund } from './returnRefund';
+import { inUnit, unitStep } from '../../services/units/unitCount';
 
 
 
@@ -73,6 +74,12 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
             {items.map((item, index) => {
               const sel = getSelected(item.saleItemId);
               const qty = sel?.returnQuantity ?? 0;
+              // W2 slice 4b: a line sold in TIN steps by one TIN and shows tins next to the base quantity.
+              const step = unitStep(item.returnableQuantity, item.saleUnitFactor);
+              const soldIn = (n: number) => {
+                const u = inUnit(n, item.saleUnitCode, item.saleUnitFactor);
+                return u ? ` (${u})` : '';
+              };
 
               return (
                 <div
@@ -86,7 +93,7 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
                   <input
                     type="checkbox"
                     checked={qty > 0}
-                    onChange={e => handleQtyChange(item, e.target.checked ? 1 : 0)}
+                    onChange={e => handleQtyChange(item, e.target.checked ? step : 0)}
                     style={{ width: '16px', height: '16px', accentColor: 'var(--rs-primary)', flexShrink: 0 }}
                   />
 
@@ -119,9 +126,12 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
 
                   {/* Qty info */}
                   <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', textAlign: 'right', flexShrink: 0, width: '112px' }}>
-                    <p style={{ margin: 0 }}>Sold: <span style={{ fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{item.soldQuantity}</span></p>
+                    <p style={{ margin: 0 }}>Sold: <span style={{ fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{item.soldQuantity}{soldIn(item.soldQuantity)}</span></p>
                     <p style={{ margin: 0 }}>Returned: <span style={{ fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{item.alreadyReturnedQuantity}</span></p>
-                    <p style={{ margin: 0 }}>Returnable: <span style={{ fontWeight: 600, color: 'var(--rs-primary)' }}>{item.returnableQuantity}</span></p>
+                    <p style={{ margin: 0 }}>Returnable: <span style={{ fontWeight: 600, color: 'var(--rs-primary)' }}>{item.returnableQuantity}{soldIn(item.returnableQuantity)}</span></p>
+                    {qty > 0 && soldIn(qty) && (
+                      <p style={{ margin: 0 }} data-testid={`return-in-unit-${item.sku}`}>Returning:{soldIn(qty)}</p>
+                    )}
                   </div>
 
                   {/* Unit price */}
@@ -132,7 +142,7 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
                   {/* Quantity spinner */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                     <button
-                      onClick={() => handleQtyChange(item, qty - 1)}
+                      onClick={() => handleQtyChange(item, qty - step)}
                       disabled={qty === 0}
                       style={{ ...qtyBtnStyle, opacity: qty === 0 ? 0.3 : 1, cursor: qty === 0 ? 'not-allowed' : 'pointer' }}
                     >−</button>
@@ -140,6 +150,7 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
                       type="number"
                       value={qty}
                       min={0}
+                      step={step}
                       max={item.returnableQuantity}
                       onChange={e => handleQtyChange(item, Number(e.target.value))}
                       style={{
@@ -148,7 +159,7 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
                       }}
                     />
                     <button
-                      onClick={() => handleQtyChange(item, qty + 1)}
+                      onClick={() => handleQtyChange(item, qty + step)}
                       disabled={qty >= item.returnableQuantity}
                       style={{ ...qtyBtnStyle, opacity: qty >= item.returnableQuantity ? 0.3 : 1, cursor: qty >= item.returnableQuantity ? 'not-allowed' : 'pointer' }}
                     >+</button>

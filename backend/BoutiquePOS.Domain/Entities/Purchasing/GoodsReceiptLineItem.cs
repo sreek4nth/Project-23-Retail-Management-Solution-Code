@@ -7,6 +7,13 @@ public class GoodsReceiptLineItem : TenantAwareEntity
     public decimal ReceivedQuantity { get; set; }
     public decimal ActualCostPrice { get; set; }
     public string? QualityRemarks { get; set; }
+
+    // W2 slice 4b (GAP-W1-026): the receipt in the unit the PO line was ordered in (for example
+    // 3 BOX), using the factor saved on the PO line. Null when the PO line is in the base unit or the
+    // received quantity is not a whole number of that unit. ReceivedQuantity stays the base quantity.
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
     public GoodsReceipt GoodsReceipt { get; set; } = null!;
     public PurchaseOrderLineItem PurchaseOrderLineItem { get; set; } = null!;
 }

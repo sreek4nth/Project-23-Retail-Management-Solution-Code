@@ -24,6 +24,13 @@ public class SaleReturnItem : TenantAwareEntity
     // C4 Phase C - disposition of the returned item. Default Resellable preserves Phase B behavior.
     public SaleReturnDisposition Disposition { get; set; } = SaleReturnDisposition.Resellable;
 
+    // W2 slice 4b (GAP-W1-026): the return in the unit the line was sold in (for example 1 TIN),
+    // using the factor saved on the sale line. Null when the line was sold in the base unit or the
+    // returned quantity is not a whole number of that unit. ReturnQuantity stays the base quantity.
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
+
     public SaleReturn SaleReturn { get; set; } = null!;
     public Billing.SaleItem OriginalSaleItem { get; set; } = null!;
 }

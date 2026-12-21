@@ -29,6 +29,10 @@ public class ReturnableItem
     public decimal ReturnableQuantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal MaxRefundableAmount { get; set; }
+    // W2 slice 4b: the unit the line was sold in (null = base unit), so the return screen can count
+    // in that unit. Quantities above stay in the base unit.
+    public string? SaleUnitCode { get; set; }
+    public decimal? SaleUnitFactor { get; set; }
 }
 
 public class GetReturnableSaleItems_Response
@@ -157,7 +161,9 @@ public class GetReturnableSaleItems_Handler
                     AlreadyReturnedQuantity = alreadyReturned,
                     ReturnableQuantity      = returnableQty,
                     UnitPrice               = i.UnitPrice,
-                    MaxRefundableAmount     = remainingValue.GetValueOrDefault(i.Id, 0m)
+                    MaxRefundableAmount     = remainingValue.GetValueOrDefault(i.Id, 0m),
+                    SaleUnitCode            = i.EnteredUnitCode,
+                    SaleUnitFactor          = i.EnteredUnitFactor
                 };
             })
             .Where(ri => ri.ReturnableQuantity > 0)   // exclude fully-returned items

@@ -20,6 +20,10 @@ public class GoodsReceiptLineItemConfiguration : IEntityTypeConfiguration<GoodsR
                .HasColumnType("numeric(18,2)");
 
         builder.Property(e => e.QualityRemarks).HasMaxLength(500);
+        // W2 slice 4b: unit of the receipt (same sizes as the PO line).
+        builder.Property(e => e.EnteredUnitCode).HasMaxLength(10);
+        builder.Property(e => e.EnteredUnitFactor).HasColumnType("numeric(18,6)");
+        builder.Property(e => e.EnteredQuantity).HasColumnType("numeric(18,3)");
 
         builder.HasIndex(e => new { e.TenantId, e.GoodsReceiptId });
         builder.HasIndex(e => new { e.TenantId, e.PurchaseOrderLineItemId });

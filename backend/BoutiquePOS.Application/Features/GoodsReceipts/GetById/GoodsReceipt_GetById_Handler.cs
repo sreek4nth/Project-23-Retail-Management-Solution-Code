@@ -17,6 +17,9 @@ public class GoodsReceipt_LineItem_Response
     public Guid ProductVariantId { get; set; }
     public string Sku { get; set; } = string.Empty;
     public decimal ReceivedQuantity { get; set; }
+    // W2 slice 4b: the receipt in the ordered unit (null = base unit).
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredQuantity { get; set; }
     public decimal ActualCostPrice { get; set; }
     public string? QualityRemarks { get; set; }
 }
@@ -73,6 +76,8 @@ public class GoodsReceipt_GetById_Handler
                 ProductVariantId        = li.PurchaseOrderLineItem.ProductVariantId,
                 Sku                     = li.PurchaseOrderLineItem.ProductVariant.Sku,
                 ReceivedQuantity        = li.ReceivedQuantity,
+                EnteredUnitCode         = li.EnteredUnitCode,
+                EnteredQuantity         = li.EnteredQuantity,
                 ActualCostPrice         = li.ActualCostPrice,
                 QualityRemarks          = li.QualityRemarks,
             }).ToList(),
