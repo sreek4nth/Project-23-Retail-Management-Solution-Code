@@ -1469,6 +1469,193 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("store_credit_ledgers", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Estimates.Estimate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CustomerPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("EstimateNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("GstTotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("OriginEstimateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginEstimateNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TaxableTotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OriginEstimateId")
+                        .HasDatabaseName("ix_estimates_origin");
+
+                    b.HasIndex("ShopId");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_estimates_tenant_created");
+
+                    b.HasIndex("TenantId", "EstimateNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estimates_tenant_number");
+
+                    b.ToTable("estimates", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Estimates.EstimateLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConvertedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConvertedSaleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("EnteredUnitCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal?>("EnteredUnitFactor")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid?>("EnteredUnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EstimateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("GstAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("GstRate")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("HsnCodeSnapshot")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("LineSubtotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("RateName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("RateSlot")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SkuSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("TaxInclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConvertedSaleId")
+                        .HasDatabaseName("ix_estimate_lines_converted_sale");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("EstimateId", "LineNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estimate_lines_estimate_line");
+
+                    b.ToTable("estimate_lines", (string)null);
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.ExternalOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4545,6 +4732,45 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Estimates.Estimate", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Estimates.Estimate", null)
+                        .WithMany()
+                        .HasForeignKey("OriginEstimateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_estimates_origin");
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_estimates_shop");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Estimates.EstimateLine", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Billing.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("ConvertedSaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_estimate_lines_sale");
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Estimates.Estimate", "Estimate")
+                        .WithMany("Lines")
+                        .HasForeignKey("EstimateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estimate_lines_variant");
+
+                    b.Navigation("Estimate");
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.ExternalOrder", b =>
                 {
                     b.HasOne("BoutiquePOS.Domain.Entities.Integrations.IntegrationProvider", "IntegrationProvider")
@@ -5170,6 +5396,11 @@ namespace BoutiquePOS.Infrastructure.Migrations
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CustomerCollection", b =>
                 {
                     b.Navigation("Allocations");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Estimates.Estimate", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.ExternalOrder", b =>

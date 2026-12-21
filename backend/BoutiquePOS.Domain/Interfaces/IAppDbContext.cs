@@ -130,6 +130,10 @@ public interface IAppDbContext
     // W1 ADM-20/OPS-21 - support access
     DbSet<SupportAccessGrant>       SupportAccessGrants      { get; }
 
+    // W2 NR-08/NR-09 - estimates
+    DbSet<BoutiquePOS.Domain.Entities.Estimates.Estimate>     Estimates     { get; }
+    DbSet<BoutiquePOS.Domain.Entities.Estimates.EstimateLine> EstimateLines { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }
     Microsoft.EntityFrameworkCore.Metadata.IModel Model { get; }
