@@ -17,6 +17,14 @@ public class SupplierBillConfiguration : IEntityTypeConfiguration<SupplierBill>
         builder.Property(x => x.GrandTotal).HasPrecision(18, 2);
         builder.Property(x => x.Remarks).HasMaxLength(1000);
         builder.Property(x => x.VoidReason).HasMaxLength(500);
+        // W3 slice 3: cost parts and allocation.
+        builder.Property(x => x.BillDiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.FreightAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.OtherChargesAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.RoundingAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.CostingPolicy).HasMaxLength(300);
+        builder.Property(x => x.CostingStatus).HasMaxLength(300);
+        builder.Property(x => x.AllocationRemainder).HasPrecision(18, 2);
         builder.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Lines).WithOne(x => x.SupplierBill).HasForeignKey(x => x.SupplierBillId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.BillNumber }).IsUnique().HasFilter("\"State\" <> 'Voided'");

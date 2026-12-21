@@ -30,6 +30,15 @@ public class SupplierBillsController : ControllerBase
         return Ok(result.Data);
     }
 
+    // W3 slice 3: costing worksheet of one bill (cost parts, frozen allocation, payable check).
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("{id:guid}/costing")]
+    public async Task<IActionResult> Costing(Guid id)
+    {
+        var result = await _mediator.Send(new GetSupplierBillCosting_Query { SupplierBillId = id });
+        return result.IsSuccess ? Ok(result.Data) : NotFound(new { error = result.Error });
+    }
+
     // C4 final run, G-05 (maintainer decision 09 Dec 2026): Owner/Manager only, enforced at the API.
     [Authorize(Policy = PolicyNames.OwnerOrManager)]
     [HttpPost]

@@ -6,6 +6,7 @@ public class PostSupplierBill_Response
     public string BillNumber { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public decimal GrandTotal { get; set; }
+    public string? CostingStatus { get; set; }   // W3 slice 3
     public List<PostSupplierBill_LineResult> Lines { get; set; } = new();
     public bool IsReplay { get; set; }   // W3 slice 2
 }

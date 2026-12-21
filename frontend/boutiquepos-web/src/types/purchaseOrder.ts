@@ -103,6 +103,7 @@ export interface PurchaseOrderReconciliationLine {
   billingOnHoldQuantity: number;
   notBilledQuantity: number;
   returnedQuantity: number;
+  freeReceivedQuantity?: number;   // W3 slice 3
   netReceivedQuantity: number;
 }
 

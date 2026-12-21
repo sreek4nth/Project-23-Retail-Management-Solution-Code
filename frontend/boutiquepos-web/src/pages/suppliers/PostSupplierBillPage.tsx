@@ -15,7 +15,7 @@
 //     (ApprovalPurpose.BillDiscrepancy), one line at a time.
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { goodsReceiptService } from '../../services/purchaseOrders/goodsReceiptService';
 import { purchaseOrderService } from '../../services/purchaseOrders/purchaseOrderService';
 import { supplierBillService } from '../../services/supplierBills/supplierBillService';
@@ -57,6 +57,11 @@ export default function PostSupplierBillPage() {
   const [billDate, setBillDate] = useState(today());
   const [remarks, setRemarks] = useState('');
   const [lines, setLines] = useState<SupplierBillFormLine[]>([]);
+  // W3 slice 3: bill-level cost parts as printed on the bill.
+  const [billDiscount, setBillDiscount] = useState('0');
+  const [freight, setFreight] = useState('0');
+  const [otherCharges, setOtherCharges] = useState('0');
+  const [rounding, setRounding] = useState('0');
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -86,6 +91,9 @@ export default function PostSupplierBillPage() {
             billedQuantity: String(li.receivedQuantity),
             billedUnitCost: String(li.actualCostPrice),
             lineTaxRatePercent: '0',
+            receivedFreeQuantity: li.freeQuantity ?? 0,
+            freeQuantity: String(li.freeQuantity ?? 0),
+            lineDiscount: '0',
           }))
         );
       } catch {
@@ -105,11 +113,15 @@ export default function PostSupplierBillPage() {
     const cost = Number(l.billedUnitCost) || 0;
     const rate = (Number(l.lineTaxRatePercent) || 0) / 100;
     const subTotal = Math.round(qty * cost * 100) / 100;
-    const taxAmount = Math.round(subTotal * rate * 100) / 100;
-    return { subTotal, taxAmount, lineTotal: subTotal + taxAmount };
+    // W3 slice 3: tax on the value after the line discount.
+    const discount = Number(l.lineDiscount) || 0;
+    const taxAmount = Math.round((subTotal - discount) * rate * 100) / 100;
+    return { subTotal, taxAmount, lineTotal: subTotal - discount + taxAmount };
   };
 
-  const grandTotal = lines.reduce((sum, l) => sum + lineTotals(l).lineTotal, 0);
+  // W3 slice 3: lines - bill discount + freight + other charges + rounding.
+  const grandTotal = lines.reduce((sum, l) => sum + lineTotals(l).lineTotal, 0)
+    - (Number(billDiscount) || 0) + (Number(freight) || 0) + (Number(otherCharges) || 0) + (Number(rounding) || 0);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -130,7 +142,15 @@ export default function PostSupplierBillPage() {
         setSubmitError(`Line for ${l.sku}: billed unit cost must be zero or greater.`);
         return;
       }
+      if (!(Number(l.freeQuantity) >= 0) || !(Number(l.lineDiscount) >= 0)) {
+        setSubmitError(`Line for ${l.sku}: free quantity and discount must be zero or more.`);
+        return;
+      }
     }
+    for (const [label, value] of [['Bill discount', billDiscount], ['Freight', freight], ['Other charges', otherCharges]] as const) {
+      if (!(Number(value) >= 0)) { setSubmitError(`${label} must be zero or more.`); return; }
+    }
+    if (!(Math.abs(Number(rounding) || 0) <= 1)) { setSubmitError('Rounding must be between -1.00 and 1.00.'); return; }
 
     setSubmitting(true);
     try {
@@ -140,6 +160,10 @@ export default function PostSupplierBillPage() {
         billNumber: billNumber.trim(),
         billDate,
         remarks: remarks.trim() || undefined,
+        billDiscountAmount: Number(billDiscount) || 0,
+        freightAmount: Number(freight) || 0,
+        otherChargesAmount: Number(otherCharges) || 0,
+        roundingAmount: Number(rounding) || 0,
         lines: lines.map((l) => {
           const { taxAmount } = lineTotals(l);
           return {
@@ -150,6 +174,8 @@ export default function PostSupplierBillPage() {
             lineTaxRate: (Number(l.lineTaxRatePercent) || 0) / 100,
             lineTaxAmount: taxAmount,
             matchedGoodsReceiptLineItemId: l.goodsReceiptLineItemId,
+            freeQuantity: Number(l.freeQuantity) || 0,
+            lineDiscountAmount: Number(l.lineDiscount) || 0,
           };
         }),
       });
@@ -205,7 +231,7 @@ export default function PostSupplierBillPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: 'var(--rs-neutral-100)' }}>
-                  {['SKU', 'Received', 'Billed Qty', 'GRN Cost', 'Billed Cost', 'Tax %', 'Line Total'].map((h) => (
+                  {['SKU', 'Received', 'Billed Qty', 'Free', 'GRN Cost', 'Billed Cost', 'Discount ₹', 'Tax %', 'Line Total'].map((h) => (
                     <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', textTransform: 'uppercase', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>
                   ))}
                 </tr>
@@ -215,17 +241,26 @@ export default function PostSupplierBillPage() {
                   const { lineTotal } = lineTotals(l);
                   const mismatched =
                     Number(l.billedQuantity) !== l.receivedQuantity ||
-                    Number(l.billedUnitCost) !== l.actualCostPrice;
+                    Number(l.billedUnitCost) !== l.actualCostPrice ||
+                    Number(l.freeQuantity) !== l.receivedFreeQuantity;
                   return (
                     <tr key={l.goodsReceiptLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: mismatched ? 'var(--rs-warning-bg)' : undefined }}>
                       <td style={{ padding: '8px 12px', fontSize: '13px', fontFamily: 'monospace', color: 'var(--rs-neutral-900)' }}>{l.sku}</td>
-                      <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{l.receivedQuantity}</td>
+                      <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
+                        {l.receivedQuantity}{l.receivedFreeQuantity > 0 ? ` + ${l.receivedFreeQuantity} free` : ''}
+                      </td>
                       <td style={{ padding: '8px 12px', width: '100px' }}>
                         <input type="number" step="0.01" min="0" value={l.billedQuantity} onChange={(e) => updateLine(i, { billedQuantity: e.target.value })} style={inputStyle} data-testid={`billed-qty-${i}`} />
+                      </td>
+                      <td style={{ padding: '8px 12px', width: '80px' }}>
+                        <input type="number" step="1" min="0" value={l.freeQuantity} onChange={(e) => updateLine(i, { freeQuantity: e.target.value })} style={inputStyle} data-testid={`free-qty-${i}`} aria-label={`Free ${l.sku}`} />
                       </td>
                       <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{currency(l.actualCostPrice)}</td>
                       <td style={{ padding: '8px 12px', width: '110px' }}>
                         <input type="number" step="0.01" min="0" value={l.billedUnitCost} onChange={(e) => updateLine(i, { billedUnitCost: e.target.value })} style={inputStyle} data-testid={`billed-cost-${i}`} />
+                      </td>
+                      <td style={{ padding: '8px 12px', width: '100px' }}>
+                        <input type="number" step="0.01" min="0" value={l.lineDiscount} onChange={(e) => updateLine(i, { lineDiscount: e.target.value })} style={inputStyle} data-testid={`line-discount-${i}`} aria-label={`Discount ${l.sku}`} />
                       </td>
                       <td style={{ padding: '8px 12px', width: '80px' }}>
                         <input type="number" step="0.01" min="0" value={l.lineTaxRatePercent} onChange={(e) => updateLine(i, { lineTaxRatePercent: e.target.value })} style={inputStyle} data-testid={`tax-rate-${i}`} />
@@ -236,6 +271,17 @@ export default function PostSupplierBillPage() {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* W3 slice 3: bill-level cost parts, kept separately on the bill. */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
+            {([['Bill discount ₹', billDiscount, setBillDiscount, 'bill-discount'], ['Freight ₹', freight, setFreight, 'freight'],
+               ['Other charges ₹', otherCharges, setOtherCharges, 'other-charges'], ['Rounding ₹ (±1)', rounding, setRounding, 'rounding']] as const).map(([label, value, set, id]) => (
+              <div key={id}>
+                <label htmlFor={id} style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', marginBottom: '4px' }}>{label}</label>
+                <input id={id} type="number" step="0.01" value={value} onChange={(e) => set(e.target.value)} style={inputStyle} />
+              </div>
+            ))}
           </div>
 
           <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
@@ -284,6 +330,12 @@ export default function PostSupplierBillPage() {
               ? 'One or more lines need manager approval before this bill posts.'
               : 'All lines matched and the bill has posted.'}
           </p>
+          {result.costingStatus && (
+            <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+              Costing: {result.costingStatus}{' '}
+              <Link to={`/supplier-bills/${result.supplierBillId}/costing`}>See costing worksheet</Link>
+            </p>
+          )}
 
           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '16px' }}>
             <thead>

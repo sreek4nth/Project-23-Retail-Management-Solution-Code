@@ -160,6 +160,9 @@ public class ApproveSupplierBillDiscrepancy_Handler
                 bill.PostedAt = DateTime.UtcNow;
                 bill.PostedByUserId = _user.UserId;
                 bill.UpdatedAt = DateTime.UtcNow;
+                // W3 slice 3: landed-cost allocation at posting, frozen with the rules used.
+                BoutiquePOS.Application.Common.Purchasing.PurchaseCosting.Allocate(bill, bill.Lines.OrderBy(l => l.LineNumber).ToList(),
+                    await BoutiquePOS.Application.Common.Purchasing.PurchaseCostingPolicy.ReadAsync(_db, bill.TenantId, cancellationToken));
 
                 _db.SupplierLedgers.Add(new SupplierLedger
                 {

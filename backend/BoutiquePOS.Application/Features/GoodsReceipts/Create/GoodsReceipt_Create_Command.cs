@@ -21,6 +21,9 @@ public class GoodsReceipt_LineItem_Dto
 {
     public Guid PurchaseOrderLineItemId { get; set; }
     public int ReceivedQuantity { get; set; }
+    // W3 slice 3: free units received with the paid units (base unit; default 0). Needs the
+    // purchase.free_goods_cost setting (DEC-04a); refused while it is not set.
+    public int FreeQuantity { get; set; }
     public decimal ActualCostPrice { get; set; }
     public string? QualityRemarks { get; set; }
 }
@@ -33,4 +36,5 @@ public static class GoodsReceiptErrors
     public const string Forbidden = "stock_forbidden";
     public const string PlaceNotFound = "place_not_found";
     public const string KeyConflict = "operation_key_conflict";
+    public const string CostingRuleMissing = "costing_rule_missing";   // W3 slice 3
 }

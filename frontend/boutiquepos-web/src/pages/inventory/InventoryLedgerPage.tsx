@@ -9,6 +9,23 @@ import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../../services/inventory/inventoryService';
 import type { LedgerEntry } from '../../types/inventory';
 
+// W3 slice 3 (GAP-W2-018): show the movement type the server stored, not "Adjustment" for all.
+const MOVEMENT_LABELS: Record<string, string> = {
+  StockEntry: 'Stock entry',
+  Adjustment: 'Adjustment',
+  Sale: 'Sale',
+  SaleReturn: 'Sale return',
+  Exchange: 'Exchange',
+  GoodsReceipt: 'Goods receipt',
+  PurchaseReturn: 'Purchase return',
+  DamagedStock: 'Damaged',
+  WriteOff: 'Write-off',
+  Reinstatement: 'Reinstated',
+  SaleVoid: 'Sale cancelled',
+};
+export const movementLabel = (type: string) => MOVEMENT_LABELS[type] ?? type;
+const isStockIn = (type: string) => ['StockEntry', 'GoodsReceipt', 'SaleReturn', 'Reinstatement', 'SaleVoid'].includes(type);
+
 export default function InventoryLedgerPage() {
   const navigate = useNavigate();
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
@@ -94,8 +111,8 @@ export default function InventoryLedgerPage() {
                       <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: 0 }}>{entry.sku}</p>
                     </td>
                     <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                      <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '500', background: entry.movementType === 'StockEntry' ? 'var(--rs-primary-tint)' : 'var(--rs-warning-bg)', color: entry.movementType === 'StockEntry' ? 'var(--rs-primary)' : 'var(--rs-warning)' }}>
-                        {entry.movementType === 'StockEntry' ? 'Stock entry' : 'Adjustment'}
+                      <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '500', background: isStockIn(entry.movementType) ? 'var(--rs-primary-tint)' : 'var(--rs-warning-bg)', color: isStockIn(entry.movementType) ? 'var(--rs-primary)' : 'var(--rs-warning)' }}>
+                        {movementLabel(entry.movementType)}
                       </span>
                     </td>
                     <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)', whiteSpace: 'nowrap' }}>{entry.quantityBefore}</td>

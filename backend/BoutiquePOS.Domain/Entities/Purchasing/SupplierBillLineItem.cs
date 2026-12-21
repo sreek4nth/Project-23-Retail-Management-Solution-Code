@@ -15,6 +15,17 @@ public class SupplierBillLineItem : TenantAwareEntity
     public decimal LineTaxAmount { get; set; }
     public decimal LineTotal { get; set; }
 
+    // W3 slice 3: free units and the line discount as printed on the bill (source values).
+    public decimal FreeQuantity { get; set; }
+    public decimal LineDiscountAmount { get; set; }
+    // W3 slice 3: landed-cost allocation frozen at posting (null when not allocated).
+    public decimal? AllocatedBillDiscount { get; set; }
+    public decimal? AllocatedCharges { get; set; }
+    public decimal? IncludedTax { get; set; }
+    public decimal? AllocatedRemainder { get; set; }
+    public decimal? LandedValue { get; set; }
+    public decimal? LandedUnitCost { get; set; }
+
     public Guid? MatchedGoodsReceiptLineItemId { get; set; }
     public SupplierBillLineMatchState MatchState { get; set; } = SupplierBillLineMatchState.Unmatched;
     public decimal? MatchedQuantity { get; set; }

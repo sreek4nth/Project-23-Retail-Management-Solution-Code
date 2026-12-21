@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Inventory;
+using BoutiquePOS.Application.Common.Purchasing;
 using BoutiquePOS.Application.Features.Inventory.StockPlaces;
 using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Entities.Inventory;
@@ -48,6 +49,18 @@ public class GoodsReceipt_Create_Handler
             return Fail("A purchase order line can be on the receipt only once.", GoodsReceiptErrors.Invalid);
         if (request.ReceivingKind.HasValue != request.ReceivingLocationId.HasValue)
             return Fail("Choose both the kind and the place receiving the goods.", GoodsReceiptErrors.Invalid);
+        if (request.LineItems.Any(l => l.FreeQuantity < 0))
+            return Fail("Free quantity cannot be below zero.", GoodsReceiptErrors.Invalid);
+
+        // W3 slice 3 (DEC-04a): free units need the free-goods costing rule; until it is set they are refused.
+        var freeGoodsRule = PurchaseCostingPolicy.NotSet;
+        if (request.LineItems.Any(l => l.FreeQuantity > 0))
+        {
+            freeGoodsRule = (await PurchaseCostingPolicy.ReadAsync(_db, tenantId, cancellationToken)).FreeGoods;
+            if (freeGoodsRule == PurchaseCostingPolicy.NotSet)
+                return Fail("Free goods cannot be received until the costing rule for free goods (purchase.free_goods_cost, DEC-04a) is set.",
+                    GoodsReceiptErrors.CostingRuleMissing);
+        }
 
         // W3 slice 1 (GAP-W2-009): receiving place. In a group with shops the goods go to the chosen
         // shop or godown (default: the main place) and the user needs ManageStock in the shop that
@@ -164,6 +177,7 @@ public class GoodsReceipt_Create_Handler
                 GoodsReceiptId          = goodsReceipt.Id,
                 PurchaseOrderLineItemId = poLine.Id,
                 ReceivedQuantity        = requestedLine.ReceivedQuantity,
+                FreeQuantity            = requestedLine.FreeQuantity,
                 ActualCostPrice         = requestedLine.ActualCostPrice,
                 QualityRemarks          = requestedLine.QualityRemarks?.Trim(),
                 CreatedAt               = DateTime.UtcNow,
@@ -176,6 +190,13 @@ public class GoodsReceipt_Create_Handler
             grLine.EnteredQuantity   = receivedUnit?.EnteredQuantity;
             goodsReceipt.LineItems.Add(grLine);
             _db.GoodsReceiptLineItems.Add(grLine);
+
+            // W3 slice 3: paid + free units enter stock; the value added is the paid value only.
+            // spread: one cost layer, paid value over all units; zero_cost: free units in their own zero-cost layer.
+            var paid = (decimal)requestedLine.ReceivedQuantity;
+            var free = (decimal)requestedLine.FreeQuantity;
+            var units = paid + free;
+            var valueIn = paid * requestedLine.ActualCostPrice;
 
             // Post to inventory (same mechanism StockEntry uses)
             var stock = await _db.InventoryStocks
@@ -191,10 +212,10 @@ public class GoodsReceipt_Create_Handler
                 {
                     TenantId         = tenantId,
                     ProductVariantId = poLine.ProductVariantId,
-                    QuantityOnHand   = requestedLine.ReceivedQuantity,
+                    QuantityOnHand   = units,
                     // C4 - costing: first receipt for this variant, weighted average = receipt cost
-                    AverageCost      = requestedLine.ActualCostPrice,
-                    TotalCostValue   = requestedLine.ReceivedQuantity * requestedLine.ActualCostPrice,
+                    AverageCost      = units > 0 ? valueIn / units : requestedLine.ActualCostPrice,
+                    TotalCostValue   = valueIn,
                     LastUpdatedAt    = DateTime.UtcNow,
                     CreatedAt        = DateTime.UtcNow,
                 };
@@ -207,9 +228,8 @@ public class GoodsReceipt_Create_Handler
                 // C4 - moving weighted average: newAvg = (oldQty*oldAvg + newQty*newCost)/(oldQty+newQty)
                 // existing AverageCost is NULL on rows backfilled before cost tracking - treat as 0
                 var oldAvg = stock.AverageCost ?? 0m;
-                var newTotalQty   = stock.QuantityOnHand + requestedLine.ReceivedQuantity;
-                var newTotalValue = (stock.QuantityOnHand * oldAvg)
-                                  + (requestedLine.ReceivedQuantity * requestedLine.ActualCostPrice);
+                var newTotalQty   = stock.QuantityOnHand + units;
+                var newTotalValue = (stock.QuantityOnHand * oldAvg) + valueIn;
 
                 stock.AverageCost    = newTotalQty > 0 ? newTotalValue / newTotalQty : 0m;
                 stock.TotalCostValue = newTotalValue;
@@ -219,18 +239,32 @@ public class GoodsReceipt_Create_Handler
             }
 
             // C4 - record one cost layer per receipt line (source of truth for historical valuation)
+            var spread = free > 0 && freeGoodsRule == "spread";
             _db.StockCostLayers.Add(new StockCostLayer
             {
                 TenantId          = tenantId,
                 ProductVariantId  = poLine.ProductVariantId,
-                RemainingQuantity = requestedLine.ReceivedQuantity,
-                UnitCost          = requestedLine.ActualCostPrice,
+                RemainingQuantity = spread ? units : paid,
+                UnitCost          = spread ? Math.Round(valueIn / units, 4, MidpointRounding.AwayFromZero) : requestedLine.ActualCostPrice,
                 ReceivedAt        = DateTime.UtcNow,
                 ReferenceType     = CostLayerReferenceType.GoodsReceipt,
                 ReferenceId       = grLine.Id,
                 IsEstimated       = false,
                 CreatedAt         = DateTime.UtcNow,
             });
+            if (free > 0 && !spread)
+                _db.StockCostLayers.Add(new StockCostLayer
+                {
+                    TenantId          = tenantId,
+                    ProductVariantId  = poLine.ProductVariantId,
+                    RemainingQuantity = free,
+                    UnitCost          = 0m,
+                    ReceivedAt        = DateTime.UtcNow,
+                    ReferenceType     = CostLayerReferenceType.GoodsReceipt,
+                    ReferenceId       = grLine.Id,
+                    IsEstimated       = false,
+                    CreatedAt         = DateTime.UtcNow,
+                });
 
             _db.InventoryLedger.Add(new InventoryLedger
             {
@@ -239,12 +273,14 @@ public class GoodsReceipt_Create_Handler
                 MovementType     = MovementType.GoodsReceipt,
                 ReferenceId      = grLine.Id,
                 QuantityBefore   = quantityBefore,
-                QuantityChange   = requestedLine.ReceivedQuantity,
-                QuantityAfter    = quantityBefore + requestedLine.ReceivedQuantity,
-                // C4 - cost fields for this movement
-                UnitCost         = requestedLine.ActualCostPrice,
-                CostDelta        = requestedLine.ReceivedQuantity * requestedLine.ActualCostPrice,
-                Reason           = $"Goods receipt {receiptNumber} against {po.PoNumber}",
+                QuantityChange   = units,
+                QuantityAfter    = quantityBefore + units,
+                // C4 - cost fields for this movement (W3 slice 3: free units add quantity, not value)
+                UnitCost         = units > 0 ? Math.Round(valueIn / units, 4, MidpointRounding.AwayFromZero) : requestedLine.ActualCostPrice,
+                CostDelta        = valueIn,
+                Reason           = free > 0
+                    ? $"Goods receipt {receiptNumber} against {po.PoNumber} ({paid:0.###} paid + {free:0.###} free)"
+                    : $"Goods receipt {receiptNumber} against {po.PoNumber}",
                 OccurredAt       = DateTime.UtcNow,
                 CreatedAt        = DateTime.UtcNow,
             });
@@ -254,6 +290,7 @@ public class GoodsReceipt_Create_Handler
                 PurchaseOrderLineItemId = poLine.Id,
                 ProductVariantId        = poLine.ProductVariantId,
                 ReceivedQuantity        = requestedLine.ReceivedQuantity,
+                FreeQuantity            = requestedLine.FreeQuantity,
                 ActualCostPrice         = requestedLine.ActualCostPrice,
                 UpdatedQuantityOnHand   = (int)stock.QuantityOnHand,
             });
@@ -342,7 +379,8 @@ public class GoodsReceipt_Create_Handler
           .Append(r.ReceivingKind?.ToString() ?? "-").Append(':').Append(r.ReceivingLocationId?.ToString("D") ?? "-").Append('|');
         foreach (var l in r.LineItems.OrderBy(l => l.PurchaseOrderLineItemId))
             sb.Append(l.PurchaseOrderLineItemId.ToString("D")).Append('=')
-              .Append(l.ReceivedQuantity.ToString(CultureInfo.InvariantCulture)).Append('@')
+              .Append(l.ReceivedQuantity.ToString(CultureInfo.InvariantCulture)).Append('+')
+              .Append(l.FreeQuantity.ToString(CultureInfo.InvariantCulture)).Append('@')
               .Append(l.ActualCostPrice.ToString("0.####", CultureInfo.InvariantCulture)).Append('#')
               .Append(JsonSerializer.Serialize(l.QualityRemarks?.Trim())).Append('|');
         sb.Append("remarks=").Append(JsonSerializer.Serialize(r.Remarks?.Trim()));

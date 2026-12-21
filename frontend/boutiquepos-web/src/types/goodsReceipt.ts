@@ -5,6 +5,7 @@ import type { PurchaseOrderStatus } from './purchaseOrder';
 export interface GoodsReceiptLineItemInput {
   purchaseOrderLineItemId: string;
   receivedQuantity: number;
+  freeQuantity?: number;   // W3 slice 3: free units (needs the free-goods costing rule)
   actualCostPrice: number;
   qualityRemarks?: string;
 }
@@ -64,6 +65,7 @@ export interface GoodsReceiptLineItemDetail {
   productVariantId: string;
   sku: string;
   receivedQuantity: number;
+  freeQuantity?: number;   // W3 slice 3
   actualCostPrice: number;
   qualityRemarks?: string;
 }

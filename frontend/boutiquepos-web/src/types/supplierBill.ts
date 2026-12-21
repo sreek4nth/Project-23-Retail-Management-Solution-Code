@@ -11,6 +11,9 @@ export interface PostSupplierBillLineInput {
   lineTaxRate: number;
   lineTaxAmount: number;
   matchedGoodsReceiptLineItemId?: string;
+  // W3 slice 3: as printed on the bill
+  freeQuantity?: number;
+  lineDiscountAmount?: number;
 }
 
 export interface PostSupplierBillInput {
@@ -19,6 +22,11 @@ export interface PostSupplierBillInput {
   billNumber: string;
   billDate: string; // yyyy-MM-dd
   remarks?: string;
+  // W3 slice 3: bill-level cost parts as printed on the bill
+  billDiscountAmount?: number;
+  freightAmount?: number;
+  otherChargesAmount?: number;
+  roundingAmount?: number;
   lines: PostSupplierBillLineInput[];
 }
 
@@ -45,6 +53,7 @@ export interface PostSupplierBillResult {
   billNumber: string;
   state: SupplierBillState;
   grandTotal: number;
+  costingStatus?: string | null;   // W3 slice 3
   lines: PostSupplierBillLineResult[];
 }
 
@@ -74,6 +83,54 @@ export interface SupplierBillFormLine {
   billedQuantity: string; // kept as string for controlled input
   billedUnitCost: string;
   lineTaxRatePercent: string; // entered as a percentage, e.g. "5" for 5%
+  // W3 slice 3
+  receivedFreeQuantity: number;
+  freeQuantity: string;
+  lineDiscount: string;
+}
+
+// W3 slice 3: costing worksheet of a bill (GET /api/supplier-bills/:id/costing).
+export interface SupplierBillCostingLine {
+  lineNumber: number;
+  productVariantId: string;
+  sku: string;
+  productName: string;
+  billedQuantity: number;
+  freeQuantity: number;
+  billedUnitCost: number;
+  lineSubTotal: number;
+  lineDiscountAmount: number;
+  lineTaxRatePercent: number;
+  lineTaxAmount: number;
+  lineTotal: number;
+  allocatedBillDiscount?: number | null;
+  allocatedCharges?: number | null;
+  includedTax?: number | null;
+  allocatedRemainder?: number | null;
+  landedValue?: number | null;
+  landedUnitCost?: number | null;
+}
+
+export interface SupplierBillCosting {
+  supplierBillId: string;
+  billNumber: string;
+  supplierName: string;
+  billDate: string;
+  state: string;
+  subTotal: number;
+  taxTotal: number;
+  billDiscountAmount: number;
+  freightAmount: number;
+  otherChargesAmount: number;
+  roundingAmount: number;
+  grandTotal: number;
+  costingPolicy?: string | null;
+  costingStatus?: string | null;
+  allocationRemainder?: number | null;
+  isAllocated: boolean;
+  reconciledTotal?: number | null;
+  difference?: number | null;
+  lines: SupplierBillCostingLine[];
 }
 
 // ─── Supplier bill list (GET /api/supplier-bills?supplierId=) — G-08 ─────────

@@ -176,7 +176,7 @@ public class PostPurchaseReturn_Handler
                         .FirstOrDefaultAsync(cancellationToken);
                     var info = locked is null ? null : await _db.GoodsReceiptLineItems
                         .Where(g => g.Id == grLineId)
-                        .Select(g => new { g.GoodsReceiptId, g.ReceivedQuantity, g.GoodsReceipt.PurchaseOrder.SupplierId, g.PurchaseOrderLineItem.ProductVariantId })
+                        .Select(g => new { g.GoodsReceiptId, ReceivedQuantity = g.ReceivedQuantity + g.FreeQuantity, g.GoodsReceipt.PurchaseOrder.SupplierId, g.PurchaseOrderLineItem.ProductVariantId })
                         .FirstOrDefaultAsync(cancellationToken);
                     if (info is null)
                     {

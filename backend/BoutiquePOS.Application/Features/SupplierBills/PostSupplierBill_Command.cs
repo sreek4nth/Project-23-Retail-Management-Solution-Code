@@ -13,6 +13,11 @@ public class PostSupplierBill_Command : IRequest<Result<PostSupplierBill_Respons
     public string BillNumber { get; set; } = string.Empty;
     public DateOnly BillDate { get; set; }
     public string? Remarks { get; set; }
+    // W3 slice 3 (NR-12, NR-17): bill-level cost parts as printed on the bill (default 0).
+    public decimal BillDiscountAmount { get; set; }
+    public decimal FreightAmount { get; set; }
+    public decimal OtherChargesAmount { get; set; }
+    public decimal RoundingAmount { get; set; }
     public List<PostSupplierBill_LineInput> Lines { get; set; } = new();
 }
 
@@ -24,5 +29,8 @@ public class PostSupplierBill_LineInput
     public decimal BilledUnitCost { get; set; }
     public decimal LineTaxRate { get; set; }
     public decimal LineTaxAmount { get; set; }
+    // W3 slice 3: free units and line discount as printed on the bill (default 0).
+    public decimal FreeQuantity { get; set; }
+    public decimal LineDiscountAmount { get; set; }
     public Guid? MatchedGoodsReceiptLineItemId { get; set; }
 }

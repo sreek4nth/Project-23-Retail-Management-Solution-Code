@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Purchasing;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -36,6 +37,15 @@ public class PostSupplierBill_Handler
         var key = request.OperationKey?.Trim();
         if (key is { Length: > 64 })
             return Result<PostSupplierBill_Response>.Failure("The Idempotency-Key can be up to 64 characters.");
+
+        // W3 slice 3: cost parts are checked here too (direct handler calls skip the validator).
+        static bool Money(decimal v) => v >= 0m && decimal.Round(v, 2) == v;
+        if (!Money(request.BillDiscountAmount) || !Money(request.FreightAmount) || !Money(request.OtherChargesAmount)
+            || request.RoundingAmount < -1m || request.RoundingAmount > 1m || decimal.Round(request.RoundingAmount, 2) != request.RoundingAmount)
+            return Result<PostSupplierBill_Response>.Failure("Discount, freight and other charges must be zero or more and rounding between -1.00 and 1.00 (2 decimals).");
+        if (request.Lines.Any(l => l.FreeQuantity < 0m || !Money(l.LineDiscountAmount)
+                                   || l.LineDiscountAmount > Math.Round(l.BilledQuantity * l.BilledUnitCost, 2, MidpointRounding.AwayFromZero)))
+            return Result<PostSupplierBill_Response>.Failure("Free quantity must be zero or more, and a line discount cannot be more than the line value.");
 
         var supplier = await _db.Suppliers
             .FirstOrDefaultAsync(s => s.Id == request.SupplierId && s.TenantId == tenantId, cancellationToken);
@@ -92,6 +102,10 @@ public class PostSupplierBill_Handler
             ReceivedDate = DateTime.UtcNow,
             State = SupplierBillState.Draft,
             Remarks = request.Remarks?.Trim(),
+            BillDiscountAmount = request.BillDiscountAmount,
+            FreightAmount = request.FreightAmount,
+            OtherChargesAmount = request.OtherChargesAmount,
+            RoundingAmount = request.RoundingAmount,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -104,7 +118,8 @@ public class PostSupplierBill_Handler
             foreach (var input in request.Lines.OrderBy(l => l.LineNumber))
             {
                 var lineSubTotal = Math.Round(input.BilledQuantity * input.BilledUnitCost, 2, MidpointRounding.AwayFromZero);
-                subTotal += lineSubTotal;
+                // W3 slice 3: sub-total is after line discounts (before tax and bill-level parts).
+                subTotal += lineSubTotal - input.LineDiscountAmount;
                 taxTotal += input.LineTaxAmount;
 
                 var billLine = new SupplierBillLineItem
@@ -118,7 +133,9 @@ public class PostSupplierBill_Handler
                     LineSubTotal = lineSubTotal,
                     LineTaxRate = input.LineTaxRate,
                     LineTaxAmount = input.LineTaxAmount,
-                    LineTotal = lineSubTotal + input.LineTaxAmount,
+                    LineTotal = lineSubTotal - input.LineDiscountAmount + input.LineTaxAmount,
+                    FreeQuantity = input.FreeQuantity,
+                    LineDiscountAmount = input.LineDiscountAmount,
                     MatchState = SupplierBillLineMatchState.Unmatched,
                     CreatedAt = DateTime.UtcNow,
                 };
@@ -160,7 +177,8 @@ public class PostSupplierBill_Handler
                     billLine.VarianceQuantity = varQty;
                     billLine.VarianceUnitCost = varCost;
 
-                    if (varQty == 0m && varCost == 0m)
+                    // W3 slice 3: free units on the bill must match the free units received.
+                    if (varQty == 0m && varCost == 0m && input.FreeQuantity == grLine.FreeQuantity)
                     {
                         billLine.MatchState = SupplierBillLineMatchState.Matched;
                     }
@@ -192,7 +210,10 @@ public class PostSupplierBill_Handler
 
             bill.SubTotal = subTotal;
             bill.TaxTotal = taxTotal;
-            bill.GrandTotal = subTotal + taxTotal;
+            // W3 slice 3: lines (value - line discount + tax) - bill discount + freight + other + rounding.
+            bill.GrandTotal = PurchaseCosting.GrandTotal(bill, bill.Lines);
+            if (bill.GrandTotal < 0m)
+                return Result<PostSupplierBill_Response>.Failure("The bill total cannot be below zero.");
 
             if (anyDiscrepancy)
             {
@@ -203,6 +224,9 @@ public class PostSupplierBill_Handler
                 bill.State = SupplierBillState.Posted;
                 bill.PostedAt = DateTime.UtcNow;
                 bill.PostedByUserId = _user.UserId;
+                // W3 slice 3: landed-cost allocation, once, frozen with the rules used.
+                PurchaseCosting.Allocate(bill, bill.Lines.OrderBy(l => l.LineNumber).ToList(),
+                    await PurchaseCostingPolicy.ReadAsync(_db, tenantId, cancellationToken));
 
                 _db.SupplierLedgers.Add(new SupplierLedger
                 {
@@ -234,6 +258,7 @@ public class PostSupplierBill_Handler
             BillNumber = bill.BillNumber,
             State = bill.State.ToString(),
             GrandTotal = bill.GrandTotal,
+            CostingStatus = bill.CostingStatus,
             Lines = responseLines,
         };
         if (!string.IsNullOrEmpty(key))
@@ -257,7 +282,13 @@ public class PostSupplierBill_Handler
               .Append(l.BilledUnitCost.ToString("0.####", CultureInfo.InvariantCulture)).Append('t')
               .Append(l.LineTaxRate.ToString("0.####", CultureInfo.InvariantCulture)).Append('/')
               .Append(l.LineTaxAmount.ToString("0.####", CultureInfo.InvariantCulture)).Append('g')
-              .Append(l.MatchedGoodsReceiptLineItemId?.ToString("D") ?? "-").Append('|');
+              .Append(l.MatchedGoodsReceiptLineItemId?.ToString("D") ?? "-").Append('f')
+              .Append(l.FreeQuantity.ToString("0.###", CultureInfo.InvariantCulture)).Append('d')
+              .Append(l.LineDiscountAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('|');
+        sb.Append("parts=").Append(r.BillDiscountAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.FreightAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.OtherChargesAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.RoundingAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('|');
         sb.Append("remarks=").Append(JsonSerializer.Serialize(r.Remarks?.Trim()));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }

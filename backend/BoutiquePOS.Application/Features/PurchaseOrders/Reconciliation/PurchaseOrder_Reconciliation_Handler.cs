@@ -36,7 +36,9 @@ public class PurchaseOrder_Reconciliation_Line
     public decimal NotBilledQuantity { get; set; }
     /// <summary>Quantity on posted purchase returns against this line's receipts.</summary>
     public decimal ReturnedQuantity { get; set; }
-    /// <summary>Received minus returned: what this order added to stock.</summary>
+    /// <summary>W3 slice 3: free units received on this line (not counted against the order).</summary>
+    public decimal FreeReceivedQuantity { get; set; }
+    /// <summary>Received (paid + free) minus returned: what this order added to stock.</summary>
     public decimal NetReceivedQuantity { get; set; }
 }
 
@@ -114,7 +116,8 @@ public class PurchaseOrder_Reconciliation_Handler
                 BillingOnHoldQuantity   = onHoldQty,
                 NotBilledQuantity       = receivedQty - billedQty,
                 ReturnedQuantity        = returnedQty,
-                NetReceivedQuantity     = receivedQty - returnedQty,
+                FreeReceivedQuantity    = receipts.Sum(r => r.FreeQuantity),
+                NetReceivedQuantity     = receivedQty + receipts.Sum(r => r.FreeQuantity) - returnedQty,
                 PurchaseOrderLineItemId = li.Id,
                 ProductVariantId        = li.ProductVariantId,
                 Sku                     = li.ProductVariant.Sku,

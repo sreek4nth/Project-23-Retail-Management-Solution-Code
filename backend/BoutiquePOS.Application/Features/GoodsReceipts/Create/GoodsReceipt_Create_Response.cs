@@ -7,6 +7,7 @@ public class GoodsReceipt_LineResult_Dto
     public Guid PurchaseOrderLineItemId { get; set; }
     public Guid ProductVariantId { get; set; }
     public int ReceivedQuantity { get; set; }
+    public int FreeQuantity { get; set; }   // W3 slice 3
     public decimal ActualCostPrice { get; set; }
     public int UpdatedQuantityOnHand { get; set; }
 }
