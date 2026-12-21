@@ -57,6 +57,8 @@ public class EstimateLineResponse
     public decimal GstAmount { get; set; }
     public decimal LineTotal { get; set; }
     public Guid? ConvertedSaleId { get; set; }
+    // W2 slice 6b: invoice number of the bill this line went to (filled when viewing one estimate).
+    public string? ConvertedInvoiceNumber { get; set; }
 }
 
 public class EstimateResponse
@@ -437,7 +439,19 @@ public class GetEstimate_Handler : IRequestHandler<GetEstimate_Query, Result<Est
             .FirstOrDefaultAsync(x => x.Id == request.EstimateId && x.TenantId == tenantId, ct);
         if (e is null || !await ShopScopeService.CanViewRecordAsync(_db, tenantId, _user.UserId, _user.Role, e.ShopId, ct))
             return Result<EstimateResponse>.Failure("Estimate not found.", EstimateErrors.NotFound);
-        return Result<EstimateResponse>.Success(EstimateResponse.From(e));
+        var response = EstimateResponse.From(e);
+
+        // W2 slice 6b: which invoice each converted line went to.
+        var saleIds = e.Lines.Where(l => l.ConvertedSaleId != null).Select(l => l.ConvertedSaleId!.Value).Distinct().ToList();
+        if (saleIds.Count > 0)
+        {
+            var numbers = await _db.Invoices.AsNoTracking()
+                .Where(i => i.TenantId == tenantId && saleIds.Contains(i.SaleId))
+                .ToDictionaryAsync(i => i.SaleId, i => i.InvoiceNumber, ct);
+            foreach (var l in response.Lines.Where(l => l.ConvertedSaleId != null))
+                l.ConvertedInvoiceNumber = numbers.GetValueOrDefault(l.ConvertedSaleId!.Value);
+        }
+        return Result<EstimateResponse>.Success(response);
     }
 }
 

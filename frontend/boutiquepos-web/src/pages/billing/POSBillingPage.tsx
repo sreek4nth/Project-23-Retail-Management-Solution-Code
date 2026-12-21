@@ -37,6 +37,7 @@ import type { ProductSearchPanelHandle } from '../../components/billing/ProductS
 import { useKeyboardShortcuts, type ShortcutMap } from '../../hooks/useKeyboardShortcuts';
 import { productSearchService } from '../../services/billing/productSearchService';
 import type { VariantUnit } from '../../types/units';
+import { takeFromEstimate, toCartItem } from '../../services/estimates/estimateToBill';
 
 export default function POSBillingPage() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -94,6 +95,34 @@ export default function POSBillingPage() {
   const isManagerOrOwner = user?.role === 'BoutiqueOwner' || user?.role === 'StoreManager' || user?.role === 'SuperAdmin';
   const canChooseRate = isManagerOrOwner || cashierMayChooseRate;
 
+  // W2 slice 6b (NR-09): lines sent from an estimate are loaded once into an empty bill. Each item
+  // is found again by SKU for its stock; a missing item is reported, not added.
+  const [estimateNote, setEstimateNote] = useState<string | null>(null);
+  useEffect(() => {
+    const handoff = takeFromEstimate();
+    if (!handoff) return;
+    let cancelled = false;
+    void (async () => {
+      const items: CartItem[] = [];
+      const missing: string[] = [];
+      for (const line of handoff.lines) {
+        try {
+          const { data } = await productSearchService.findByCode(line.sku);
+          const stock = data.find((d) => d.productVariantId === line.productVariantId);
+          if (stock) items.push(toCartItem(line, handoff.estimateNumber, stock));
+          else missing.push(line.sku);
+        } catch {
+          missing.push(line.sku);
+        }
+      }
+      if (cancelled) return;
+      setCartItems(items);
+      setEstimateNote(`Billing ${items.length} line(s) of estimate ${handoff.estimateNumber}.`
+        + (missing.length > 0 ? ` Not found for sale: ${missing.join(', ')}.` : ''));
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => {
     settingsService.getEffective({ id: 'company', label: 'Company', level: 'Group', scopeId: '' })
       .then(({ data }) => {
@@ -139,6 +168,7 @@ export default function POSBillingPage() {
       if (existing) {
         return prev.map((c) => {
           if (c.productVariantId !== item.productVariantId) return c;
+          if (c.estimateLineId) return c; // W2 slice 6b: estimate lines keep the estimate's quantity
           // W2 slice 4a: a line in another unit grows by one of that unit.
           if (c.unitId && c.unitFactor) {
             const entered = (c.enteredQuantity ?? 1) + 1;
@@ -307,6 +337,7 @@ export default function POSBillingPage() {
 
   const resetForNextSale = () => {
     setCartItems([]);
+    setEstimateNote(null);
     setInvoiceDiscountType(undefined);
     setInvoiceDiscountValue(undefined);
     setPaymentSplits([]);
@@ -528,6 +559,7 @@ export default function POSBillingPage() {
           rateSlot: c.rateSlot, // W1 slice 7c: the server prices the line from this rate
           unitId: c.unitId, // W2 slice 4a: the server converts enteredQuantity of this unit
           enteredQuantity: c.unitId ? c.enteredQuantity : undefined,
+          estimateLineId: c.estimateLineId, // W2 slice 6b: server checks and marks the estimate line
         })),
         invoiceDiscountType,
         invoiceDiscountValue,
@@ -621,6 +653,9 @@ export default function POSBillingPage() {
   return (
     <div style={{ padding: '24px' }}>
       <ShiftStatusBanner refreshKey={shiftCheck} />
+      {estimateNote && (
+        <p role="status" data-testid="pos-estimate-note" style={{ fontSize: '13px', margin: '8px 0' }}>{estimateNote}</p>
+      )}
       {repriceMessage && (
         <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-danger)', background: '#fff5f5' }}>
           <div style={{ fontSize: '13px', color: 'var(--rs-danger)', fontWeight: 600, marginBottom: '8px' }}>{repriceMessage}</div>

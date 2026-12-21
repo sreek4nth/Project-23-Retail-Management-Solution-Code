@@ -63,4 +63,13 @@ describe('BillingCartPanel rates', () => {
     await show({ ...base, rates: [] }, () => {});
     expect(box.querySelector('#rate-v1')).toBeNull();
   });
+
+  // W2 slice 6b (NR-09): a line from an estimate keeps its quantity, rate and price.
+  it('locks quantity, rate and price on a line from an estimate', async () => {
+    await show({ ...base, rateSlot: 2, rateUnitPrice: 90, rateName: 'Wholesale', estimateLineId: 'l1', estimateNumber: 'EST/26-27/0002' }, () => {});
+    expect(box.querySelector('#rate-v1')).toBeNull();
+    expect(box.querySelector('#price-v1')).toBeNull();
+    expect(box.querySelector<HTMLInputElement>('input[aria-label="Quantity"]')!.disabled).toBe(true);
+    expect(box.querySelector('[data-testid="estimate-note-v1"]')!.textContent).toContain('from estimate EST/26-27/0002');
+  });
 });

@@ -24,10 +24,11 @@ const original: Estimate = {
 
 const update = vi.fn();
 const clone = vi.fn();
+let current: Estimate = original;
 vi.mock('../../services/estimates/estimatesService', () => ({
   ESTIMATE_STATUS_TEXT: { Draft: 'Draft', PartlyConverted: 'Partly converted', Converted: 'Converted', Cancelled: 'Cancelled' },
   estimatesService: {
-    get: () => Promise.resolve({ data: original }),
+    get: () => Promise.resolve({ data: current }),
     update: (...a: unknown[]) => update(...a),
     clone: (...a: unknown[]) => clone(...a),
     create: vi.fn(), cancel: vi.fn(), list: vi.fn(),
@@ -41,12 +42,15 @@ vi.mock('../../components/catalog/ItemUnitSelect', () => ({ default: () => null 
 
 let root: Root;
 let box: HTMLDivElement;
-beforeEach(() => { update.mockReset(); clone.mockReset(); box = document.createElement('div'); root = createRoot(box); });
+beforeEach(() => { current = original; sessionStorage.clear(); update.mockReset(); clone.mockReset(); box = document.createElement('div'); root = createRoot(box); });
 afterEach(() => act(() => root.unmount()));
 
 async function open() {
   await act(async () => {
-    root.render(<MemoryRouter initialEntries={['/estimates/e2']}><Routes><Route path="/estimates/:id" element={<EstimateEditorPage />} /></Routes></MemoryRouter>);
+    root.render(<MemoryRouter initialEntries={['/estimates/e2']}><Routes>
+      <Route path="/estimates/:id" element={<EstimateEditorPage />} />
+      <Route path="/billing/pos" element={<p>POS screen</p>} />
+    </Routes></MemoryRouter>);
   });
 }
 const button = (text: string) => Array.from(box.querySelectorAll('button')).find((b) => b.textContent === text)!;
@@ -78,6 +82,24 @@ describe('EstimateEditorPage (W2 slice 6a)', () => {
     await act(async () => button('Copy').click());
     expect(clone).toHaveBeenCalledWith('e2');
     expect(box.textContent).toContain('Copied to EST/26-27/0003. The original EST/26-27/0002 is unchanged.');
+  });
+
+  // W2 slice 6b (NR-09): only open lines can be ticked; billed lines show their invoice.
+  it('sends only the ticked open lines to billing and shows billed lines', async () => {
+    current = { ...original, status: 'PartlyConverted', lines: [
+      { ...original.lines[0], convertedSaleId: 's1', convertedInvoiceNumber: 'INV/26-27/0009' },
+      original.lines[1],
+    ] };
+    await open();
+    expect(box.querySelector('[data-testid="billed-EMU-WHT"]')!.textContent).toBe('Billed: INV/26-27/0009');
+    expect(box.querySelector('[aria-label="Bill EMU-WHT"]')).toBeNull();
+    expect(button('Bill selected lines (0)').disabled).toBe(true);
+    await act(async () => box.querySelector<HTMLInputElement>('[aria-label="Bill BRUSH-4"]')!.click());
+    await act(async () => button('Bill selected lines (1)').click());
+    const handoff = JSON.parse(sessionStorage.getItem('p23.estimateToBill')!);
+    expect(handoff.estimateNumber).toBe('EST/26-27/0002');
+    expect(handoff.lines.map((l: { lineId: string }) => l.lineId)).toEqual(['l2']);
+    expect(box.textContent).toContain('POS screen');
   });
 
   it('a saved line goes back to the same request', () => {

@@ -39,6 +39,11 @@ public class CompleteSaleLineInput
     // exactly; Quantity must then be the base quantity (2 TIN -> 40). Null = base unit, as before.
     public Guid? UnitId { get; set; }
     public decimal? EnteredQuantity { get; set; }
+
+    // W2 slice 6b (NR-09, DEC-02 default): this line converts an estimate line. Quantity, unit and
+    // rate must be the estimate's; the line is priced at the estimate's saved price. Each estimate
+    // line converts at most once.
+    public Guid? EstimateLineId { get; set; }
 }
 
 public class CompleteSalePaymentInput
@@ -279,7 +284,7 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         // W2 slice 4a (GAP-W1-026): lines typed in another unit are converted on the server; the
         // base quantity sent must match, so prices, stock, approvals and replay all use one value.
         var lineUnits = new Dictionary<Guid, BoutiquePOS.Application.Features.Units.LineUnitSnapshot>();
-        foreach (var item in request.Items.Where(i => i.UnitId.HasValue))
+        foreach (var item in request.Items.Where(i => i.UnitId.HasValue && !i.EstimateLineId.HasValue))
         {
             var (baseQuantity, snapshot, unitError) = await BoutiquePOS.Application.Features.Units.LineUnits.ResolveForSaleAsync(
                 _context, tenantId, item.ProductVariantId, item.UnitId!.Value, item.EnteredQuantity, cancellationToken);
@@ -328,7 +333,8 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         // or the catalogue SellingPrice when no rate is chosen. The price comes from the database only.
         var listPrices = request.Items.ToDictionary(i => i.ProductVariantId, i => variantMap[i.ProductVariantId].SellingPrice);
         var rateNames = new Dictionary<Guid, string>();
-        var rateLines = request.Items.Where(i => i.RateSlot.HasValue).ToList();
+        // W2 slice 6b: estimate lines keep the rate the estimate was priced with (checked below).
+        var rateLines = request.Items.Where(i => i.RateSlot.HasValue && !i.EstimateLineId.HasValue).ToList();
         if (rateLines.Count > 0)
         {
             if (!RoleNames.IsManagerOrAbove(_currentUserContext.Role)
@@ -351,6 +357,61 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                         $"{variant.Product.Name} ({variant.Sku}) has no {name}.", "rate_not_set");
                 listPrices[item.ProductVariantId] = rate.Price;
                 rateNames[item.ProductVariantId] = name;
+            }
+        }
+
+        // W2 slice 6b (NR-09; check W2-01): converting estimate lines. The lines are locked in a fixed
+        // order for this transaction, so two tills cannot convert the same line; a converted line,
+        // a closed estimate or a line that differs from the estimate is refused. The bill line takes
+        // the estimate's saved price, rate and unit (factor as saved), even if they changed since.
+        var estimateLines = new Dictionary<Guid, BoutiquePOS.Domain.Entities.Estimates.EstimateLine>();
+        BoutiquePOS.Domain.Entities.Estimates.Estimate? convertingEstimate = null;
+        var estimateItems = request.Items.Where(i => i.EstimateLineId.HasValue).ToList();
+        if (estimateItems.Count > 0)
+        {
+            var lineIds = estimateItems.Select(i => i.EstimateLineId!.Value).Distinct().OrderBy(id => id).ToArray();
+            if (lineIds.Length != estimateItems.Count)
+                return Result<CompleteSale_Response>.Failure("An estimate line can be on the bill only once.", "estimate_line_mismatch");
+
+            var locked = await _context.EstimateLines
+                .FromSqlInterpolated($@"SELECT * FROM estimate_lines WHERE ""Id"" = ANY({lineIds}) AND ""TenantId"" = {tenantId} ORDER BY ""Id"" FOR UPDATE")
+                .IgnoreQueryFilters()
+                .ToListAsync(cancellationToken);
+            var estimateIds = locked.Select(l => l.EstimateId).Distinct().ToList();
+            if (locked.Count != lineIds.Length || estimateIds.Count != 1)
+                return Result<CompleteSale_Response>.Failure(
+                    "Estimate lines not found. Load lines from one estimate at a time.", "estimate_line_mismatch");
+
+            convertingEstimate = await _context.Estimates
+                .FirstOrDefaultAsync(e => e.Id == estimateIds[0] && e.TenantId == tenantId, cancellationToken);
+            if (convertingEstimate is null
+                || !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                    _context, tenantId, _currentUserContext.UserId, _currentUserContext.Role, convertingEstimate.ShopId, cancellationToken))
+                return Result<CompleteSale_Response>.Failure("Estimate not found.", "estimate_line_mismatch");
+            if (convertingEstimate.Status is BoutiquePOS.Domain.Entities.Estimates.EstimateStatus.Converted
+                                          or BoutiquePOS.Domain.Entities.Estimates.EstimateStatus.Cancelled)
+                return Result<CompleteSale_Response>.Failure(
+                    $"Estimate {convertingEstimate.EstimateNumber} is closed.", "estimate_closed");
+
+            foreach (var item in estimateItems)
+            {
+                var line = locked.Single(l => l.Id == item.EstimateLineId);
+                if (line.ConvertedSaleId is not null)
+                    return Result<CompleteSale_Response>.Failure(
+                        $"Line {line.LineNumber} of {convertingEstimate.EstimateNumber} is already on another bill.", "estimate_line_converted");
+                if (line.ProductVariantId != item.ProductVariantId || line.Quantity != item.Quantity
+                    || line.EnteredUnitId != item.UnitId || line.RateSlot != item.RateSlot || item.OverrideUnitPrice.HasValue)
+                    return Result<CompleteSale_Response>.Failure(
+                        $"Line {line.LineNumber} of {convertingEstimate.EstimateNumber} must be billed as in the estimate. Change the estimate or bill the item separately.",
+                        "estimate_line_mismatch");
+
+                listPrices[item.ProductVariantId] = line.UnitPrice;
+                if (line.RateName is not null)
+                    rateNames[item.ProductVariantId] = line.RateName;
+                if (line.EnteredUnitCode is not null && line.EnteredUnitFactor is not null && line.EnteredQuantity is not null)
+                    lineUnits[item.ProductVariantId] = new BoutiquePOS.Application.Features.Units.LineUnitSnapshot(
+                        line.EnteredUnitCode, line.EnteredUnitFactor.Value, line.EnteredQuantity.Value);
+                estimateLines[item.ProductVariantId] = line;
             }
         }
 
@@ -560,6 +621,11 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             return Result<CompleteSale_Response>.Failure(shiftError, shiftErrorCode!);
         var shiftId = postingScope!.ShiftId;
 
+        // W2 slice 6b: an estimate made for a shop is billed in that shop.
+        if (convertingEstimate?.ShopId is Guid estimateShop && postingScope.ShopId is Guid billShop && estimateShop != billShop)
+            return Result<CompleteSale_Response>.Failure(
+                $"Estimate {convertingEstimate.EstimateNumber} belongs to another shop. It can only be billed there.", ShiftGuard.WrongShopCode);
+
         var postInput = new SalePostingService.Input(
             TenantId: tenantId,
             CashierUserId: _currentUserContext.UserId,
@@ -595,6 +661,25 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         var saleItems = postResult.Data!.SaleItems;
         var invoice = postResult.Data!.Invoice;
         var invoiceNumber = postResult.Data!.InvoiceNumber;
+
+        // W2 slice 6b: mark the converted estimate lines and the estimate's state, in this transaction.
+        if (convertingEstimate is not null)
+        {
+            var convertedAt = DateTime.UtcNow;
+            foreach (var line in estimateLines.Values)
+            {
+                line.ConvertedSaleId = sale.Id;
+                line.ConvertedAt = convertedAt;
+            }
+            var allLines = await _context.EstimateLines
+                .Where(l => l.EstimateId == convertingEstimate.Id && l.TenantId == tenantId)
+                .ToListAsync(cancellationToken);
+            convertingEstimate.Status = allLines.All(l => l.ConvertedSaleId is not null)
+                ? BoutiquePOS.Domain.Entities.Estimates.EstimateStatus.Converted
+                : BoutiquePOS.Domain.Entities.Estimates.EstimateStatus.PartlyConverted;
+            convertingEstimate.Version += 1;
+            convertingEstimate.UpdatedAt = convertedAt;
+        }
 
         var response = new CompleteSale_Response
         {
@@ -681,6 +766,9 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             // W2 slice 4a: only appended when present so existing fingerprints are unchanged.
             if (i.UnitId.HasValue)
                 sb.Append(",unit=").Append(i.UnitId.Value.ToString("D")).Append(",eq=").Append(D(i.EnteredQuantity));
+            // W2 slice 6b: only appended when present so existing fingerprints are unchanged.
+            if (i.EstimateLineId.HasValue)
+                sb.Append(",est=").Append(i.EstimateLineId.Value.ToString("D"));
             sb.Append('|');
         }
         foreach (var p in r.Payments)

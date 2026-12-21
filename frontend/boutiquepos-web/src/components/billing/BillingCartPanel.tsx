@@ -105,6 +105,11 @@ export default function BillingCartPanel({
                     ) : (
                       <>₹{listUnitPrice(item).toFixed(2)} each{item.rateName ? ` (${item.rateName})` : ''}</>
                     )}
+                    {item.estimateLineId && (
+                      <span data-testid={`estimate-note-${item.productVariantId}`}>
+                        {' '}· from estimate {item.estimateNumber}: quantity, unit and price are fixed
+                      </span>
+                    )}
                     {item.unitId && item.unitFactor && (
                       <span data-testid={`unit-price-${item.productVariantId}`}>
                         {' '}· ₹{(effectiveUnitPrice(item) * item.unitFactor).toFixed(2)} per {item.unitCode} ({item.quantity} in base unit)
@@ -119,6 +124,7 @@ export default function BillingCartPanel({
                   min={1}
                   max={item.unitId && item.unitFactor ? Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor)) : item.quantityAvailable}
                   value={item.unitId ? item.enteredQuantity ?? 1 : item.quantity}
+                  disabled={!!item.estimateLineId}
                   onChange={(e) => handleQuantityChange(item, e.target.value)}
                   style={{
                     width: '56px',
@@ -190,7 +196,7 @@ export default function BillingCartPanel({
               </div>
 
               {/* W2 slice 4a: unit for this line (only items that have units show a choice) */}
-              {onUpdateUnit && item.productId && (
+              {onUpdateUnit && item.productId && !item.estimateLineId && (
                 <div style={{ marginTop: '6px', maxWidth: '260px' }}>
                   <ItemUnitSelect
                     productId={item.productId}
@@ -204,7 +210,7 @@ export default function BillingCartPanel({
               )}
 
               {/* W1 slice 7c: selling rate for this line */}
-              {onUpdateRate && item.rates && item.rates.length > 0 && (
+              {onUpdateRate && item.rates && item.rates.length > 0 && !item.estimateLineId && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
                   <label htmlFor={`rate-${item.productVariantId}`} style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
                     Rate
@@ -224,7 +230,7 @@ export default function BillingCartPanel({
               )}
 
               {/* C4 P0-5: manual selling price (manager approval required) */}
-              {onUpdatePrice && (
+              {onUpdatePrice && !item.estimateLineId && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
                   <label htmlFor={`price-${item.productVariantId}`} style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
                     Sell at ₹
