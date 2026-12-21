@@ -136,6 +136,12 @@ public static class ReturnPostingService
                 TaxInclusiveSnapshot  = saleItem.TaxInclusiveSnapshot,
                 Disposition           = disposition,
             };
+            // W2 slice 4b (GAP-W1-026): keep the return in the unit the line was sold in.
+            var returnUnit = BoutiquePOS.Application.Features.Units.LineUnits.FromOriginal(
+                saleItem.EnteredUnitCode, saleItem.EnteredUnitFactor, returnQuantity);
+            returnItem.EnteredUnitCode   = returnUnit?.Code;
+            returnItem.EnteredUnitFactor = returnUnit?.Factor;
+            returnItem.EnteredQuantity   = returnUnit?.EnteredQuantity;
             context.SaleReturnItems.Add(returnItem);
             saleReturnItems.Add(returnItem);
 

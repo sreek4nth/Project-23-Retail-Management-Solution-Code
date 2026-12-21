@@ -17,6 +17,10 @@ public class SaleReturnItemConfiguration : IEntityTypeConfiguration<SaleReturnIt
         entity.Property(e => e.GstAmountSnapshot).HasColumnType("numeric(18,2)");
         entity.Property(e => e.TaxableAmountSnapshot).HasColumnType("numeric(18,2)");
         entity.Property(e => e.TaxInclusiveSnapshot);
+        // W2 slice 4b: unit of the return (same sizes as the sale line).
+        entity.Property(e => e.EnteredUnitCode).HasMaxLength(10);
+        entity.Property(e => e.EnteredUnitFactor).HasColumnType("numeric(18,6)");
+        entity.Property(e => e.EnteredQuantity).HasColumnType("numeric(18,3)");
 
         entity.HasIndex(e => new { e.TenantId, e.SaleReturnId });
 

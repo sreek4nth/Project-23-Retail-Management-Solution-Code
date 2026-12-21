@@ -1,6 +1,8 @@
 using BoutiquePOS.Application.Common.Billing;
 using BoutiquePOS.Application.Features.Billing.CompleteSale;
 using BoutiquePOS.Application.Features.GstInvoice.Get;
+using BoutiquePOS.Application.Features.Returns.ProcessReturn;
+using BoutiquePOS.Application.Features.Units;
 using BoutiquePOS.Domain.Entities.Catalog;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Enums;
@@ -111,5 +113,35 @@ public class W2_SaleUnits_Tests
         tinRow.Factor = 10m;
         await db.SaveChangesAsync();
         Assert.Equal(20m, (await db.SaleItems.AsNoTracking().SingleAsync(i => i.SaleId == sale.Data!.SaleId)).EnteredUnitFactor);
+
+        // W2 slice 4b: a return of 20 LTR from the "2 TIN" line is saved as 1 TIN, using the factor
+        // saved on the sale line (20), not today's factor (10). 5 LTR more stays in LTR only.
+        var returns = new ProcessReturn_Handler(db, tenant, user);
+        ProcessReturn_Command Return(decimal litres) => new()
+        {
+            OriginalSaleId = sale.Data!.SaleId, ReturnReason = "Unopened tin",
+            Items = new List<ReturnItemInput> { new() { SaleItemId = line.Id, ReturnQuantity = litres } },
+        };
+        var oneTin = await returns.Handle(Return(20m), default);
+        Assert.True(oneTin.IsSuccess, oneTin.Error);
+        var loose = await returns.Handle(Return(5m), default);
+        Assert.True(loose.IsSuccess, loose.Error);
+        var returned = await db.SaleReturnItems.AsNoTracking().Where(r => r.OriginalSaleItemId == line.Id).ToListAsync();
+        var tinReturn = returned.Single(r => r.ReturnQuantity == 20m);
+        Assert.Equal("TIN", tinReturn.EnteredUnitCode);
+        Assert.Equal(20m, tinReturn.EnteredUnitFactor);
+        Assert.Equal(1m, tinReturn.EnteredQuantity);
+        Assert.Null(returned.Single(r => r.ReturnQuantity == 5m).EnteredUnitCode);
+    }
+
+    [Fact]
+    public void Later_line_keeps_the_original_unit_only_for_whole_units()
+    {
+        // Used for returns (sale line unit) and goods receipts (PO line unit).
+        var box = LineUnits.FromOriginal("BOX", 12m, 24m);
+        Assert.Equal(new LineUnitSnapshot("BOX", 12m, 2m), box);
+        Assert.Null(LineUnits.FromOriginal("BOX", 12m, 18m));   // 1.5 BOX: base unit only
+        Assert.Null(LineUnits.FromOriginal(null, null, 24m));    // ordered in the base unit
+        Assert.Null(LineUnits.FromOriginal("BOX", 12m, 0m));
     }
 }

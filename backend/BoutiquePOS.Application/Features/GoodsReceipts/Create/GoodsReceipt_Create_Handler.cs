@@ -99,6 +99,12 @@ public class GoodsReceipt_Create_Handler
                 QualityRemarks          = requestedLine.QualityRemarks?.Trim(),
                 CreatedAt               = DateTime.UtcNow,
             };
+            // W2 slice 4b (GAP-W1-026): keep the receipt in the unit the line was ordered in.
+            var receivedUnit = BoutiquePOS.Application.Features.Units.LineUnits.FromOriginal(
+                poLine.EnteredUnitCode, poLine.EnteredUnitFactor, requestedLine.ReceivedQuantity);
+            grLine.EnteredUnitCode   = receivedUnit?.Code;
+            grLine.EnteredUnitFactor = receivedUnit?.Factor;
+            grLine.EnteredQuantity   = receivedUnit?.EnteredQuantity;
             goodsReceipt.LineItems.Add(grLine);
             _db.GoodsReceiptLineItems.Add(grLine);
 

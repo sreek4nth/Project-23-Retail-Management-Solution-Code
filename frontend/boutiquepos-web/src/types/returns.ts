@@ -24,6 +24,9 @@ export interface ReturnableItem {
   returnableQuantity: number;
   unitPrice: number;
   maxRefundableAmount: number;
+  // W2 slice 4b: the unit the line was sold in (null = base unit). Quantities stay in the base unit.
+  saleUnitCode?: string | null;
+  saleUnitFactor?: number | null;
 }
 
 export interface ReturnableItemsResponse {

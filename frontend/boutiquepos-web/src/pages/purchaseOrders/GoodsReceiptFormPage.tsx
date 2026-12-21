@@ -8,11 +8,15 @@ import { purchaseOrderService } from '../../services/purchaseOrders/purchaseOrde
 import { goodsReceiptService } from '../../services/purchaseOrders/goodsReceiptService';
 import type { PurchaseOrderDetail } from '../../types/purchaseOrder';
 import type { GoodsReceiptLineItemInput } from '../../types/goodsReceipt';
+import { inUnit } from '../../services/units/unitCount';
 
 interface ReceiptLineState extends GoodsReceiptLineItemInput {
   sku: string;
   pendingQuantity: number;
   include: boolean;
+  // W2 slice 4b: the unit the PO line was ordered in (quantities stay in the base unit).
+  orderedUnitCode?: string | null;
+  orderedUnitFactor?: number | null;
 }
 
 export default function GoodsReceiptFormPage() {
@@ -47,6 +51,8 @@ export default function GoodsReceiptFormPage() {
               actualCostPrice: li.expectedCostPrice,
               qualityRemarks: undefined,
               include: true,
+              orderedUnitCode: li.enteredUnitCode,
+              orderedUnitFactor: li.enteredUnitFactor,
             }))
         );
       })
@@ -169,6 +175,11 @@ export default function GoodsReceiptFormPage() {
               <div style={{ fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>
                 {line.sku}
                 <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', fontFamily: 'inherit' }}>Pending: {line.pendingQuantity}</div>
+                {inUnit(line.receivedQuantity, line.orderedUnitCode, line.orderedUnitFactor) && (
+                  <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', fontFamily: 'inherit' }} data-testid={`received-in-unit-${line.sku}`}>
+                    = {inUnit(line.receivedQuantity, line.orderedUnitCode, line.orderedUnitFactor)}
+                  </div>
+                )}
               </div>
               <input
                 type="number" min={1} max={line.pendingQuantity} value={line.receivedQuantity}
