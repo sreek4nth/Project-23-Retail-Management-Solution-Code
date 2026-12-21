@@ -40,6 +40,14 @@ public class SaleItem : TenantAwareEntity
     public string? HsnCodeSnapshot { get; set; }
     public string? SizeSnapshot { get; set; }
     public string? ColorSnapshot { get; set; }
+
+    // W2 slice 4a (GAP-W1-026): when the line was sold in one of the item's units (for example
+    // 2 TIN), the unit code, its factor (base units in 1 of the unit) and the typed quantity, as
+    // they were at the sale. Quantity, prices and stock stay in the base unit. Null = base unit.
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
+
     public Sale Sale { get; set; } = null!;
     public ProductVariant ProductVariant { get; set; } = null!;
 }

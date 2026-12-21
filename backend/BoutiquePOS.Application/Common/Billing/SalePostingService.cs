@@ -32,7 +32,9 @@ public static class SalePostingService
         // Trailing optional params: null = catalogue SellingPrice, so other callers are unaffected.
         decimal? ListUnitPrice = null,
         int? RateSlot = null,
-        string? RateName = null);
+        string? RateName = null,
+        // W2 slice 4a: the unit the line was typed in (null = base unit).
+        BoutiquePOS.Application.Features.Units.LineUnitSnapshot? Unit = null);
 
     public sealed record PaymentInput(
         PaymentMode PaymentMode,
@@ -138,6 +140,9 @@ public static class SalePostingService
                     : null,
                 RateSlotSnapshot = requestItem.RateSlot,   // W1 slice 7c
                 RateNameSnapshot = requestItem.RateName,
+                EnteredUnitCode = requestItem.Unit?.Code,  // W2 slice 4a
+                EnteredUnitFactor = requestItem.Unit?.Factor,
+                EnteredQuantity = requestItem.Unit?.EnteredQuantity,
                 LineDiscountType = requestItem.LineDiscountType,
                 LineDiscountValue = requestItem.LineDiscountValue,
                 LineDiscountAmount = line.LineDiscountAmount,

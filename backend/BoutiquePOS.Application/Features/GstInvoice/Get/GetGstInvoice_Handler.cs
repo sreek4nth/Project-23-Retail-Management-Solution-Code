@@ -16,6 +16,10 @@ public class GstInvoiceLineItem
     public string Sku { get; set; } = string.Empty;
     public string HsnCode { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
+    // W2 slice 4a (GAP-W1-026): unit the line was sold in, as saved on the line (null = base unit).
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredUnitFactor { get; set; }
+    public decimal? EnteredQuantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal LineDiscountAmount { get; set; }
     public decimal TaxableAmount { get; set; }
@@ -136,6 +140,9 @@ public class GetGstInvoice_Handler
                 Sku = item.SkuSnapshot ?? string.Empty,
                 HsnCode = item.HsnCodeSnapshot ?? string.Empty,
                 Quantity = item.Quantity,
+                EnteredUnitCode = item.EnteredUnitCode,
+                EnteredUnitFactor = item.EnteredUnitFactor,
+                EnteredQuantity = item.EnteredQuantity,
                 UnitPrice = item.UnitPrice,
                 LineDiscountAmount = item.LineDiscountAmount,
                 TaxableAmount = item.TaxableAmount,

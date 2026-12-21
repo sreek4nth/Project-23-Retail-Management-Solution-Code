@@ -21,6 +21,10 @@ public class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
         builder.Property(e => e.GstAmount).HasColumnType("numeric(18,2)");
         builder.Property(e => e.UnitCostSnapshot).HasColumnType("numeric(18,4)");
         builder.Property(e => e.LineTotal).HasColumnType("numeric(18,2)");
+        // W2 slice 4a: unit the line was sold in (same sizes as Stock Entry / PO lines).
+        builder.Property(e => e.EnteredUnitCode).HasMaxLength(10);
+        builder.Property(e => e.EnteredUnitFactor).HasColumnType("numeric(18,6)");
+        builder.Property(e => e.EnteredQuantity).HasColumnType("numeric(18,3)");
 
         builder.HasOne(e => e.ProductVariant)
                .WithMany()

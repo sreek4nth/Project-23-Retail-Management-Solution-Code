@@ -5,6 +5,7 @@
 // with no surrounding navigation so the print dialog captures only the receipt.
 
 import type { GstInvoiceSummary } from '../../types/gst';
+import { quantityLabel } from '../../services/billing/quantityLabel';
 
 interface ThermalReceiptProps {
   invoice: GstInvoiceSummary;
@@ -103,7 +104,7 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
             </div>
             <div className="small" style={{ color: '#555' }}>{item.sku}</div>
             <div className="row">
-              <span className="small">{item.quantity} × {fmt(item.unitPrice)}</span>
+              <span className="small">{quantityLabel(item)} × {fmt(item.unitPrice)}</span>
               <span>{fmt(item.lineTotal)}</span>
             </div>
             {item.lineDiscountAmount > 0 && (

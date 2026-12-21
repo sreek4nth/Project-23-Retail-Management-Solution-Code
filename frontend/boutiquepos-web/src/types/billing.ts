@@ -41,6 +41,12 @@ export interface CartItem {
   rateSlot?: number;
   rateUnitPrice?: number;
   rateName?: string;
+  // W2 slice 4a (GAP-W1-026): the line is typed in one of the item's units (for example TIN).
+  // quantity stays the base quantity (enteredQuantity x unitFactor); prices stay per base unit.
+  unitId?: string;
+  unitCode?: string;
+  unitFactor?: number;
+  enteredQuantity?: number;
 }
 
 export interface InvoiceDiscount {
@@ -101,6 +107,9 @@ export interface CompleteSaleLineRequest {
   overrideUnitPrice?: number;
   // W1 slice 7c: selling rate slot 1-5 (undefined = selling price).
   rateSlot?: number;
+  // W2 slice 4a: unit the quantity was typed in; quantity must then be the base quantity.
+  unitId?: string;
+  enteredQuantity?: number;
 }
 
 export interface CompleteSalePaymentRequest {
@@ -141,6 +150,9 @@ export interface CompleteSaleItemResponse {
   gstRate: number;
   gstAmount: number;
   lineTotal: number;
+  // W2 slice 4a: unit the line was sold in (null = base unit).
+  enteredUnitCode?: string | null;
+  enteredQuantity?: number | null;
 }
 
 export interface CompleteSaleResponse {
