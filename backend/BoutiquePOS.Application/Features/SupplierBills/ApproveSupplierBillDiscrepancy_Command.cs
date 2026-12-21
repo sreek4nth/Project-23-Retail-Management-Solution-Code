@@ -163,6 +163,7 @@ public class ApproveSupplierBillDiscrepancy_Handler
                 // W3 slice 3: landed-cost allocation at posting, frozen with the rules used.
                 BoutiquePOS.Application.Common.Purchasing.PurchaseCosting.Allocate(bill, bill.Lines.OrderBy(l => l.LineNumber).ToList(),
                     await BoutiquePOS.Application.Common.Purchasing.PurchaseCostingPolicy.ReadAsync(_db, bill.TenantId, cancellationToken));
+                await BoutiquePOS.Application.Common.Purchasing.SupplierTerms.FreezeAsync(_db, bill, cancellationToken);   // W3 slice 4
 
                 _db.SupplierLedgers.Add(new SupplierLedger
                 {

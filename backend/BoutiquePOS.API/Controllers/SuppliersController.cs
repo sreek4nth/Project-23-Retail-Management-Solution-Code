@@ -99,4 +99,23 @@ public class SuppliersController : ControllerBase
         if (!result.IsSuccess) return NotFound(new { error = result.Error });
         return Ok(result.Data);
     }
+    // W3 slice 4 (NR-17): purchase terms of a supplier (frozen on each bill when it posts).
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("{id:guid}/terms")]
+    public async Task<IActionResult> GetTerms(Guid id, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new BoutiquePOS.Application.Features.SupplierBills.GetSupplierTerms_Query { SupplierId = id }, ct);
+        return result.IsSuccess ? Ok(result.Data) : NotFound(new { error = result.Error, code = result.Code });
+    }
+
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpPut("{id:guid}/terms")]
+    public async Task<IActionResult> SetTerms(Guid id, [FromBody] BoutiquePOS.Application.Features.SupplierBills.SetSupplierTerms_Command command, CancellationToken ct)
+    {
+        command.SupplierId = id;
+        var result = await _mediator.Send(command, ct);
+        if (result.IsSuccess) return Ok(result.Data);
+        var body = new { error = result.Error, code = result.Code };
+        return result.Code == BoutiquePOS.Application.Features.SupplierBills.SupplierSettlementErrors.NotFound ? NotFound(body) : BadRequest(body);
+    }
 }

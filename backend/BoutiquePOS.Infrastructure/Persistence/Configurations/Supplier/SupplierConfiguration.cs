@@ -9,6 +9,8 @@ public class SupplierConfiguration : IEntityTypeConfiguration<BoutiquePOS.Domain
     public void Configure(EntityTypeBuilder<BoutiquePOS.Domain.Entities.Supplier.Supplier> builder)
     {
         builder.ToTable("Suppliers");
+        // W3 slice 4: purchase terms.
+        builder.Property(x => x.CashDiscountPercent).HasPrecision(5, 2);
 
         builder.HasKey(s => s.Id);
 

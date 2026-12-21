@@ -34,6 +34,10 @@ public class SupplierBill : TenantAwareEntity
     public string? CostingPolicy { get; set; }
     public string? CostingStatus { get; set; }
     public decimal? AllocationRemainder { get; set; }
+    // W3 slice 4 (NR-17): supplier terms frozen when the bill posts (null = no terms recorded).
+    public DateOnly? DueDate { get; set; }
+    public decimal? TermsCashDiscountPercent { get; set; }
+    public DateOnly? CashDiscountUntil { get; set; }
 
     public Supplier.Supplier Supplier { get; set; } = null!;
     public ICollection<SupplierBillLineItem> Lines { get; set; } = new List<SupplierBillLineItem>();

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supplierBillService } from '../../services/supplierBills/supplierBillService';
 import type { SupplierBillCosting } from '../../types/supplierBill';
+import SupplierBillSettlementPanel from '../../components/suppliers/SupplierBillSettlementPanel';
 
 const money = (n?: number | null) =>
   n == null ? '—' : `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -109,6 +110,8 @@ export default function SupplierBillCostingPage() {
       <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginTop: '12px' }}>
         Stock value is not changed by this worksheet: whether a bill corrects the stock cost after the goods receipt is a customer decision (DEC-04h).
       </p>
+      {/* W3 slice 4: terms, cash discount and settlement of this bill. */}
+      <SupplierBillSettlementPanel supplierBillId={sheet.supplierBillId} />
     </div>
   );
 }

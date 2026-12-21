@@ -81,4 +81,49 @@ public class SupplierBillsController : ControllerBase
             return BadRequest(new { error = result.Error, code = result.Code });
         return Ok(result.Data);
     }
+    // W3 slice 4 (NR-12, NR-17; check W3-02): later cash discount, its reversal, and the settlement view.
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("{id:guid}/settlement")]
+    public async Task<IActionResult> Settlement(Guid id)
+    {
+        var result = await _mediator.Send(new GetSupplierBillSettlement_Query { SupplierBillId = id });
+        return result.IsSuccess ? Ok(result.Data) : NotFound(new { error = result.Error, code = result.Code });
+    }
+
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpPost("{id:guid}/cash-discount")]
+    [RecordOperation(OperationJournal.CashDiscount)]
+    public async Task<IActionResult> PostCashDiscount(Guid id, [FromBody] PostSupplierCashDiscount_Command command)
+    {
+        command.SupplierBillId = id;
+        command.OperationKey = Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
+        return SettlementAnswer(await _mediator.Send(command));
+    }
+
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpPost("cash-discounts/{cashDiscountId:guid}/reverse")]
+    [RecordOperation(OperationJournal.CashDiscountReversal)]
+    public async Task<IActionResult> ReverseCashDiscount(Guid cashDiscountId, [FromBody] ReverseSupplierCashDiscount_Command command)
+    {
+        command.CashDiscountId = cashDiscountId;
+        command.OperationKey = Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
+        return SettlementAnswer(await _mediator.Send(command));
+    }
+
+    private IActionResult SettlementAnswer(BoutiquePOS.Application.Common.Result<SupplierCashDiscount_Response> result)
+    {
+        if (result.IsSuccess)
+        {
+            if (result.Data!.IsReplay) Response.Headers["Idempotent-Replayed"] = "true";
+            return Ok(result.Data);
+        }
+        var body = new { error = result.Error, code = result.Code };
+        return result.Code switch
+        {
+            SupplierSettlementErrors.NotFound => NotFound(body),
+            SupplierSettlementErrors.NotPosted or SupplierSettlementErrors.AlreadyDiscounted
+                or SupplierSettlementErrors.AlreadyReversed or SupplierSettlementErrors.KeyConflict => Conflict(body),
+            _ => BadRequest(body),
+        };
+    }
 }

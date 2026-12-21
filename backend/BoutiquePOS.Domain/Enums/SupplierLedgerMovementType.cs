@@ -7,5 +7,8 @@ public enum SupplierLedgerMovementType
     PaymentAllocated,
     PurchaseReturnCredit,
     Adjustment,
-    WriteOff
+    WriteOff,
+    // W3 slice 4: later cash discount on a posted bill, and its reversal.
+    CashDiscount,
+    CashDiscountReversal
 }

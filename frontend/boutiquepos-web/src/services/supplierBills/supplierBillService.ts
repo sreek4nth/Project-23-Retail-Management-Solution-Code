@@ -9,12 +9,45 @@ import type {
   ApproveSupplierBillDiscrepancyResult,
   SupplierBillListItem,
   SupplierBillCosting,
+  SupplierBillSettlement,
+  SupplierCashDiscountResult,
+  SupplierTerms,
 } from '../../types/supplierBill';
+
+// W3 slice 4: one pending key per action; after a lost answer (network error or 5xx) the retry reuses
+// it so the server replays instead of counting twice; success or a refusal (4xx) clears it.
+async function withKey<T>(storageKey: string, send: (key: string) => Promise<T>): Promise<T> {
+  const stored = sessionStorage.getItem(storageKey);
+  const key = stored && stored.length > 0 ? stored : crypto.randomUUID();
+  if (!stored) sessionStorage.setItem(storageKey, key);
+  try {
+    const result = await send(key);
+    sessionStorage.removeItem(storageKey);
+    return result;
+  } catch (error: any) {
+    if (error?.response?.status && error.response.status < 500) sessionStorage.removeItem(storageKey);
+    throw error;
+  }
+}
 
 export const pendingSupplierBillKey = (supplierId: string, billNumber: string) =>
   `p23.pendingSupplierBillKey.${supplierId}.${billNumber.trim()}`;
 
 export const supplierBillService = {
+
+  // W3 slice 4: terms, cash discount, reversal and settlement.
+  getTerms: async (supplierId: string): Promise<SupplierTerms> =>
+    (await apiClient.get(`/suppliers/${supplierId}/terms`)).data,
+  setTerms: async (supplierId: string, terms: Omit<SupplierTerms, 'supplierId'>): Promise<SupplierTerms> =>
+    (await apiClient.put(`/suppliers/${supplierId}/terms`, terms)).data,
+  getSettlement: async (supplierBillId: string): Promise<SupplierBillSettlement> =>
+    (await apiClient.get(`/supplier-bills/${supplierBillId}/settlement`)).data,
+  postCashDiscount: (supplierBillId: string, data: { discountDate: string; amount: number; reference?: string }) =>
+    withKey<SupplierCashDiscountResult>(`p23.pendingCashDiscountKey.${supplierBillId}`, async (key) =>
+      (await apiClient.post(`/supplier-bills/${supplierBillId}/cash-discount`, data, { headers: { 'Idempotency-Key': key } })).data),
+  reverseCashDiscount: (cashDiscountId: string, reason: string) =>
+    withKey<SupplierCashDiscountResult>(`p23.pendingCashDiscountReversalKey.${cashDiscountId}`, async (key) =>
+      (await apiClient.post(`/supplier-bills/cash-discounts/${cashDiscountId}/reverse`, { reason }, { headers: { 'Idempotency-Key': key } })).data),
 
   // W3 slice 3: costing worksheet (read only).
   getCosting: async (supplierBillId: string): Promise<SupplierBillCosting> => {

@@ -144,6 +144,8 @@ public interface IAppDbContext
     DbSet<StockCount> StockCounts { get; }
     DbSet<StockCountLine> StockCountLines { get; }
     DbSet<PlaceMinimumStock> PlaceMinimumStocks { get; }
+    // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
+    DbSet<SupplierCashDiscount> SupplierCashDiscounts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

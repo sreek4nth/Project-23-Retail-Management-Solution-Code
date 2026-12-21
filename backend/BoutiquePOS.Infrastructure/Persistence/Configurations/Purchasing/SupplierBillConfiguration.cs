@@ -25,6 +25,8 @@ public class SupplierBillConfiguration : IEntityTypeConfiguration<SupplierBill>
         builder.Property(x => x.CostingPolicy).HasMaxLength(300);
         builder.Property(x => x.CostingStatus).HasMaxLength(300);
         builder.Property(x => x.AllocationRemainder).HasPrecision(18, 2);
+        // W3 slice 4: frozen terms.
+        builder.Property(x => x.TermsCashDiscountPercent).HasPrecision(5, 2);
         builder.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Lines).WithOne(x => x.SupplierBill).HasForeignKey(x => x.SupplierBillId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.BillNumber }).IsUnique().HasFilter("\"State\" <> 'Voided'");

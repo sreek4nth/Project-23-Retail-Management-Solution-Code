@@ -12,6 +12,8 @@ export const OPERATION_TYPES: { value: string; label: string }[] = [
   { value: 'GoodsReceipt', label: 'Goods receipt' },
   { value: 'PostSupplierBill', label: 'Supplier bill' },
   { value: 'DirectPurchase', label: 'Direct purchase' },
+  { value: 'SupplierCashDiscount', label: 'Supplier cash discount' },
+  { value: 'SupplierCashDiscountReversal', label: 'Cash discount reversal' },
 ];
 
 export const operationsService = {
@@ -37,5 +39,6 @@ export function recordLink(kind?: string | null, id?: string | null): string | n
   if (kind === 'sale') return `/invoices/${id}`;
   if (kind === 'return') return `/returns/${id}`;
   if (kind === 'goodsReceipt') return `/goods-receipts/${id}`;
+  if (kind === 'supplierBill') return `/supplier-bills/${id}/costing`;
   return null;
 }
