@@ -26,6 +26,18 @@ public class PurchaseOrder_Reconciliation_Line
 
     /// <summary>(AverageActualCostPrice - ExpectedCostPrice) x ReceivedQuantity. Positive = paid more than expected.</summary>
     public decimal CostVarianceAmount { get; set; }
+
+    // W3 slice 2 (W3-01: ordered / received / billed / returned derived separately).
+    /// <summary>Quantity on posted supplier bills matched to this line's receipts.</summary>
+    public decimal BilledQuantity { get; set; }
+    /// <summary>Quantity on bills waiting for a price/quantity discrepancy decision (not payable yet).</summary>
+    public decimal BillingOnHoldQuantity { get; set; }
+    /// <summary>Received but not yet on a posted bill.</summary>
+    public decimal NotBilledQuantity { get; set; }
+    /// <summary>Quantity on posted purchase returns against this line's receipts.</summary>
+    public decimal ReturnedQuantity { get; set; }
+    /// <summary>Received minus returned: what this order added to stock.</summary>
+    public decimal NetReceivedQuantity { get; set; }
 }
 
 public class PurchaseOrder_Reconciliation_Response
@@ -35,6 +47,7 @@ public class PurchaseOrder_Reconciliation_Response
     public PurchaseOrderStatus Status { get; set; }
     public List<PurchaseOrder_Reconciliation_Line> Lines { get; set; } = new();
     public decimal TotalCostVariance { get; set; }
+    public bool IsDirectPurchase { get; set; }   // W3 slice 2
 }
 
 public class PurchaseOrder_Reconciliation_Handler
@@ -61,6 +74,22 @@ public class PurchaseOrder_Reconciliation_Handler
         if (po is null)
             return Result<PurchaseOrder_Reconciliation_Response>.Failure("Purchase order not found.");
 
+        // W3 slice 2: billed (posted / on hold) and returned quantities per order line, read from the
+        // bill lines and purchase return lines linked to this order's receipt lines.
+        var receiptLineIds = po.LineItems.SelectMany(li => li.GoodsReceiptLineItems).Select(g => g.Id).ToList();
+        var billed = await _db.SupplierBillLineItems.AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.MatchedGoodsReceiptLineItemId != null
+                        && receiptLineIds.Contains(b.MatchedGoodsReceiptLineItemId.Value)
+                        && b.SupplierBill.State != SupplierBillState.Voided)
+            .Select(b => new { ReceiptLineId = b.MatchedGoodsReceiptLineItemId!.Value, b.BilledQuantity, b.SupplierBill.State })
+            .ToListAsync(cancellationToken);
+        var returned = await _db.PurchaseReturnLineItems.AsNoTracking()
+            .Where(r => r.TenantId == tenantId && r.GoodsReceiptLineItemId != null
+                        && receiptLineIds.Contains(r.GoodsReceiptLineItemId.Value)
+                        && r.PurchaseReturn.State == PurchaseReturnState.Posted)
+            .Select(r => new { ReceiptLineId = r.GoodsReceiptLineItemId!.Value, r.ReturnedQuantity })
+            .ToListAsync(cancellationToken);
+
         var lines = po.LineItems.Select(li =>
         {
             var receipts = li.GoodsReceiptLineItems.ToList();
@@ -74,8 +103,18 @@ public class PurchaseOrder_Reconciliation_Handler
                 ? (avgActualCost.Value - li.ExpectedCostPrice) * receivedQty
                 : 0m;
 
+            var ids = receipts.Select(r => r.Id).ToHashSet();
+            var billedQty = billed.Where(b => ids.Contains(b.ReceiptLineId) && b.State == SupplierBillState.Posted).Sum(b => b.BilledQuantity);
+            var onHoldQty = billed.Where(b => ids.Contains(b.ReceiptLineId) && b.State != SupplierBillState.Posted).Sum(b => b.BilledQuantity);
+            var returnedQty = returned.Where(r => ids.Contains(r.ReceiptLineId)).Sum(r => r.ReturnedQuantity);
+
             return new PurchaseOrder_Reconciliation_Line
             {
+                BilledQuantity          = billedQty,
+                BillingOnHoldQuantity   = onHoldQty,
+                NotBilledQuantity       = receivedQty - billedQty,
+                ReturnedQuantity        = returnedQty,
+                NetReceivedQuantity     = receivedQty - returnedQty,
                 PurchaseOrderLineItemId = li.Id,
                 ProductVariantId        = li.ProductVariantId,
                 Sku                     = li.ProductVariant.Sku,
@@ -95,6 +134,7 @@ public class PurchaseOrder_Reconciliation_Handler
             Status            = po.Status,
             Lines             = lines,
             TotalCostVariance = lines.Sum(l => l.CostVarianceAmount),
+            IsDirectPurchase  = po.IsDirectPurchase,
         });
     }
 }

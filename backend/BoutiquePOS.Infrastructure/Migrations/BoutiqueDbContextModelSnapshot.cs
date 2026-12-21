@@ -3294,6 +3294,11 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<DateOnly?>("ExpectedDeliveryDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("IsDirectPurchase")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<DateOnly>("OrderDate")
                         .HasColumnType("date");
 

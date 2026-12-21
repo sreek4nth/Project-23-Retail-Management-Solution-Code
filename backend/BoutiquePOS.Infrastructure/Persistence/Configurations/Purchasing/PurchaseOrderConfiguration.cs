@@ -19,6 +19,9 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
         builder.HasIndex(e => new { e.TenantId, e.PoNumber })
                .IsUnique();
 
+        // W3 slice 2: direct purchase marker.
+        builder.Property(e => e.IsDirectPurchase).HasDefaultValue(false);
+
         builder.Property(e => e.SupplierId).IsRequired();
 
         builder.Property(e => e.Status)

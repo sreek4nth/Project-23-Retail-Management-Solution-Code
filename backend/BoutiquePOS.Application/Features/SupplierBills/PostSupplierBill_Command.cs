@@ -5,6 +5,9 @@ namespace BoutiquePOS.Application.Features.SupplierBills;
 
 public class PostSupplierBill_Command : IRequest<Result<PostSupplierBill_Response>>
 {
+    // W3 slice 2: optional Idempotency-Key (the screen always sends one). With a key a retry replays the
+    // first result; without one the duplicate bill-number check still refuses a second posting.
+    public string? OperationKey { get; set; }
     public Guid SupplierId { get; set; }
     public Guid? PurchaseOrderId { get; set; }
     public string BillNumber { get; set; } = string.Empty;

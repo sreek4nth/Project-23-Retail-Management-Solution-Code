@@ -98,6 +98,12 @@ export interface PurchaseOrderReconciliationLine {
   expectedCostPrice: number;
   averageActualCostPrice?: number;
   costVarianceAmount: number;
+  // W3 slice 2: billed / returned derived separately per line.
+  billedQuantity: number;
+  billingOnHoldQuantity: number;
+  notBilledQuantity: number;
+  returnedQuantity: number;
+  netReceivedQuantity: number;
 }
 
 export interface PurchaseOrderReconciliation {
@@ -106,4 +112,5 @@ export interface PurchaseOrderReconciliation {
   status: PurchaseOrderStatus;
   lines: PurchaseOrderReconciliationLine[];
   totalCostVariance: number;
+  isDirectPurchase?: boolean;
 }

@@ -30,7 +30,7 @@ export default function PurchaseOrderReconciliationPage() {
   if (error || !data) return <div style={{ padding: '32px', color: 'var(--rs-danger)' }}>{error ?? 'Not found.'}</div>;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1000px' }}>
+    <div style={{ padding: '32px', maxWidth: '1280px' }}>
       <button
         onClick={() => navigate(`/purchase-orders/${purchaseOrderId}`)}
         style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}
@@ -45,14 +45,15 @@ export default function PurchaseOrderReconciliationPage() {
         <PurchaseOrderStatusBadge status={data.status} />
       </div>
       <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
-        Ordered vs. received quantities and cost variance across all line items.
+        Ordered, received, billed and returned quantities, and cost variance, for each line.
+        {data.isDirectPurchase && ' Direct purchase: ordered, received and billed together.'}
       </p>
 
       <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflowX: 'auto', marginBottom: '20px' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: 'var(--rs-neutral-100)' }}>
-              {['SKU', 'Ordered', 'Received', 'Pending', 'Expected Cost', 'Avg Actual Cost', 'Variance'].map(h => (
+              {['SKU', 'Ordered', 'Received', 'Pending', 'Billed', 'Not billed', 'Returned', 'Net in stock', 'Expected Cost', 'Avg Actual Cost', 'Variance'].map(h => (
                 <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: 'var(--rs-neutral-600)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)' }}>
                   {h}
                 </th>
@@ -70,6 +71,17 @@ export default function PurchaseOrderReconciliationPage() {
                     {line.pendingQuantity}
                   </span>
                 </td>
+                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }} data-testid={`billed-${line.sku}`}>
+                  {line.billedQuantity ?? 0}
+                  {(line.billingOnHoldQuantity ?? 0) > 0 && (
+                    <div style={{ fontSize: '11px', color: 'var(--rs-warning)' }}>{line.billingOnHoldQuantity} on hold</div>
+                  )}
+                </td>
+                <td style={{ padding: '12px 16px', fontSize: '13px', color: (line.notBilledQuantity ?? 0) > 0 ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }} data-testid={`not-billed-${line.sku}`}>
+                  {line.notBilledQuantity ?? 0}
+                </td>
+                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }} data-testid={`returned-${line.sku}`}>{line.returnedQuantity ?? 0}</td>
+                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontWeight: 500 }} data-testid={`net-${line.sku}`}>{line.netReceivedQuantity ?? line.receivedQuantity}</td>
                 <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{currency(line.expectedCostPrice)}</td>
                 <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>
                   {line.averageActualCostPrice != null ? currency(line.averageActualCostPrice) : '—'}

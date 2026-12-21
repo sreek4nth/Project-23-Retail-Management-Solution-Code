@@ -40,6 +40,10 @@ public class PurchaseOrder : TenantAwareEntity
 
     public DateTime? ClosedAt { get; set; }
 
+    // W3 slice 2 (NR-11): true for the order made by a direct purchase (bought and billed at once,
+    // without a separate order). It is created approved, received and billed in one posting.
+    public bool IsDirectPurchase { get; set; }
+
     // Navigation
     public Supplier.Supplier Supplier { get; set; } = null!;
     public ICollection<PurchaseOrderLineItem> LineItems { get; set; } = new List<PurchaseOrderLineItem>();

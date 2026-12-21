@@ -1,4 +1,8 @@
-﻿using BoutiquePOS.Application.Common;
+﻿using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using BoutiquePOS.Application.Common;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -21,15 +25,54 @@ public class PostSupplierBill_Handler
         _db = db; _tenant = tenant; _user = user; _audit = audit;
     }
 
+    public const string OperationTypeName = "PostSupplierBill";   // W3 slice 2
+    public const string KeyConflictCode = "operation_key_conflict";
+
     public async Task<Result<PostSupplierBill_Response>> Handle(
         PostSupplierBill_Command request, CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
 
+        var key = request.OperationKey?.Trim();
+        if (key is { Length: > 64 })
+            return Result<PostSupplierBill_Response>.Failure("The Idempotency-Key can be up to 64 characters.");
+
         var supplier = await _db.Suppliers
             .FirstOrDefaultAsync(s => s.Id == request.SupplierId && s.TenantId == tenantId, cancellationToken);
         if (supplier is null)
             return Result<PostSupplierBill_Response>.Failure("Supplier not found.");
+
+        // W3 slice 2: the whole posting is one transaction. With a key, a retry replays the stored
+        // result. The supplier row is locked, so two postings of the same bill number for one supplier
+        // wait for each other and the second sees the first (never two payables for one bill).
+        await using var tx = _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        if (!string.IsNullOrEmpty(key))
+        {
+            var fingerprint = Fingerprint(request);
+            var claimed = await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+                VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {tenantId}, {key}, {OperationTypeName}, {fingerprint}, {string.Empty})
+                ON CONFLICT (""TenantId"", ""OperationKey"") DO NOTHING", cancellationToken);
+            if (claimed == 0)
+            {
+                var existing = await _db.PostedOperations.AsNoTracking()
+                    .Where(o => o.TenantId == tenantId && o.OperationKey == key)
+                    .Select(o => new { o.OperationType, o.RequestFingerprint, o.ResponseJson })
+                    .FirstAsync(cancellationToken);
+                if (existing.OperationType != OperationTypeName || existing.RequestFingerprint != fingerprint)
+                    return Result<PostSupplierBill_Response>.Failure("This Idempotency-Key was already used with a different request.", KeyConflictCode);
+                var replay = JsonSerializer.Deserialize<PostSupplierBill_Response>(existing.ResponseJson)
+                    ?? throw new InvalidOperationException("Stored supplier bill result could not be read.");
+                replay.IsReplay = true;
+                return Result<PostSupplierBill_Response>.Success(replay);
+            }
+        }
+
+        await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            SELECT 1 FROM ""Suppliers"" WHERE ""TenantId"" = {tenantId} AND ""Id"" = {request.SupplierId} FOR UPDATE", cancellationToken);
 
         var duplicate = await _db.SupplierBills.AnyAsync(
             b => b.TenantId == tenantId && b.SupplierId == request.SupplierId
@@ -55,10 +98,6 @@ public class PostSupplierBill_Handler
         var responseLines = new List<PostSupplierBill_LineResult>();
         var anyDiscrepancy = false;
         decimal subTotal = 0m, taxTotal = 0m;
-
-        var tx = _db.Database.CurrentTransaction is null
-            ? await _db.Database.BeginTransactionAsync(cancellationToken)
-            : null;
 
         try
         {
@@ -182,8 +221,6 @@ public class PostSupplierBill_Handler
 
             _db.SupplierBills.Add(bill);
             await _db.SaveChangesAsync(cancellationToken);
-
-            if (tx is not null) await tx.CommitAsync(cancellationToken);
         }
         catch
         {
@@ -191,13 +228,37 @@ public class PostSupplierBill_Handler
             throw;
         }
 
-        return Result<PostSupplierBill_Response>.Success(new PostSupplierBill_Response
+        var response = new PostSupplierBill_Response
         {
             SupplierBillId = bill.Id,
             BillNumber = bill.BillNumber,
             State = bill.State.ToString(),
             GrandTotal = bill.GrandTotal,
             Lines = responseLines,
-        });
+        };
+        if (!string.IsNullOrEmpty(key))
+            await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE posted_operations SET ""ResponseJson"" = {JsonSerializer.Serialize(response)}, ""UpdatedAt"" = {DateTime.UtcNow}
+                WHERE ""TenantId"" = {tenantId} AND ""OperationKey"" = {key}", cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
+
+        return Result<PostSupplierBill_Response>.Success(response);
+    }
+
+    private static string Fingerprint(PostSupplierBill_Command r)
+    {
+        var sb = new StringBuilder();
+        sb.Append(r.SupplierId.ToString("D")).Append('|').Append(r.PurchaseOrderId?.ToString("D") ?? "-").Append('|')
+          .Append(JsonSerializer.Serialize(r.BillNumber.Trim())).Append('|')
+          .Append(r.BillDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|');
+        foreach (var l in r.Lines.OrderBy(l => l.LineNumber))
+            sb.Append(l.LineNumber).Append(':').Append(l.ProductVariantId.ToString("D")).Append('=')
+              .Append(l.BilledQuantity.ToString("0.####", CultureInfo.InvariantCulture)).Append('@')
+              .Append(l.BilledUnitCost.ToString("0.####", CultureInfo.InvariantCulture)).Append('t')
+              .Append(l.LineTaxRate.ToString("0.####", CultureInfo.InvariantCulture)).Append('/')
+              .Append(l.LineTaxAmount.ToString("0.####", CultureInfo.InvariantCulture)).Append('g')
+              .Append(l.MatchedGoodsReceiptLineItemId?.ToString("D") ?? "-").Append('|');
+        sb.Append("remarks=").Append(JsonSerializer.Serialize(r.Remarks?.Trim()));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 }

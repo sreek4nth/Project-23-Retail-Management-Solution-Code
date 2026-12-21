@@ -46,6 +46,7 @@ public class PurchaseOrder_GetById_Response
     public DateTime? CancelledAt { get; set; }
     public string? CancellationReason { get; set; }
     public DateTime? ClosedAt { get; set; }
+    public bool IsDirectPurchase { get; set; }   // W3 slice 2
     public List<PurchaseOrder_LineItem_Response> LineItems { get; set; } = new();
 }
 
@@ -90,6 +91,7 @@ public class PurchaseOrder_GetById_Handler
             CancelledAt          = po.CancelledAt,
             CancellationReason   = po.CancellationReason,
             ClosedAt             = po.ClosedAt,
+            IsDirectPurchase     = po.IsDirectPurchase,
             LineItems = po.LineItems.Select(li =>
             {
                 var received = li.GoodsReceiptLineItems.Sum(g => g.ReceivedQuantity);
