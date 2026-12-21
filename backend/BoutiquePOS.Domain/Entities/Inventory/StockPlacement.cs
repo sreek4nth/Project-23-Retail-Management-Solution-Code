@@ -63,3 +63,52 @@ public class StockTransferLine : TenantAwareEntity
     public string Sku { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
 }
+
+// W2 slice 8c (NR-14, NR-15; check W2-03): a stock count at one place is submitted, then a
+// manager approves or rejects it. Approval adjusts stock by (counted - quantity at the place when
+// counted) with the adjustment cost rules; nothing changes before approval.
+public enum StockCountStatus
+{
+    Submitted,
+    Approved,
+    Rejected,
+}
+
+public class StockCount : TenantAwareEntity
+{
+    public string CountNumber { get; set; } = string.Empty;
+    public StockLocationKind LocationKind { get; set; }
+    public Guid LocationId { get; set; }
+    public Guid ShopId { get; set; }
+    public StockCountStatus Status { get; set; }
+    public string? Note { get; set; }
+    public Guid CountedByUserId { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public Guid? DecidedByUserId { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+    public List<StockCountLine> Lines { get; set; } = new();
+}
+
+public class StockCountLine : TenantAwareEntity
+{
+    public Guid StockCountId { get; set; }
+    public int LineNumber { get; set; }
+    public Guid ProductVariantId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public decimal SystemQuantity { get; set; }
+    public decimal CountedQuantity { get; set; }
+    public decimal Difference { get; set; }
+}
+
+// W2 slice 8c (NR-15): minimum stock for an item at one place (manual reorder list).
+public class PlaceMinimumStock : TenantAwareEntity
+{
+    public Guid ProductVariantId { get; set; }
+    public StockLocationKind LocationKind { get; set; }
+    public Guid LocationId { get; set; }
+    public Guid ShopId { get; set; }
+    public decimal MinimumQuantity { get; set; }
+    public Guid UpdatedByUserId { get; set; }
+}

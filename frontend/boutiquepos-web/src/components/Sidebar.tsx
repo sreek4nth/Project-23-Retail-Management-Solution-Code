@@ -133,6 +133,13 @@ export default function Sidebar() {
         <NavLink to="/stock/transfers" style={({ isActive }) => getLinkStyle(isActive)}>
           🔁 Stock transfer
         </NavLink>
+        {/* W2 slice 8c: stock count and minimum stock */}
+        <NavLink to="/stock/counts" style={({ isActive }) => getLinkStyle(isActive)}>
+          🧮 Stock count
+        </NavLink>
+        <NavLink to="/stock/minimums" style={({ isActive }) => getLinkStyle(isActive)}>
+          📉 Minimum stock
+        </NavLink>
         <NavLink to="/inventory/valuation" style={({ isActive }) => getLinkStyle(isActive)}>
           💰 Valuation
         </NavLink>

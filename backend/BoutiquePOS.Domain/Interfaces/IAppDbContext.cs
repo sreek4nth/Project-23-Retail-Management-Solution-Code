@@ -140,6 +140,10 @@ public interface IAppDbContext
     DbSet<LocationStockMovement> LocationStockMovements { get; }
     DbSet<StockTransfer> StockTransfers { get; }
     DbSet<StockTransferLine> StockTransferLines { get; }
+    // W2 slice 8c: stock counts and minimum stock per place (NR-14, NR-15)
+    DbSet<StockCount> StockCounts { get; }
+    DbSet<StockCountLine> StockCountLines { get; }
+    DbSet<PlaceMinimumStock> PlaceMinimumStocks { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

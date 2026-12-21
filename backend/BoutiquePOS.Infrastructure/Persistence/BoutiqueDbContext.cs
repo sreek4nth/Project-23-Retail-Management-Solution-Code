@@ -163,6 +163,10 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<LocationStockMovement> LocationStockMovements => Set<LocationStockMovement>();
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+    // W2 slice 8c: stock counts and minimum stock per place (NR-14, NR-15)
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
+    public DbSet<StockCountLine> StockCountLines => Set<StockCountLine>();
+    public DbSet<PlaceMinimumStock> PlaceMinimumStocks => Set<PlaceMinimumStock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -359,6 +363,9 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new LocationStockMovementConfiguration());
         modelBuilder.ApplyConfiguration(new StockTransferConfiguration());
         modelBuilder.ApplyConfiguration(new StockTransferLineConfiguration());
+        modelBuilder.ApplyConfiguration(new StockCountConfiguration());
+        modelBuilder.ApplyConfiguration(new StockCountLineConfiguration());
+        modelBuilder.ApplyConfiguration(new PlaceMinimumStockConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.SupportAccessGrantConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
