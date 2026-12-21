@@ -269,13 +269,14 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
         // 4. C4 P0-1/P0-2 (the exchange's returned side): lock the original sale
         //    lines, then price and validate through the shared quote builder -
         //    identical to ProcessReturn_Handler's steps 1b-4.
-        var lockedSaleItemIds = request.ReturnItems.Select(i => i.SaleItemId).Distinct().ToList();
+        //    W2 slice 2b (GAP-W2-003): fixed lock order (by sale line Id), same as ProcessReturn.
+        var lockedSaleItemIds = request.ReturnItems.Select(i => i.SaleItemId).Distinct().OrderBy(id => id).ToList();
         var saleItemsTable = _context.Model
             .FindEntityType(typeof(BoutiquePOS.Domain.Entities.Billing.SaleItem))!
             .GetTableName()!;
         await _context.SaleItems
             .FromSqlRaw(
-                "SELECT * FROM \"" + saleItemsTable + "\" WHERE \"Id\" = ANY({0}) AND \"TenantId\" = {1} FOR UPDATE",
+                "SELECT * FROM \"" + saleItemsTable + "\" WHERE \"Id\" = ANY({0}) AND \"TenantId\" = {1} ORDER BY \"Id\" FOR UPDATE",
                 lockedSaleItemIds, tenantId)
             .IgnoreQueryFilters()
             .ToListAsync(cancellationToken);
@@ -394,7 +395,7 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
             new[] { ShopCapability.Sell, ShopCapability.Refund }, documentShopId: sale.ShopId,
             cancellationToken);
         if (shiftError is not null)
-            return Result<ProcessExchange_Response>.Failure(shiftError, shiftErrorCode);
+            return Result<ProcessExchange_Response>.Failure(shiftError, shiftErrorCode!);
         var shiftId = postingScope!.ShiftId;
 
         // 10. creditBudget/customerOwes/leftoverOwed were already computed above

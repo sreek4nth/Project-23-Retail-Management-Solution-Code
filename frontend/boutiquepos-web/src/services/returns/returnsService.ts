@@ -5,6 +5,8 @@ import apiClient from '../../api/apiClient';
 
 // sessionStorage key for an exchange whose outcome is not yet known.
 export const PENDING_EXCHANGE_KEY = 'pendingExchangeIdempotencyKey';
+// W2 slice 2b (GAP-W2-003): returns now need an Idempotency-Key too.
+export const PENDING_RETURN_KEY = 'pendingReturnIdempotencyKey';
 import type {
   ReturnableItemsResponse,
   ProcessReturnRequest,
@@ -38,9 +40,26 @@ export const returnsService = {
   },
 
   // POST /api/returns
+  // W2 slice 2b (GAP-W2-003): same retry rule as processExchange - reuse an unresolved key
+  // on retry; clear it on success or a definite (<500) refusal; keep it on 5xx/network
+  // failure so a retry after a lost response replays instead of posting a second return.
   processReturn: async (request: ProcessReturnRequest): Promise<ProcessReturnResponse> => {
-    const { data } = await apiClient.post<ProcessReturnResponse>('/returns', request);
-    return data;
+    const storedKey = sessionStorage.getItem(PENDING_RETURN_KEY);
+    const idempotencyKey = storedKey && storedKey.length > 0 ? storedKey : crypto.randomUUID();
+    if (!storedKey) sessionStorage.setItem(PENDING_RETURN_KEY, idempotencyKey);
+
+    try {
+      const { data } = await apiClient.post<ProcessReturnResponse>('/returns', request, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      });
+      sessionStorage.removeItem(PENDING_RETURN_KEY);
+      return data;
+    } catch (error: any) {
+      if (error?.response?.status && error.response.status < 500) {
+        sessionStorage.removeItem(PENDING_RETURN_KEY);
+      }
+      throw error;
+    }
   },
 
   // POST /api/returns/exchange

@@ -12,6 +12,10 @@ using BoutiquePOS.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace BoutiquePOS.Application.Features.Returns.ProcessReturn;
 
@@ -42,6 +46,14 @@ public class ProcessReturn_Command : IRequest<Result<ProcessReturn_Response>>
     /// POST /api/approval/return-limit-token for this exact sale, lines and total.
     /// </summary>
     public Guid? ReturnApprovalTokenId { get; set; }
+
+    /// <summary>
+    /// W2 slice 2b (GAP-W2-003): idempotency key, from the Idempotency-Key header only (same
+    /// convention as sales and exchanges). Same key + same request replays the stored result
+    /// instead of posting a second return; same key + different request is refused.
+    /// Required on the HTTP path (validator); the handler treats a missing key as "no replay".
+    /// </summary>
+    public string? OperationKey { get; set; }
 }
 
 public static class ReturnErrorCodes
@@ -73,6 +85,9 @@ public class ProcessReturn_Response
     public decimal TotalRefundableAmount { get; set; }
     public string ReturnReason { get; set; } = string.Empty;
     public List<ProcessReturn_ItemResponse> Items { get; set; } = new();
+
+    /// <summary>W2 slice 2b: true when this response was replayed from a stored idempotency-key result.</summary>
+    public bool IsReplay { get; set; }
 }
 
 // -- Validator --------------------------------------------------------------
@@ -91,6 +106,12 @@ public class ProcessReturn_Validator : AbstractValidator<ProcessReturn_Command>
             item.RuleFor(i => i.SaleItemId).NotEmpty();
             item.RuleFor(i => i.ReturnQuantity).GreaterThan(0).WithMessage("Return quantity must be greater than zero.");
         });
+
+        // W2 slice 2b (GAP-W2-003): a return is a financial posting, so like a sale it needs a key.
+        RuleFor(x => x.OperationKey)
+            .NotEmpty().WithMessage("Idempotency-Key is required for financial posting.")
+            .Length(8, 64).WithMessage("Idempotency-Key must be 8 to 64 characters.")
+            .Matches("^[A-Za-z0-9_-]+$").WithMessage("Idempotency-Key may contain only letters, digits, hyphen and underscore.");
     }
 }
 
@@ -141,6 +162,41 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
             ? await _context.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
+        // 0. W2 slice 2b (GAP-W2-003): idempotency claim, same pattern as CompleteSale and
+        //    ProcessExchange. The claim row is inserted in this transaction: a concurrent retry
+        //    with the same key waits on it, then replays the committed result; if this posting
+        //    fails, the claim rolls back with it and the key can be used again.
+        var operationKey = string.IsNullOrWhiteSpace(request.OperationKey) ? null : request.OperationKey.Trim();
+        var fingerprint = operationKey is null ? string.Empty : ComputeFingerprint(request);
+        if (operationKey is not null)
+        {
+            var claimed = await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+                VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {tenantId}, {operationKey}, {OperationTypeName}, {fingerprint}, {string.Empty})
+                ON CONFLICT (""TenantId"", ""OperationKey"") DO NOTHING", cancellationToken);
+
+            if (claimed == 0)
+            {
+                var existing = await _context.PostedOperations
+                    .AsNoTracking()
+                    .Where(o => o.TenantId == tenantId && o.OperationKey == operationKey)
+                    .Select(o => new { o.OperationType, o.RequestFingerprint, o.ResponseJson })
+                    .FirstAsync(cancellationToken);
+
+                if (existing.OperationType != OperationTypeName || existing.RequestFingerprint != fingerprint)
+                    return Result<ProcessReturn_Response>.Failure(
+                        "This Idempotency-Key was already used with a different request.", "operation_key_conflict");
+
+                if (string.IsNullOrEmpty(existing.ResponseJson))
+                    throw new InvalidOperationException("Stored response for this operation key is empty.");
+
+                var replay = JsonSerializer.Deserialize<ProcessReturn_Response>(existing.ResponseJson)
+                    ?? throw new InvalidOperationException("Stored response for this operation key could not be read.");
+                replay.IsReplay = true;
+                return Result<ProcessReturn_Response>.Success(replay);
+            }
+        }
+
         // 1. Load the original sale with its invoice and items (tenant-scoped)
         var sale = await _context.Sales
             .Include(s => s.Items)
@@ -162,7 +218,7 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
             new[] { ShopCapability.Refund }, documentShopId: sale.ShopId,
             cancellationToken);
         if (scopeError is not null)
-            return Result<ProcessReturn_Response>.Failure(scopeError, scopeErrorCode);
+            return Result<ProcessReturn_Response>.Failure(scopeError, scopeErrorCode!);
 
         // 1b. C4 Phase B - PRIMARY double-refund defense (ADR 002 section 5.5).
         // Lock the original SaleItem rows for the duration of this transaction so
@@ -173,10 +229,10 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         // which is a secondary defense that only blocks two *active* reservations
         // for the same SaleReturnItemId (two returns produce two distinct ids,
         // so the index never fires on the top-level race).
-        // NOTE: multi-line returns taking locks in different orders can deadlock
-        // under Postgres - acceptable, the loser retries; the lock's purpose is
-        // to prevent double-refunds, not to avoid deadlocks.
-        var lockedSaleItemIds = request.Items.Select(i => i.SaleItemId).Distinct().ToList();
+        // W2 slice 2b (GAP-W2-003): locks are taken in a fixed order (by sale line Id), so two
+        // multi-line returns or exchanges on the same bill wait for each other instead of
+        // deadlocking. (Before W2 the order followed the request and a deadlock was possible.)
+        var lockedSaleItemIds = request.Items.Select(i => i.SaleItemId).Distinct().OrderBy(id => id).ToList();
         // Resolve the physical table name from the EF model rather than hardcoding
         // "SaleItems". The project's snake_case naming convention maps SaleItem
         // to sale_items, and a hardcoded name would silently break on any future
@@ -191,7 +247,7 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         // subquery, which Postgres rejects; tenancy is enforced by TenantId.
         await _context.SaleItems
             .FromSqlRaw(
-                "SELECT * FROM \"" + saleItemsTable + "\" WHERE \"Id\" = ANY({0}) AND \"TenantId\" = {1} FOR UPDATE",
+                "SELECT * FROM \"" + saleItemsTable + "\" WHERE \"Id\" = ANY({0}) AND \"TenantId\" = {1} ORDER BY \"Id\" FOR UPDATE",
                 lockedSaleItemIds, tenantId)
             .IgnoreQueryFilters()
             .ToListAsync(cancellationToken);
@@ -273,14 +329,7 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         var saleReturn = postResult.Data!.SaleReturn;
         var returnItemResponses = postResult.Data!.ItemResponses;
 
-        // 10. Save inside the explicit transaction, then commit. The FOR UPDATE
-        // lock taken at 1b is held until CommitAsync; if any step above throws,
-        // the await using disposes without commit and Postgres rolls back.
-        await _context.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
-            await transaction.CommitAsync(cancellationToken);
-
-        return Result<ProcessReturn_Response>.Success(new ProcessReturn_Response
+        var response = new ProcessReturn_Response
         {
             SaleReturnId          = saleReturn.Id,
             OriginalSaleId        = request.OriginalSaleId,
@@ -290,7 +339,49 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
             TotalRefundableAmount = totalRefundable,
             ReturnReason          = saleReturn.ReturnReason,
             Items                 = returnItemResponses
-        });
+        };
+
+        // 9c. W2 slice 2b: store the replayable response in the claimed row, in the same
+        //     transaction as the return, so a committed return always has a response to replay.
+        if (operationKey is not null)
+        {
+            var stored = await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE posted_operations
+                SET ""ResponseJson"" = {JsonSerializer.Serialize(response)}, ""UpdatedAt"" = {DateTime.UtcNow}
+                WHERE ""TenantId"" = {tenantId} AND ""OperationKey"" = {operationKey}", cancellationToken);
+            if (stored != 1)
+                throw new InvalidOperationException("Operation key row was not found when storing the response.");
+        }
+
+        // 10. Save inside the explicit transaction, then commit. The FOR UPDATE
+        // lock taken at 1b is held until CommitAsync; if any step above throws,
+        // the await using disposes without commit and Postgres rolls back.
+        await _context.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+
+        return Result<ProcessReturn_Response>.Success(response);
+    }
+
+    private const string OperationTypeName = "ProcessReturn";
+
+    /// <summary>
+    /// W2 slice 2b: what a replay must match - sale, lines (sorted), dispositions, reason,
+    /// notes and approval token. Culture-invariant.
+    /// </summary>
+    private static string ComputeFingerprint(ProcessReturn_Command r)
+    {
+        static string Q(string? s) => s is null ? "null" : JsonSerializer.Serialize(s.Trim());
+        var sb = new StringBuilder();
+        sb.Append("sale=").Append(r.OriginalSaleId.ToString("D")).Append('|');
+        foreach (var i in r.Items.OrderBy(i => i.SaleItemId).ThenBy(i => i.ReturnQuantity).ThenBy(i => (int)i.Disposition))
+            sb.Append("line=").Append(i.SaleItemId.ToString("D")).Append(',')
+              .Append(i.ReturnQuantity.ToString("0.############################", CultureInfo.InvariantCulture)).Append(',')
+              .Append((int)i.Disposition).Append('|');
+        sb.Append("reason=").Append(Q(r.ReturnReason)).Append('|');
+        sb.Append("notes=").Append(Q(r.Notes)).Append('|');
+        sb.Append("token=").Append(r.ReturnApprovalTokenId?.ToString("D") ?? "null");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
     /// <summary>
