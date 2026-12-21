@@ -36,6 +36,8 @@ public static class OperationStatusText
         OperationJournal.SupplierPayment => "Supplier payment",
         OperationJournal.StockTransfer => "Stock transfer",
         OperationJournal.GoodsReceipt => "Goods receipt",
+        OperationJournal.SupplierBill => "Supplier bill",
+        OperationJournal.DirectPurchase => "Direct purchase",
         _ => operationType,
     };
 
@@ -294,6 +296,14 @@ public class ListOperations_Handler : IRequestHandler<ListOperations_Query, Resu
                     break;
                 case OperationJournal.GoodsReceipt:
                     item.Reference = $"Goods receipt {Str("ReceiptNumber")} against {Str("PoNumber")}";
+                    item.RecordKind = "goodsReceipt"; item.RecordId = Id("GoodsReceiptId");
+                    break;
+                case OperationJournal.SupplierBill:
+                    item.Reference = $"Supplier bill {Str("BillNumber")} ({Str("State")})";
+                    item.RecordKind = "supplierBill"; item.RecordId = Id("SupplierBillId");
+                    break;
+                case OperationJournal.DirectPurchase:
+                    item.Reference = $"Direct purchase {Str("PurchaseNumber")}: bill {Str("BillNumber")}, receipt {Str("ReceiptNumber")}";
                     item.RecordKind = "goodsReceipt"; item.RecordId = Id("GoodsReceiptId");
                     break;
                 case OperationJournal.SupplierPayment:

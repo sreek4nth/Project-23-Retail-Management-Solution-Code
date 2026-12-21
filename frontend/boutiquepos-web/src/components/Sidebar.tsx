@@ -187,6 +187,10 @@ export default function Sidebar() {
             <NavLink to="/purchase-orders" style={({ isActive }) => getLinkStyle(isActive)}>
               🧾 Purchase Orders
             </NavLink>
+            {/* W3 slice 2: goods bought and billed together */}
+            <NavLink to="/purchases/direct" style={({ isActive }) => getLinkStyle(isActive)}>
+              🛒 Direct purchase
+            </NavLink>
           </>
         )}
 

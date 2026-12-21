@@ -16,7 +16,8 @@ namespace BoutiquePOS.Application.Common.Inventory;
 //   - Places are updated with an atomic upsert inside the posting transaction, so the sum over
 //     places equals the company quantity. A shop may go below zero (selling is still checked
 //     against the company quantity; stopping a sale on shop stock is a customer rule, not set).
-//   - W3 slice 1 (GAP-W2-009): a goods receipt adds stock at the shop or godown chosen on the receipt.
+//   - W3 slice 1 (GAP-W2-009): a goods receipt adds stock at the shop or godown chosen on the receipt;
+//     W3 slice 2: a purchase return of that receipt takes the stock from the same place.
 public sealed record StockPlace(StockLocationKind Kind, Guid LocationId, Guid ShopId);
 
 public static class StockPlacementService
@@ -184,6 +185,17 @@ public static class StockPlacementService
                     .FirstOrDefaultAsync(ct);
                 if (received is { ReceivingLocationKind: StockLocationKind kind, ReceivingLocationId: Guid placeId })
                     return await FindPlaceAsync(db, tenantId, kind, placeId, ct) ?? fallback;
+                break;
+            case MovementType.PurchaseReturn:
+                // W3 slice 2: goods returned to the supplier leave the place where that receipt put them.
+                var returnedFrom = await db.PurchaseReturnLineItems.AsNoTracking().IgnoreQueryFilters()
+                    .Where(r => r.TenantId == tenantId && r.Id == ledger.ReferenceId && r.GoodsReceiptLineItemId != null)
+                    .Join(db.GoodsReceiptLineItems.IgnoreQueryFilters(), r => r.GoodsReceiptLineItemId, l => (Guid?)l.Id, (r, l) => l.GoodsReceiptId)
+                    .Join(db.GoodsReceipts.IgnoreQueryFilters(), id => id, g => g.Id,
+                        (id, g) => new { g.ReceivingLocationKind, g.ReceivingLocationId })
+                    .FirstOrDefaultAsync(ct);
+                if (returnedFrom is { ReceivingLocationKind: StockLocationKind fromKind, ReceivingLocationId: Guid fromId })
+                    return await FindPlaceAsync(db, tenantId, fromKind, fromId, ct) ?? fallback;
                 break;
             case MovementType.SaleVoid:
                 var saleId = await db.SaleVoids.AsNoTracking().IgnoreQueryFilters()

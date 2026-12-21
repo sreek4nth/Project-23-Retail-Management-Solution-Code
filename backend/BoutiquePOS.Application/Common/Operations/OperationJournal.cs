@@ -18,6 +18,8 @@ public static class OperationJournal
     public const string SupplierPayment = "RecordSupplierPayment";
     public const string StockTransfer = "StockTransfer";   // W2 slice 8b
     public const string GoodsReceipt = "GoodsReceipt";     // W3 slice 1
+    public const string SupplierBill = "PostSupplierBill"; // W3 slice 2
+    public const string DirectPurchase = "DirectPurchase"; // W3 slice 2
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;

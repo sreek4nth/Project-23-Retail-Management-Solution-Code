@@ -7,6 +7,7 @@ public class PostSupplierBill_Response
     public string State { get; set; } = string.Empty;
     public decimal GrandTotal { get; set; }
     public List<PostSupplierBill_LineResult> Lines { get; set; } = new();
+    public bool IsReplay { get; set; }   // W3 slice 2
 }
 
 public class PostSupplierBill_LineResult
