@@ -66,8 +66,9 @@ export interface CurrentStockItem {
   material?: string;
   style?: string;
   quantityOnHand: number;
-  costPrice: number;
-  inventoryValue: number;
+  // W2 slice 3: null when the user may not see cost.
+  costPrice: number | null;
+  inventoryValue: number | null;
   totalValue: number;
   lastUpdatedAt: string;
 }

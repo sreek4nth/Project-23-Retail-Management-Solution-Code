@@ -74,7 +74,8 @@ export interface ProductVariant {
   sku: string;
   size?: string;
   color?: string;
-  costPrice: number;
+  // W2 slice 3: null when the user may not see cost (left out by the server).
+  costPrice: number | null;
   sellingPrice: number;
   mrp?: number;
   isActive: boolean;
@@ -86,7 +87,8 @@ export interface VariantFormData {
   sku: string;
   size?: string;
   color?: string;
-  costPrice: number;
+  // W2 slice 3: null on edit = keep the saved cost (user may not see cost).
+  costPrice: number | null;
   sellingPrice: number;
   mrp?: number;
 }

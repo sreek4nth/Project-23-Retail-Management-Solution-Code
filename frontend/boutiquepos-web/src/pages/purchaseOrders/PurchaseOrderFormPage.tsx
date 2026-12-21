@@ -109,7 +109,7 @@ export default function PurchaseOrderFormPage() {
       // Fill the last cost, unless the user already chose another item or typed a cost.
       setLineItems(prev => prev.map((line, i) =>
         i === index && line.productVariantId === id && line.expectedCostPrice === 0
-          ? { ...line, expectedCostPrice: data.costPrice }
+          ? { ...line, expectedCostPrice: data.costPrice ?? 0 } // W2 slice 3: null = cost hidden
           : line));
     } catch {
       setError('The last cost price could not be loaded. Please enter it.');

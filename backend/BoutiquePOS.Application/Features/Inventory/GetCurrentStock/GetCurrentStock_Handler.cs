@@ -9,11 +9,13 @@ public class GetCurrentStock_Handler : IRequestHandler<GetCurrentStock_Query, Re
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public GetCurrentStock_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public GetCurrentStock_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<List<GetCurrentStock_Response>>> Handle(
@@ -52,11 +54,15 @@ public class GetCurrentStock_Handler : IRequestHandler<GetCurrentStock_Query, Re
                 ProductId = x.product.Id,
                 ProductName = x.product.Name,
                 QuantityOnHand = x.stock.QuantityOnHand,
-                CostPrice = x.variant.CostPrice,
-                InventoryValue = x.stock.QuantityOnHand * x.variant.CostPrice,
+                CostPrice = (decimal?)x.variant.CostPrice,
+                InventoryValue = (decimal?)(x.stock.QuantityOnHand * x.variant.CostPrice),
                 LastUpdatedAt = x.stock.LastUpdatedAt
             })
             .ToListAsync(cancellationToken);
+
+        // W2 slice 3 (GAP-W1-024): cost and stock value are left out for users who may not see cost.
+        if (!await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewCostAsync(_context, tenantId, _user.UserId, _user.Role, cancellationToken))
+            results.ForEach(r => { r.CostPrice = null; r.InventoryValue = null; });
 
         return Result<List<GetCurrentStock_Response>>.Success(results);
     }

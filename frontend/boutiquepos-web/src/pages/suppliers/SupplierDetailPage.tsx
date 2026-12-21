@@ -3,6 +3,7 @@
 // Phase 10 UI/UX: colors switched to design tokens. Logic unchanged.
 
 import { useEffect, useState } from 'react';
+import { costText, COST_HIDDEN } from '../../services/catalog/costText';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supplierService } from '../../services/supplier/supplierService';
 import { SupplierForm } from '../../components/suppliers/SupplierForm';
@@ -137,7 +138,9 @@ export default function SupplierDetailPage() {
   if (loading) return <div style={{ padding: '32px', color: 'var(--rs-neutral-600)' }}>Loading supplier…</div>;
   if (error || !supplier) return <div style={{ padding: '32px', color: 'var(--rs-danger)' }}>{error ?? 'Not found.'}</div>;
 
-  const totalValue  = history.reduce((sum, h) => sum + h.totalValue, 0);
+  // W2 slice 3: the server leaves cost out for users who may not see it.
+  const costHidden  = history.some((h) => h.totalValue == null);
+  const totalValue  = history.reduce((sum, h) => sum + (h.totalValue ?? 0), 0);
   const totalOrders = history.length;
 
   return (
@@ -207,7 +210,7 @@ export default function SupplierDetailPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '20px' }}>
         {[
           { label: 'Stock Entries',  value: totalOrders.toString() },
-          { label: 'Total Value',    value: `₹${totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` },
+          { label: 'Total Value',    value: costHidden ? COST_HIDDEN : costText(totalValue) },
           { label: 'Payment Terms',  value: supplier.paymentTerms ?? 'Not set' },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--rs-neutral-100)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '14px 18px' }}>
@@ -285,9 +288,9 @@ export default function SupplierDetailPage() {
                     <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)', fontFamily: 'monospace', fontSize: '13px' }}>{h.sku}</td>
                     <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)' }}>{h.variantLabel ?? '—'}</td>
                     <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>{h.quantity}</td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>₹{h.costPrice.toFixed(2)}</td>
+                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>{costText(h.costPrice)}</td>
                     <td style={{ padding: '10px 12px', fontWeight: '500', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>
-                      ₹{h.totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      {costText(h.totalValue)}
                     </td>
                     <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>{h.referenceNumber ?? '—'}</td>
                   </tr>
@@ -301,7 +304,7 @@ export default function SupplierDetailPage() {
                   </td>
                   <td />
                   <td style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>
-                    ₹{totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    {costHidden ? COST_HIDDEN : costText(totalValue)}
                   </td>
                   <td />
                 </tr>

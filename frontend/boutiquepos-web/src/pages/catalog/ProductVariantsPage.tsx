@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { COST_HIDDEN } from '../../services/catalog/costText';
 import { useParams, useNavigate } from 'react-router-dom';
 import { VariantForm } from '../../components/catalog/VariantForm';
 import VariantUnitsPanel from '../../components/catalog/VariantUnitsPanel';
@@ -189,7 +190,7 @@ export default function ProductVariantsPage() {
                   <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '12px', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{v.sku}</td>
                   <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{v.size || '—'}</td>
                   <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{v.color || '—'}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{v.costPrice.toFixed(2)}</td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{v.costPrice == null ? COST_HIDDEN : v.costPrice.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{v.sellingPrice.toFixed(2)}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)' }}>{v.mrp != null ? v.mrp.toFixed(2) : '-'}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>

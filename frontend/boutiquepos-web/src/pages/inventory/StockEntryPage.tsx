@@ -75,7 +75,7 @@ export default function StockEntryPage() {
     try {
       const { data } = await variantService.getById(variant.productId, id);
       // Fill the last cost, unless the user already chose another item or typed a cost.
-      setForm(prev => (prev.productVariantId === id && prev.costPrice === 0 ? { ...prev, costPrice: data.costPrice } : prev));
+      setForm(prev => (prev.productVariantId === id && prev.costPrice === 0 ? { ...prev, costPrice: data.costPrice ?? 0 } : prev)); // W2 slice 3: null = cost hidden
     } catch {
       setError('The last cost price could not be loaded. Please enter it.');
     }

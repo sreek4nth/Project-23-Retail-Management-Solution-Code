@@ -14,7 +14,9 @@ public class ProductVariant_Update_Command : IRequest<Result<ProductVariant_Upda
     public string Sku { get; set; } = string.Empty;
     public string? Size { get; set; }
     public string? Color { get; set; }
-    public decimal CostPrice { get; set; }
+    // W2 slice 3 (GAP-W1-024): null keeps the saved cost. Users who may not see cost
+    // (their screen does not receive it) send null; they cannot set a new cost.
+    public decimal? CostPrice { get; set; }
     public decimal SellingPrice { get; set; }
     public decimal? Mrp { get; set; }
 }
@@ -27,7 +29,7 @@ public class ProductVariant_Update_Response
     public string Sku { get; set; } = string.Empty;
     public string? Size { get; set; }
     public string? Color { get; set; }
-    public decimal CostPrice { get; set; }
+    public decimal? CostPrice { get; set; }
     public decimal SellingPrice { get; set; }
     public decimal? Mrp { get; set; }
     public bool IsActive { get; set; }
@@ -56,7 +58,8 @@ public class ProductVariant_Update_Validator : AbstractValidator<ProductVariant_
             .When(x => x.Color != null);
 
         RuleFor(x => x.CostPrice)
-            .GreaterThanOrEqualTo(0).WithMessage("Cost price must be zero or greater.");
+            .GreaterThanOrEqualTo(0).WithMessage("Cost price must be zero or greater.")
+            .When(x => x.CostPrice.HasValue);
 
         RuleFor(x => x.SellingPrice)
             .GreaterThanOrEqualTo(0).WithMessage("Selling price must be zero or greater.");
@@ -72,11 +75,13 @@ public class ProductVariant_Update_Handler : IRequestHandler<ProductVariant_Upda
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public ProductVariant_Update_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public ProductVariant_Update_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<ProductVariant_Update_Response>> Handle(
@@ -94,6 +99,12 @@ public class ProductVariant_Update_Handler : IRequestHandler<ProductVariant_Upda
         if (variant is null)
             return Result<ProductVariant_Update_Response>.Failure("Variant not found.");
 
+        // W2 slice 3 (GAP-W1-024): only users who may see cost may change it.
+        var canViewCost = await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewCostAsync(_context, tenantId, _user.UserId, _user.Role, cancellationToken);
+        if (request.CostPrice.HasValue && request.CostPrice.Value != variant.CostPrice && !canViewCost)
+            return Result<ProductVariant_Update_Response>.Failure(
+                "You do not have permission to change the cost price.", "cost_forbidden");
+
         // SKU uniqueness check — exclude current variant
         var normalizedSku = request.Sku.Trim().ToUpperInvariant();
         var skuConflict = await _context.ProductVariants
@@ -109,7 +120,8 @@ public class ProductVariant_Update_Handler : IRequestHandler<ProductVariant_Upda
         variant.Sku = normalizedSku;
         variant.Size = request.Size?.Trim();
         variant.Color = request.Color?.Trim();
-        variant.CostPrice = request.CostPrice;
+        if (request.CostPrice.HasValue)
+            variant.CostPrice = request.CostPrice.Value;
         variant.SellingPrice = request.SellingPrice;
         variant.Mrp = request.Mrp;
         variant.UpdatedAt = DateTime.UtcNow;
@@ -123,7 +135,7 @@ public class ProductVariant_Update_Handler : IRequestHandler<ProductVariant_Upda
             Sku = variant.Sku,
             Size = variant.Size,
             Color = variant.Color,
-            CostPrice = variant.CostPrice,
+            CostPrice = canViewCost ? variant.CostPrice : (decimal?)null,
             SellingPrice = variant.SellingPrice,
             Mrp = variant.Mrp,
             IsActive = variant.IsActive,

@@ -10,7 +10,8 @@ public class GetCurrentStock_Response
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public decimal QuantityOnHand { get; set; }
-    public decimal CostPrice { get; set; }
-    public decimal InventoryValue { get; set; }
+    // W2 slice 3: null when the user may not see cost (GAP-W1-024).
+    public decimal? CostPrice { get; set; }
+    public decimal? InventoryValue { get; set; }
     public DateTime LastUpdatedAt { get; set; }
 }
