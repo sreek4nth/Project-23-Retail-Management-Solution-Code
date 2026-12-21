@@ -4,6 +4,7 @@
 // from the version that was loaded (the server refuses older versions).
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { openLines, sendToBill } from '../../services/estimates/estimateToBill';
 import ProductSearchPanel from '../../components/billing/ProductSearchPanel';
 import ItemUnitSelect from '../../components/catalog/ItemUnitSelect';
 import { estimatesService, ESTIMATE_STATUS_TEXT } from '../../services/estimates/estimatesService';
@@ -73,6 +74,8 @@ export default function EstimateEditorPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // W2 slice 6b: estimate lines ticked for billing.
+  const [toBill, setToBill] = useState<string[]>([]);
 
   const [rateNames, setRateNames] = useState<string[]>(['Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5']);
   const [cashierMayChooseRate, setCashierMayChooseRate] = useState(false);
@@ -89,6 +92,7 @@ export default function EstimateEditorPage() {
     setCustomerPhone(e.customerPhone ?? '');
     setNotes(e.notes ?? '');
     setDirty(false);
+    setToBill([]);
   };
 
   useEffect(() => {
@@ -185,6 +189,17 @@ export default function EstimateEditorPage() {
     }
   };
 
+  // W2 slice 6b (NR-09, DEC-02 default): any open lines can be billed; each line once.
+  const canBill = !!estimate && !dirty && (estimate.status === 'Draft' || estimate.status === 'PartlyConverted')
+    && openLines(estimate.lines).length > 0;
+  const billSelected = () => {
+    if (!estimate) return;
+    const chosen = openLines(estimate.lines).filter((l) => toBill.includes(l.lineId));
+    if (chosen.length === 0) return;
+    sendToBill({ estimateId: estimate.estimateId, estimateNumber: estimate.estimateNumber, lines: chosen });
+    navigate('/billing/pos');
+  };
+
   const saved = (variantId: string) => (!dirty ? estimate?.lines.find((l) => l.productVariantId === variantId) : undefined);
 
   return (
@@ -211,14 +226,27 @@ export default function EstimateEditorPage() {
 
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
-          <tr style={{ textAlign: 'left' }}><th>Item</th><th>Quantity</th><th>Unit</th><th>Rate</th><th style={{ textAlign: 'right' }}>Price</th><th style={{ textAlign: 'right' }}>Total</th><th /></tr>
+          <tr style={{ textAlign: 'left' }}>{canBill && <th>Bill</th>}<th>Item</th><th>Quantity</th><th>Unit</th><th>Rate</th><th style={{ textAlign: 'right' }}>Price</th><th style={{ textAlign: 'right' }}>Total</th><th /></tr>
         </thead>
         <tbody>
           {lines.map((l) => {
             const s = saved(l.productVariantId);
             return (
               <tr key={l.productVariantId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }} data-testid={`estimate-line-${l.sku}`}>
-                <td>{l.productName}<br /><small>{l.sku}</small></td>
+                {canBill && (
+                  <td>
+                    {s && !s.convertedSaleId && (
+                      <input type="checkbox" aria-label={`Bill ${l.sku}`} checked={toBill.includes(s.lineId)}
+                        onChange={(e) => setToBill((prev) => e.target.checked ? [...prev, s.lineId] : prev.filter((x) => x !== s.lineId))} />
+                    )}
+                  </td>
+                )}
+                <td>
+                  {l.productName}<br /><small>{l.sku}</small>
+                  {s?.convertedSaleId && (
+                    <><br /><small data-testid={`billed-${l.sku}`}>Billed: {s.convertedInvoiceNumber ?? 'yes'}</small></>
+                  )}
+                </td>
                 <td>
                   {editable ? (
                     <input type="number" aria-label={`Quantity ${l.sku}`} min={1} style={{ width: '70px' }}
@@ -256,6 +284,11 @@ export default function EstimateEditorPage() {
 
       <div style={{ display: 'flex', gap: '8px' }}>
         {editable && <button type="button" className="rms-button" disabled={busy || lines.length === 0} onClick={save}>Save estimate</button>}
+        {canBill && (
+          <button type="button" className="rms-button" disabled={busy || toBill.length === 0} onClick={billSelected}>
+            Bill selected lines ({toBill.length})
+          </button>
+        )}
         {estimate && <button type="button" className="rms-button" disabled={busy || dirty} onClick={copy}>Copy</button>}
         {estimate && (estimate.status === 'Draft' || estimate.status === 'PartlyConverted') && (
           <button type="button" className="rms-button" disabled={busy || dirty} onClick={cancelEstimate}>Cancel estimate</button>

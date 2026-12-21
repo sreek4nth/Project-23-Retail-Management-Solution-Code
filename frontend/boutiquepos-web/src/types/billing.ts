@@ -47,6 +47,10 @@ export interface CartItem {
   unitCode?: string;
   unitFactor?: number;
   enteredQuantity?: number;
+  // W2 slice 6b (NR-09): the line comes from an estimate. Quantity, unit and price are the
+  // estimate's and cannot be changed here; the server checks them again.
+  estimateLineId?: string;
+  estimateNumber?: string;
 }
 
 export interface InvoiceDiscount {
@@ -110,6 +114,8 @@ export interface CompleteSaleLineRequest {
   // W2 slice 4a: unit the quantity was typed in; quantity must then be the base quantity.
   unitId?: string;
   enteredQuantity?: number;
+  // W2 slice 6b: estimate line this bill line converts (each converts once).
+  estimateLineId?: string;
 }
 
 export interface CompleteSalePaymentRequest {

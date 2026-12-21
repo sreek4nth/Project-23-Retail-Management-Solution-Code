@@ -31,6 +31,8 @@ export interface EstimateLine {
   gstAmount: number;
   lineTotal: number;
   convertedSaleId?: string | null;
+  // W2 slice 6b: invoice number of the bill this line went to.
+  convertedInvoiceNumber?: string | null;
 }
 
 export interface Estimate {
