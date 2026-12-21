@@ -1,6 +1,6 @@
 // W2 slice 8a/8b (NR-14): stock by place and stock transfers.
 import apiClient from '../../api/apiClient';
-import type { PostStockTransferRequest, StockAtPlace, StockLocationKind, StockPlace, StockTransfer } from '../../types/stockPlaces';
+import type { PlaceMinimumRow, PostStockTransferRequest, StockAtPlace, StockCount, StockCountStatus, StockLocationKind, StockPlace, StockTransfer } from '../../types/stockPlaces';
 
 export const PENDING_TRANSFER_KEY = 'p23.pendingTransferKey';
 
@@ -17,6 +17,18 @@ export const stockPlacesService = {
     apiClient.get<StockAtPlace>(`/stock-places/${kind}/${id}/stock`, { params }),
   transfers: (params: { page?: number; pageSize?: number }) =>
     apiClient.get<{ items: StockTransfer[]; totalCount: number; page: number; pageSize: number }>('/stock-transfers', { params }),
+
+  // W2 slice 8c: stock counts (approval by another manager or the owner) and minimum stock.
+  counts: (params: { status?: StockCountStatus; page?: number; pageSize?: number }) =>
+    apiClient.get<{ items: StockCount[]; totalCount: number; page: number; pageSize: number }>('/stock-counts', { params }),
+  submitCount: (request: { kind: StockLocationKind; locationId: string; note?: string; lines: { productVariantId: string; countedQuantity: number }[] }) =>
+    apiClient.post<StockCount>('/stock-counts', request),
+  approveCount: (id: string, note?: string) => apiClient.post<StockCount>(`/stock-counts/${id}/approve`, { note }),
+  rejectCount: (id: string, note?: string) => apiClient.post<StockCount>(`/stock-counts/${id}/reject`, { note }),
+  minimums: (kind: StockLocationKind, id: string, belowOnly: boolean) =>
+    apiClient.get<PlaceMinimumRow[]>(`/stock-places/${kind}/${id}/minimums`, { params: { belowOnly } }),
+  setMinimum: (kind: StockLocationKind, id: string, variantId: string, minimumQuantity: number) =>
+    apiClient.put<boolean>(`/stock-places/${kind}/${id}/minimums/${variantId}`, { minimumQuantity }),
 
   // Same retry rule as returns: reuse an unresolved key after a lost answer (5xx / network) so the
   // retry replays instead of moving stock twice; clear it on success or a definite refusal.

@@ -9,7 +9,8 @@ namespace BoutiquePOS.Application.Common.Inventory;
 //   - Only for groups that have an active shop; otherwise nothing is placed (C4 behaviour).
 //   - Default place = the first active shop by code. An item's stock is placed there the first
 //     time it moves after shops exist ("Opening" row = company quantity before that movement).
-//   - Sale, sale return, exchange and sale void movements go to the shop of the bill; all other
+//   - Sale, sale return, exchange and sale void movements go to the shop of the bill; an approved
+//     stock count adjusts stock at the counted place (W2-8c); all other
 //     sellable movements (stock entry, goods receipt, adjustment, purchase return, damage,
 //     reinstatement) go to the default place.
 //   - Places are updated with an atomic upsert inside the posting transaction, so the sum over
@@ -163,6 +164,15 @@ public static class StockPlacementService
                 shopId = await db.SaleReturns.AsNoTracking().IgnoreQueryFilters()
                              .Where(r => r.TenantId == tenantId && r.Id == ledger.ReferenceId).Select(r => r.ShopId).FirstOrDefaultAsync(ct)
                          ?? await SaleShopAsync(db, tenantId, ledger.ReferenceId, ct);
+                break;
+            case MovementType.Adjustment:
+                // W2 slice 8c: an approved stock count line adjusts stock at the count's place.
+                var counted = await db.StockCountLines.AsNoTracking().IgnoreQueryFilters()
+                    .Where(l => l.TenantId == tenantId && l.Id == ledger.ReferenceId)
+                    .Join(db.StockCounts.IgnoreQueryFilters(), l => l.StockCountId, c => c.Id, (l, c) => new { c.LocationKind, c.LocationId })
+                    .FirstOrDefaultAsync(ct);
+                if (counted is not null)
+                    return await FindPlaceAsync(db, tenantId, counted.LocationKind, counted.LocationId, ct) ?? fallback;
                 break;
             case MovementType.SaleVoid:
                 var saleId = await db.SaleVoids.AsNoTracking().IgnoreQueryFilters()

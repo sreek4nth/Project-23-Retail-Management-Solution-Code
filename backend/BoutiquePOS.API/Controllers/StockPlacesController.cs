@@ -42,6 +42,42 @@ public class StockPlacesController : ControllerBase
         return Answer(result);
     }
 
+    // W2 slice 8c: stock counts with manager approval
+    [HttpGet("api/stock-counts")]
+    public async Task<IActionResult> Counts([FromQuery] StockCountStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        Answer(await _mediator.Send(new ListStockCounts_Query { Status = status, Page = page, PageSize = pageSize }, ct));
+
+    [HttpPost("api/stock-counts")]
+    public async Task<IActionResult> SubmitCount(SubmitStockCount_Command command, CancellationToken ct) =>
+        Answer(await _mediator.Send(command, ct));
+
+    [HttpPost("api/stock-counts/{id:guid}/approve")]
+    public async Task<IActionResult> Approve(Guid id, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DecisionBody? body, CancellationToken ct) =>
+        Answer(await _mediator.Send(new DecideStockCount_Command { StockCountId = id, Approve = true, Note = body?.Note }, ct));
+
+    [HttpPost("api/stock-counts/{id:guid}/reject")]
+    public async Task<IActionResult> Reject(Guid id, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DecisionBody? body, CancellationToken ct) =>
+        Answer(await _mediator.Send(new DecideStockCount_Command { StockCountId = id, Approve = false, Note = body?.Note }, ct));
+
+    public sealed class DecisionBody
+    {
+        public string? Note { get; set; }
+    }
+
+    // W2 slice 8c: minimum stock per place and the reorder list (NR-15)
+    [HttpGet("api/stock-places/{kind}/{id:guid}/minimums")]
+    public async Task<IActionResult> Minimums(StockLocationKind kind, Guid id, [FromQuery] bool belowOnly = false, CancellationToken ct = default) =>
+        Answer(await _mediator.Send(new GetPlaceMinimums_Query { Kind = kind, LocationId = id, BelowOnly = belowOnly }, ct));
+
+    [HttpPut("api/stock-places/{kind}/{id:guid}/minimums/{variantId:guid}")]
+    public async Task<IActionResult> SetMinimum(StockLocationKind kind, Guid id, Guid variantId, [FromBody] MinimumBody body, CancellationToken ct) =>
+        Answer(await _mediator.Send(new SetPlaceMinimum_Command { Kind = kind, LocationId = id, ProductVariantId = variantId, MinimumQuantity = body.MinimumQuantity }, ct));
+
+    public sealed class MinimumBody
+    {
+        public decimal MinimumQuantity { get; set; }
+    }
+
     private IActionResult Answer<T>(BoutiquePOS.Application.Common.Result<T> result)
     {
         if (result.IsSuccess) return Ok(result.Data);
@@ -52,6 +88,10 @@ public class StockPlacesController : ControllerBase
             StockPlaceErrors.KeyConflict => Conflict(body),
             StockPlaceErrors.NotEnough => Conflict(body),
             StockPlaceErrors.PlaceNotFound => NotFound(body),
+            StockCountErrors.NotFound => NotFound(body),
+            StockCountErrors.Decided => Conflict(body),
+            StockCountErrors.SelfApproval => StatusCode(StatusCodes.Status403Forbidden, body),
+            StockCountErrors.Negative => Conflict(body),
             _ => BadRequest(body),
         };
     }

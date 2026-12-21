@@ -59,3 +59,42 @@ export interface PostStockTransferRequest {
   note?: string;
   lines: { productVariantId: string; quantity: number }[];
 }
+
+// W2 slice 8c (NR-14, NR-15): stock counts and minimum stock per place.
+export type StockCountStatus = 'Submitted' | 'Approved' | 'Rejected';
+
+export interface StockCountLine {
+  lineNumber: number;
+  productVariantId: string;
+  productName: string;
+  sku: string;
+  systemQuantity: number;
+  countedQuantity: number;
+  difference: number;
+}
+
+export interface StockCount {
+  stockCountId: string;
+  countNumber: string;
+  kind: StockLocationKind;
+  locationId: string;
+  placeLabel: string;
+  status: StockCountStatus;
+  note?: string | null;
+  countedByUserId: string;
+  countedByName?: string | null;
+  submittedAt: string;
+  decidedByName?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  lines: StockCountLine[];
+}
+
+export interface PlaceMinimumRow {
+  productVariantId: string;
+  productName: string;
+  sku: string;
+  minimumQuantity: number;
+  quantityHere: number;
+  shortBy: number;
+}
