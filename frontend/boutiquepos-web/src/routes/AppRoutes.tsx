@@ -101,6 +101,8 @@ import NotificationQueuePage   from '../pages/integrations/NotificationQueuePage
 import EstimatesPage           from '../pages/estimates/EstimatesPage';
 import OperationsPage          from '../pages/operations/OperationsPage';
 import EstimateEditorPage      from '../pages/estimates/EstimateEditorPage';
+import EstimateDocumentPage    from '../pages/documents/EstimateDocumentPage';
+import InvoiceDocumentPage     from '../pages/documents/InvoiceDocumentPage';
 
 export default function AppRoutes() {
   return (
@@ -111,6 +113,9 @@ export default function AppRoutes() {
       {/* Receipt print — no Layout wrapper (bare page for window.print()) */}
       <Route element={<ProtectedRoute />}>
         <Route path="/receipts/:saleId/print" element={<ReceiptPrintPage />} />
+        {/* W2 slice 9: A4 estimate and tax invoice for print / PDF (no menu chrome) */}
+        <Route path="/estimates/:id/print" element={<EstimateDocumentPage />} />
+        <Route path="/invoices/:saleId/document" element={<InvoiceDocumentPage />} />
       </Route>
 
       {/* Protected — wrapped in Layout */}

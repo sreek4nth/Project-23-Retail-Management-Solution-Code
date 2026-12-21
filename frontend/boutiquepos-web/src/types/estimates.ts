@@ -53,6 +53,10 @@ export interface Estimate {
   createdAt: string;
   updatedAt?: string | null;
   lines: EstimateLine[];
+  // W2 slice 9: issuer details for the printed / PDF estimate (set when one estimate is read).
+  sellerName?: string | null;
+  sellerGstin?: string | null;
+  shopLabel?: string | null;
 }
 
 export interface SaveEstimateRequest {

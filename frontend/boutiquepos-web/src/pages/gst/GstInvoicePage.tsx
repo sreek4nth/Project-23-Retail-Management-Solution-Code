@@ -72,6 +72,14 @@ export default function GstInvoicePage() {
           GST Invoice
         </h2>
         {invoice && (
+          <div style={{ display: 'flex', gap: '8px' }}>
+          {/* W2 slice 9: A4 tax invoice for print / PDF */}
+          <button
+            onClick={() => window.open(`/invoices/${saleId}/document`, '_blank')}
+            style={{ padding: '7px 14px', background: 'white', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', color: '#374151' }}
+          >
+            A4 invoice / PDF
+          </button>
           <button
             onClick={() => setShowHistory(h => !h)}
             style={{
@@ -86,6 +94,7 @@ export default function GstInvoicePage() {
           >
             {showHistory ? 'Hide' : 'View'} Print History
           </button>
+          </div>
         )}
       </div>
 
