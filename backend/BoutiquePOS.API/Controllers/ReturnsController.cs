@@ -83,10 +83,22 @@ public class ReturnsController : ControllerBase
         [FromBody] ProcessReturn_Command command,
         CancellationToken cancellationToken)
     {
+        // W2 slice 2b (GAP-W2-003): same convention as sales and exchanges - the operation key
+        // comes from the Idempotency-Key header only, and a return now requires one.
+        command.OperationKey = Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
+
         var result = await _mediator.Send(command, cancellationToken);
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetReturnById), new { id = result.Data!.SaleReturnId }, result.Data)
-            : BadRequest(new { error = result.Error, code = result.Code });
+        if (!result.IsSuccess)
+        {
+            if (result.Code == "operation_key_conflict")
+                return Conflict(new { error = result.Error, code = result.Code });
+            return BadRequest(new { error = result.Error, code = result.Code });
+        }
+
+        if (result.Data is { IsReplay: true })
+            Response.Headers["Idempotent-Replayed"] = "true";
+
+        return CreatedAtAction(nameof(GetReturnById), new { id = result.Data!.SaleReturnId }, result.Data);
     }
 
     /// <summary>

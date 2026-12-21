@@ -191,7 +191,7 @@ public class RecordRefund_Handler : IRequestHandler<RecordRefund_Command, Result
             new[] { ShopCapability.Refund }, documentShopId: saleReturn.ShopId,
             cancellationToken);
         if (shiftError is not null)
-            return Result<RecordRefund_Response>.Failure(shiftError, shiftErrorCode);
+            return Result<RecordRefund_Response>.Failure(shiftError, shiftErrorCode!);
         var shiftId = postingScope!.ShiftId;
 
         // 4. Create RefundTransaction

@@ -512,7 +512,7 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             new[] { ShopCapability.Sell }, documentShopId: null,
             cancellationToken);
         if (shiftError is not null)
-            return Result<CompleteSale_Response>.Failure(shiftError, shiftErrorCode);
+            return Result<CompleteSale_Response>.Failure(shiftError, shiftErrorCode!);
         var shiftId = postingScope!.ShiftId;
 
         var postInput = new SalePostingService.Input(
