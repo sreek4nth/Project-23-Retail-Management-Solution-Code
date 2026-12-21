@@ -36,6 +36,7 @@ import type { ScannerInputHandle, ScanResult } from '../../components/billing/Sc
 import type { ProductSearchPanelHandle } from '../../components/billing/ProductSearchPanel';
 import { useKeyboardShortcuts, type ShortcutMap } from '../../hooks/useKeyboardShortcuts';
 import { productSearchService } from '../../services/billing/productSearchService';
+import type { VariantUnit } from '../../types/units';
 
 export default function POSBillingPage() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -136,11 +137,16 @@ export default function POSBillingPage() {
     setCartItems((prev) => {
       const existing = prev.find((c) => c.productVariantId === item.productVariantId);
       if (existing) {
-        return prev.map((c) =>
-          c.productVariantId === item.productVariantId
-            ? { ...c, quantity: Math.min(c.quantity + 1, c.quantityAvailable) }
-            : c
-        );
+        return prev.map((c) => {
+          if (c.productVariantId !== item.productVariantId) return c;
+          // W2 slice 4a: a line in another unit grows by one of that unit.
+          if (c.unitId && c.unitFactor) {
+            const entered = (c.enteredQuantity ?? 1) + 1;
+            const base = entered * c.unitFactor;
+            return base <= c.quantityAvailable ? { ...c, enteredQuantity: entered, quantity: Number(base.toFixed(6)) } : c;
+          }
+          return { ...c, quantity: Math.min(c.quantity + 1, c.quantityAvailable) };
+        });
       }
       return [
         ...prev,
@@ -163,6 +169,27 @@ export default function POSBillingPage() {
 
   const handleUpdateQuantity = (productVariantId: string, quantity: number) => {
     setCartItems((prev) => prev.map((c) => (c.productVariantId === productVariantId ? { ...c, quantity } : c)));
+  };
+
+  // W2 slice 4a (GAP-W1-026): sell a line in one of the item's units. The quantity box then counts
+  // that unit; quantity stays the base quantity (units x factor). The server converts again and
+  // refuses a mismatch. null = back to the base unit (1).
+  const handleUpdateUnit = (productVariantId: string, unit: VariantUnit | null, enteredQuantity?: number) => {
+    setCartItems((prev) => prev.map((c) => {
+      if (c.productVariantId !== productVariantId) return c;
+      if (!unit) {
+        return { ...c, unitId: undefined, unitCode: undefined, unitFactor: undefined, enteredQuantity: undefined, quantity: 1 };
+      }
+      const entered = enteredQuantity ?? 1;
+      return {
+        ...c,
+        unitId: unit.unitId,
+        unitCode: unit.code,
+        unitFactor: unit.factor,
+        enteredQuantity: entered,
+        quantity: Number((entered * unit.factor).toFixed(6)),
+      };
+    }));
   };
 
   const handleRemove = (productVariantId: string) => {
@@ -499,6 +526,8 @@ export default function POSBillingPage() {
           lineDiscountValue: c.lineDiscountValue,
           overrideUnitPrice: c.overrideUnitPrice,
           rateSlot: c.rateSlot, // W1 slice 7c: the server prices the line from this rate
+          unitId: c.unitId, // W2 slice 4a: the server converts enteredQuantity of this unit
+          enteredQuantity: c.unitId ? c.enteredQuantity : undefined,
         })),
         invoiceDiscountType,
         invoiceDiscountValue,
@@ -666,7 +695,7 @@ export default function POSBillingPage() {
           <ProductSearchPanel ref={searchPanelRef} onSelect={handleSelect} />
         </div>
         <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px', overflowY: 'auto' }}>
-          <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} />
+          <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
           <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
           <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
           <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} />

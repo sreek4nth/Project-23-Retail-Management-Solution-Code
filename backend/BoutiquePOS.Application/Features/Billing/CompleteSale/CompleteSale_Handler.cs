@@ -33,6 +33,12 @@ public class CompleteSaleLineInput
     // W1 slice 7c (NR-06): selling rate slot 1-5 for this line. Null = catalogue SellingPrice.
     // The server takes the price from the item's rate; an override (above) still needs approval.
     public int? RateSlot { get; set; }
+
+    // W2 slice 4a (GAP-W1-026): sell in one of the item's units (for example 2 TIN of 20 LTR).
+    // UnitId = the unit, EnteredQuantity = the quantity in that unit. The server converts it
+    // exactly; Quantity must then be the base quantity (2 TIN -> 40). Null = base unit, as before.
+    public Guid? UnitId { get; set; }
+    public decimal? EnteredQuantity { get; set; }
 }
 
 public class CompleteSalePaymentInput
@@ -87,6 +93,9 @@ public class CompleteSaleItemResponse
     // C4 P0-5: catalogue price when the line was sold at an overridden price.
     public decimal? ListUnitPrice { get; set; }
     public string? RateName { get; set; } // W1 slice 7c: selling rate used (null = selling price)
+    // W2 slice 4a: unit the line was sold in (null = base unit).
+    public string? EnteredUnitCode { get; set; }
+    public decimal? EnteredQuantity { get; set; }
     public decimal LineDiscountAmount { get; set; }
     public decimal TaxableAmount { get; set; }
     public decimal GstRate { get; set; }
@@ -266,6 +275,22 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             .ToListAsync(cancellationToken);
 
         var variantMap = variants.ToDictionary(v => v.Id);
+
+        // W2 slice 4a (GAP-W1-026): lines typed in another unit are converted on the server; the
+        // base quantity sent must match, so prices, stock, approvals and replay all use one value.
+        var lineUnits = new Dictionary<Guid, BoutiquePOS.Application.Features.Units.LineUnitSnapshot>();
+        foreach (var item in request.Items.Where(i => i.UnitId.HasValue))
+        {
+            var (baseQuantity, snapshot, unitError) = await BoutiquePOS.Application.Features.Units.LineUnits.ResolveForSaleAsync(
+                _context, tenantId, item.ProductVariantId, item.UnitId!.Value, item.EnteredQuantity, cancellationToken);
+            if (unitError is not null)
+                return Result<CompleteSale_Response>.Failure(unitError, "invalid_unit");
+            if (baseQuantity != item.Quantity)
+                return Result<CompleteSale_Response>.Failure(
+                    $"{item.EnteredQuantity} {snapshot!.Code} is {baseQuantity} in the base unit, not {item.Quantity}. Please re-add the line.",
+                    "unit_quantity_mismatch");
+            lineUnits[item.ProductVariantId] = snapshot!;
+        }
 
         foreach (var item in request.Items)
         {
@@ -527,7 +552,8 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                 i.ProductVariantId, i.Quantity, i.LineDiscountType, i.LineDiscountValue, i.OverrideUnitPrice,
                 ListUnitPrice: listPrices[i.ProductVariantId],                     // W1 slice 7c
                 RateSlot: i.RateSlot,
-                RateName: rateNames.GetValueOrDefault(i.ProductVariantId))).ToList(),
+                RateName: rateNames.GetValueOrDefault(i.ProductVariantId),
+                Unit: lineUnits.GetValueOrDefault(i.ProductVariantId))).ToList(),
             Payments: request.Payments.Select(p => new SalePostingService.PaymentInput(
                 p.PaymentMode, p.Amount, p.ReferenceNumber, p.CashReceived, p.CashApplied, p.ChangeGiven, p.Operator)).ToList(),
             InvoiceDiscountType: request.InvoiceDiscountType,
@@ -565,6 +591,8 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                 UnitPrice = si.UnitPrice,
                 ListUnitPrice = si.ListUnitPriceSnapshot,
                 RateName = si.RateNameSnapshot,
+                EnteredUnitCode = si.EnteredUnitCode,
+                EnteredQuantity = si.EnteredQuantity,
                 LineDiscountAmount = si.LineDiscountAmount,
                 TaxableAmount = si.TaxableAmount,
                 GstRate = si.GstRate,
@@ -630,6 +658,9 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             // C4 P0-5: only appended when present so existing fingerprints are unchanged.
             if (i.OverrideUnitPrice.HasValue)
                 sb.Append(",ovr=").Append(D(i.OverrideUnitPrice));
+            // W2 slice 4a: only appended when present so existing fingerprints are unchanged.
+            if (i.UnitId.HasValue)
+                sb.Append(",unit=").Append(i.UnitId.Value.ToString("D")).Append(",eq=").Append(D(i.EnteredQuantity));
             sb.Append('|');
         }
         foreach (var p in r.Payments)

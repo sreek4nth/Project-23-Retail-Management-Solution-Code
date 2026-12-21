@@ -4,6 +4,7 @@
 // HSN codes per line, taxable value, and grand total.
 
 import type { GstInvoiceSummary } from '../../types/gst';
+import { quantityLabel } from '../../services/billing/quantityLabel';
 
 interface GstInvoiceViewProps {
   invoice: GstInvoiceSummary;
@@ -92,7 +93,7 @@ export default function GstInvoiceView({
                     {item.hsnCode ? ` · HSN: ${item.hsnCode}` : ''}
                   </span>
                 </td>
-                <td style={td('center')}>{item.quantity}</td>
+                <td style={td('center')}>{quantityLabel(item)}</td>
                 <td style={td('right')}>{fmt(item.unitPrice)}</td>
                 <td style={td('right')}>
                   {item.lineDiscountAmount > 0 ? (

@@ -50,4 +50,36 @@ public static class LineUnits
 
         return new LineUnitResult((int)converted.Value, new LineUnitSnapshot(chosen.Code, chosen.Factor, enteredQuantity.Value), null);
     }
+
+    /// <summary>
+    /// W2 slice 4a (GAP-W1-026): a sale line typed in one of the item's units. Same exact conversion
+    /// and checks as above, but billing keeps decimal base quantities (Sale lines are decimal), so a
+    /// result such as 0.5 TIN = 10 LTR is allowed when the base unit allows it. The factor is taken
+    /// from the item's unit setup now and saved on the line, so a later factor change does not
+    /// change posted lines.
+    /// </summary>
+    public static async Task<(decimal BaseQuantity, LineUnitSnapshot? Snapshot, string? Error)> ResolveForSaleAsync(
+        IAppDbContext db, Guid tenantId, Guid variantId, Guid unitId, decimal? enteredQuantity, CancellationToken ct)
+    {
+        if (enteredQuantity is not > 0m)
+            return (0m, null, "Quantity must be greater than zero.");
+
+        var units = await db.ProductVariantUnits.AsNoTracking()
+            .Where(x => x.ProductVariantId == variantId && x.TenantId == tenantId)
+            .Select(x => new { x.UnitOfMeasureId, x.IsBase, x.Factor, x.UnitOfMeasure.Code, x.UnitOfMeasure.DecimalPlaces, x.UnitOfMeasure.IsActive })
+            .ToListAsync(ct);
+        var chosen = units.FirstOrDefault(u => u.UnitOfMeasureId == unitId);
+        var baseUnit = units.FirstOrDefault(u => u.IsBase);
+        if (chosen is null || baseUnit is null)
+            return (0m, null, "This unit is not set for the item.");
+        if (!chosen.IsActive)
+            return (0m, null, $"Unit {chosen.Code} is inactive.");
+
+        var (converted, error) = UnitConversion.ToBase(
+            enteredQuantity.Value, chosen.Code, chosen.DecimalPlaces, chosen.Factor, baseUnit.Code, baseUnit.DecimalPlaces);
+        if (error is not null)
+            return (0m, null, error);
+
+        return (converted!.Value, new LineUnitSnapshot(chosen.Code, chosen.Factor, enteredQuantity.Value), null);
+    }
 }

@@ -67,6 +67,10 @@ export interface GstInvoiceLineItem {
   sku: string;
   hsnCode: string;
   quantity: number;
+  // W2 slice 4a: unit the line was sold in, as saved on the line (null = base unit).
+  enteredUnitCode?: string | null;
+  enteredUnitFactor?: number | null;
+  enteredQuantity?: number | null;
   unitPrice: number;
   lineDiscountAmount: number;
   taxableAmount: number;

@@ -3,6 +3,8 @@ import { calculateLineDiscountAmount } from '../../services/billing/saleCalculat
 import { requiresManagerApproval } from '../../services/billing/discountThreshold';
 import { effectiveUnitPrice, listUnitPrice, parseOverridePrice } from '../../services/billing/priceOverride';
 import { useState } from 'react';
+import ItemUnitSelect from '../catalog/ItemUnitSelect';
+import type { VariantUnit } from '../../types/units';
 
 interface BillingCartPanelProps {
   items: CartItem[];
@@ -15,6 +17,9 @@ interface BillingCartPanelProps {
   // and only for items that have rates. rateNames[0] is the name of rate 1.
   onUpdateRate?: (productVariantId: string, slot: number | undefined) => void;
   rateNames?: string[];
+  // W2 slice 4a (GAP-W1-026): sell the line in one of the item's units (null = base unit).
+  // Shown only when given, and only for items that have units.
+  onUpdateUnit?: (productVariantId: string, unit: VariantUnit | null, enteredQuantity?: number) => void;
 }
 
 export default function BillingCartPanel({
@@ -25,6 +30,7 @@ export default function BillingCartPanel({
   onUpdatePrice,
   onUpdateRate,
   rateNames = ['Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5'],
+  onUpdateUnit,
 }: BillingCartPanelProps) {
   const subtotal = items.reduce((sum, item) => sum + effectiveUnitPrice(item) * item.quantity, 0);
   // C4 P0-5: per-line draft text for the price box, so partial typing ("12.")
@@ -49,6 +55,14 @@ export default function BillingCartPanel({
   const handleQuantityChange = (item: CartItem, rawValue: string) => {
     const parsed = parseInt(rawValue, 10);
     if (isNaN(parsed)) return;
+    // W2 slice 4a: a line in another unit is typed in that unit (whole units); the base
+    // quantity follows. At most what is in stock, at least 1 unit.
+    if (item.unitId && item.unitFactor && onUpdateUnit) {
+      const maxUnits = Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor));
+      const entered = Math.max(1, Math.min(parsed, maxUnits));
+      onUpdateUnit(item.productVariantId, { unitId: item.unitId, code: item.unitCode ?? '', factor: item.unitFactor } as VariantUnit, entered);
+      return;
+    }
     const clamped = Math.max(1, Math.min(parsed, item.quantityAvailable));
     onUpdateQuantity(item.productVariantId, clamped);
   };
@@ -91,14 +105,20 @@ export default function BillingCartPanel({
                     ) : (
                       <>₹{listUnitPrice(item).toFixed(2)} each{item.rateName ? ` (${item.rateName})` : ''}</>
                     )}
+                    {item.unitId && item.unitFactor && (
+                      <span data-testid={`unit-price-${item.productVariantId}`}>
+                        {' '}· ₹{(effectiveUnitPrice(item) * item.unitFactor).toFixed(2)} per {item.unitCode} ({item.quantity} in base unit)
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 <input
                   type="number"
+                  aria-label="Quantity"
                   min={1}
-                  max={item.quantityAvailable}
-                  value={item.quantity}
+                  max={item.unitId && item.unitFactor ? Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor)) : item.quantityAvailable}
+                  value={item.unitId ? item.enteredQuantity ?? 1 : item.quantity}
                   onChange={(e) => handleQuantityChange(item, e.target.value)}
                   style={{
                     width: '56px',
@@ -168,6 +188,20 @@ export default function BillingCartPanel({
                   </span>
                 )}
               </div>
+
+              {/* W2 slice 4a: unit for this line (only items that have units show a choice) */}
+              {onUpdateUnit && item.productId && (
+                <div style={{ marginTop: '6px', maxWidth: '260px' }}>
+                  <ItemUnitSelect
+                    productId={item.productId}
+                    variantId={item.productVariantId}
+                    value={item.unitId ?? ''}
+                    quantity={item.enteredQuantity ?? item.quantity}
+                    noteAbout="price"
+                    onChange={(unit) => onUpdateUnit(item.productVariantId, unit, unit ? 1 : undefined)}
+                  />
+                </div>
+              )}
 
               {/* W1 slice 7c: selling rate for this line */}
               {onUpdateRate && item.rates && item.rates.length > 0 && (

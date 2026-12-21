@@ -13,9 +13,12 @@ interface Props {
   onChange: (unit: VariantUnit | null, quantity?: number) => void; // null = base unit
   // Editing a saved line: choose this unit again (if the item still has it) with the typed quantity.
   restore?: { code: string; quantity: number };
+  // W2 slice 4a: the line under the select ("Cost price is per ..." on purchase screens).
+  // Billing passes "price" so the note speaks about the selling price instead.
+  noteAbout?: 'cost' | 'price';
 }
 
-export default function ItemUnitSelect({ productId, variantId, value, quantity, onChange, restore }: Props) {
+export default function ItemUnitSelect({ productId, variantId, value, quantity, onChange, restore, noteAbout = 'cost' }: Props) {
   const [units, setUnits] = useState<VariantUnit[]>([]);
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export default function ItemUnitSelect({ productId, variantId, value, quantity, 
       </select>
       {chosen && (
         <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
-          = {Number.isFinite(baseQuantity) ? Number(baseQuantity!.toFixed(6)) : '?'} {base.code}. Cost price is per {base.code}.
+          = {Number.isFinite(baseQuantity) ? Number(baseQuantity!.toFixed(6)) : '?'} {base.code}. {noteAbout === 'price' ? 'Price' : 'Cost price'} is per {base.code}.
         </p>
       )}
     </div>
