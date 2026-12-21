@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
 import { auditLogService } from '../../services/gst/gstService';
 import type { AuditLogEntry, AuditLogQueryParams, AuditActionLabel } from '../../types/gst';
+import { localizeUtcTimes } from '../../services/audit/localTimeText'; // W2 slice 7 (GAP-W1-036)
 
 const PAGE_SIZE = 20;
 
@@ -287,7 +288,7 @@ export default function AuditLogPage() {
                         </span>
                       </td>
                       <td style={{ ...td, color: 'var(--rs-neutral-600)', fontSize: '12px', whiteSpace: 'nowrap' }}>{entry.entityType}</td>
-                      <td style={{ ...td, maxWidth: '340px', minWidth: '220px', lineHeight: '1.4', color: 'var(--rs-neutral-900)' }}>{entry.description}</td>
+                      <td style={{ ...td, maxWidth: '340px', minWidth: '220px', lineHeight: '1.4', color: 'var(--rs-neutral-900)' }}>{localizeUtcTimes(entry.description)}</td>
                       <td style={{ ...td, fontSize: '12px', color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>
                         {entry.userId.substring(0, 8)}…
                       </td>

@@ -1,3 +1,5 @@
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.SupplierPayments;
 using BoutiquePOS.API.Authorization;
 using MediatR;
@@ -18,6 +20,7 @@ public class SupplierPaymentsController : ControllerBase
     // C4 final run, G-05 (maintainer decision 09 Dec 2026): Owner/Manager only, enforced at the API.
     [Authorize(Policy = PolicyNames.OwnerOrManager)]
     [HttpPost]
+    [RecordOperation(OperationJournal.SupplierPayment)] // W2 slice 7
     public async Task<IActionResult> Record([FromBody] RecordSupplierPayment_Command command)
     {
         // C4 final run (G-11): operation key from the header only, same convention as

@@ -1,3 +1,5 @@
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.PurchaseReturns;
 using BoutiquePOS.API.Authorization;
 using MediatR;
@@ -31,6 +33,7 @@ public class PurchaseReturnsController : ControllerBase
     // C4 final run, G-05 (maintainer decision 09 Dec 2026): Owner/Manager only, enforced at the API.
     [Authorize(Policy = PolicyNames.OwnerOrManager)]
     [HttpPost]
+    [RecordOperation(OperationJournal.PurchaseReturn)] // W2 slice 7
     public async Task<IActionResult> Post([FromBody] PostPurchaseReturn_Command command)
     {
         // C4 final run, G-04: optional retry key, same contract as sales/exchanges/supplier payments.
