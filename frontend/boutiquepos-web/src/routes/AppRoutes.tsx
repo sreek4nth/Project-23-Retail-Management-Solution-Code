@@ -94,6 +94,8 @@ import ExternalOrdersPage      from '../pages/integrations/ExternalOrdersPage';
 import ExternalOrderDetailPage from '../pages/integrations/ExternalOrderDetailPage';
 import SyncLogsPage            from '../pages/integrations/SyncLogsPage';
 import NotificationQueuePage   from '../pages/integrations/NotificationQueuePage';
+import EstimatesPage           from '../pages/estimates/EstimatesPage';
+import EstimateEditorPage      from '../pages/estimates/EstimateEditorPage';
 
 export default function AppRoutes() {
   return (
@@ -130,6 +132,9 @@ export default function AppRoutes() {
 
           {/* Phase 3 — Billing */}
           <Route path="/billing/pos" element={<POSBillingPage />} />
+          {/* W2 slice 6a: estimates */}
+          <Route path="/estimates" element={<EstimatesPage />} />
+          <Route path="/estimates/:id" element={<EstimateEditorPage />} />
           <Route path="/shifts/mine" element={<MyShiftPage />} />
 
           {/* Phase 4 — Customer Management */}

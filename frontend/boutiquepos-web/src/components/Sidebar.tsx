@@ -95,6 +95,10 @@ export default function Sidebar() {
         <NavLink to="/billing/pos" style={({ isActive }) => getLinkStyle(isActive)}>
           🧾 POS Billing
         </NavLink>
+        {/* W2 slice 6a: estimates */}
+        <NavLink to="/estimates" style={({ isActive }) => getLinkStyle(isActive)}>
+          📝 Estimates
+        </NavLink>
         <NavLink to="/shifts/mine" style={({ isActive }) => getLinkStyle(isActive)}>
           🕐 My Shift
         </NavLink>
