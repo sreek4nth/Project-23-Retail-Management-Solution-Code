@@ -87,9 +87,12 @@ export default function Sidebar() {
         <NavLink to="/catalog/products" style={({ isActive }) => getLinkStyle(isActive)}>
           📦 Products
         </NavLink>
-        <NavLink to="/catalog/import" style={({ isActive }) => getLinkStyle(isActive)}>
-          Import Catalog
-        </NavLink>
+        {/* W2 slice 10 (GAP-W1-007): the import API is manager-only, so the menu is too. */}
+        {isOwnerOrManager && (
+          <NavLink to="/catalog/import" style={({ isActive }) => getLinkStyle(isActive)}>
+            Import Catalog
+          </NavLink>
+        )}
 
         <p style={sectionLabel()}>Billing</p>
         <NavLink to="/billing/pos" style={({ isActive }) => getLinkStyle(isActive)}>
@@ -108,21 +111,33 @@ export default function Sidebar() {
         </NavLink>
 
         <p style={sectionLabel()}>Inventory</p>
-        <NavLink to="/inventory" end style={({ isActive }) => getLinkStyle(isActive)}>
-          📋 Dashboard
-        </NavLink>
+        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
+        {isOwnerOrManager && (
+          <NavLink to="/inventory" end style={({ isActive }) => getLinkStyle(isActive)}>
+            📋 Dashboard
+          </NavLink>
+        )}
         <NavLink to="/inventory/current-stock" style={({ isActive }) => getLinkStyle(isActive)}>
           🗂️ Current Stock
         </NavLink>
-        <NavLink to="/inventory/stock-entry" style={({ isActive }) => getLinkStyle(isActive)}>
-          ➕ Stock Entry
-        </NavLink>
-        <NavLink to="/inventory/adjustment" style={({ isActive }) => getLinkStyle(isActive)}>
-          ⚖️ Adjustments
-        </NavLink>
-        <NavLink to="/inventory/ledger" style={({ isActive }) => getLinkStyle(isActive)}>
-          📒 Ledger
-        </NavLink>
+        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
+        {isOwnerOrManager && (
+          <NavLink to="/inventory/stock-entry" style={({ isActive }) => getLinkStyle(isActive)}>
+            ➕ Stock Entry
+          </NavLink>
+        )}
+        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
+        {isOwnerOrManager && (
+          <NavLink to="/inventory/adjustment" style={({ isActive }) => getLinkStyle(isActive)}>
+            ⚖️ Adjustments
+          </NavLink>
+        )}
+        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
+        {isOwnerOrManager && (
+          <NavLink to="/inventory/ledger" style={({ isActive }) => getLinkStyle(isActive)}>
+            📒 Ledger
+          </NavLink>
+        )}
         <NavLink to="/inventory/low-stock" style={({ isActive }) => getLinkStyle(isActive)}>
           ⚠️ Low Stock
         </NavLink>
@@ -140,9 +155,12 @@ export default function Sidebar() {
         <NavLink to="/stock/minimums" style={({ isActive }) => getLinkStyle(isActive)}>
           📉 Minimum stock
         </NavLink>
-        <NavLink to="/inventory/valuation" style={({ isActive }) => getLinkStyle(isActive)}>
-          💰 Valuation
-        </NavLink>
+        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
+        {isOwnerOrManager && (
+          <NavLink to="/inventory/valuation" style={({ isActive }) => getLinkStyle(isActive)}>
+            💰 Valuation
+          </NavLink>
+        )}
         <NavLink to="/inventory/damaged-stock" style={({ isActive }) => getLinkStyle(isActive)}>
           🧯 Damaged Stock
         </NavLink>
