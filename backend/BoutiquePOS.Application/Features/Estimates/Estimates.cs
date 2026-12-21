@@ -394,7 +394,10 @@ public class SaveEstimate_Handler : IRequestHandler<SaveEstimate_Command, Result
             // concurrency error). Add them explicitly so they are INSERTed.
             if (request.EstimateId is not null)
                 _db.EstimateLines.Add(line);
-            estimate.Lines.Add(line);
+            // EF fix-up already puts an added line into estimate.Lines (EstimateId is set); adding it
+            // again listed it twice in the response after an edit (the database had it once).
+            if (!estimate.Lines.Contains(line))
+                estimate.Lines.Add(line);
         }
         EstimatePricing.ApplyTotals(estimate, priced.Result);
 

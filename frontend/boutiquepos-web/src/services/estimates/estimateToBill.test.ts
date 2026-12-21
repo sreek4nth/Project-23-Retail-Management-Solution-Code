@@ -1,6 +1,6 @@
 // W2 slice 6b (NR-09): estimate lines go to the bill with the estimate's quantity, unit, rate and price.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { openLines, sendToBill, takeFromEstimate, toCartItem } from './estimateToBill';
+import { clearEstimateHandoff, openLines, peekEstimate, sendToBill, toCartItem } from './estimateToBill';
 import type { EstimateLine } from '../../types/estimates';
 import type { SellableProductSearchResult } from '../../types/billing';
 
@@ -25,11 +25,15 @@ describe('estimateToBill', () => {
     });
   });
 
-  it('hands the lines over once and skips billed lines', () => {
+  it('keeps the hand-off until it is cleared (StrictMode runs the effect twice) and skips billed lines', () => {
     const billed = { ...tinLine, lineId: 'l2', convertedSaleId: 's1' };
     expect(openLines([tinLine, billed]).map((l) => l.lineId)).toEqual(['l1']);
+    // The same line (or item) listed twice is taken once.
+    expect(openLines([tinLine, tinLine, { ...tinLine, lineId: 'l3' }]).map((l) => l.lineId)).toEqual(['l1']);
     sendToBill({ estimateId: 'e2', estimateNumber: 'EST/26-27/0002', lines: [tinLine] });
-    expect(takeFromEstimate()!.lines).toHaveLength(1);
-    expect(takeFromEstimate()).toBeNull();
+    expect(peekEstimate()!.lines).toHaveLength(1);
+    expect(peekEstimate()!.lines).toHaveLength(1); // second (StrictMode) read still finds it
+    clearEstimateHandoff();
+    expect(peekEstimate()).toBeNull();
   });
 });
