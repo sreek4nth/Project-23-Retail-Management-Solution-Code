@@ -56,6 +56,7 @@ export default function GoodsReceiptDetailPage() {
           <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>{gr.receiptNumber}</h2>
           <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
             Against {gr.poNumber} · Received {fmtDate(gr.receivedDate)}
+            {gr.receivingLabel && <> · Received at {gr.receivingLabel}</>}
           </p>
         </div>
         {/* C4 Step 2 — supplier bill posting, matched against this receipt (owner/manager). */}

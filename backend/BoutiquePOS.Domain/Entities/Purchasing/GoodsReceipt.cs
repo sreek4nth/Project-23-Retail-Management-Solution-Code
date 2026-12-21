@@ -20,6 +20,12 @@ public class GoodsReceipt : TenantAwareEntity
 
     public string? Remarks { get; set; }
 
+    // W3 slice 1 (GAP-W2-009, NR-14): where the goods were received. Null on receipts made before
+    // W3 and in groups without shops (stock then goes to the default place, as before).
+    public Inventory.StockLocationKind? ReceivingLocationKind { get; set; }
+    public Guid? ReceivingLocationId { get; set; }
+    public Guid? ReceivingShopId { get; set; }
+
     // Navigation
     public PurchaseOrder PurchaseOrder { get; set; } = null!;
     public ICollection<GoodsReceiptLineItem> LineItems { get; set; } = new List<GoodsReceiptLineItem>();

@@ -9,6 +9,7 @@ export const OPERATION_TYPES: { value: string; label: string }[] = [
   { value: 'PostPurchaseReturn', label: 'Purchase return' },
   { value: 'RecordSupplierPayment', label: 'Supplier payment' },
   { value: 'StockTransfer', label: 'Stock transfer' },
+  { value: 'GoodsReceipt', label: 'Goods receipt' },
 ];
 
 export const operationsService = {
@@ -33,5 +34,6 @@ export function recordLink(kind?: string | null, id?: string | null): string | n
   if (!id) return null;
   if (kind === 'sale') return `/invoices/${id}`;
   if (kind === 'return') return `/returns/${id}`;
+  if (kind === 'goodsReceipt') return `/goods-receipts/${id}`;
   return null;
 }

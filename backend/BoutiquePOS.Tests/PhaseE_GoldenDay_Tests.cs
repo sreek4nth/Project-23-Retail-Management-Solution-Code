@@ -115,7 +115,7 @@ public class PhaseE_GoldenDay_Tests
         db.InventoryStocks.Add(new InventoryStock { TenantId = tenantId, ProductVariantId = variant.Id, QuantityOnHand = 10m, AverageCost = 60m, TotalCostValue = 600m });
         await db.SaveChangesAsync();
 
-        var gr = await mediator.Send(new GoodsReceipt_Create_Command { PurchaseOrderId = po.Id, ReceivedDate = DateOnly.FromDateTime(DateTime.UtcNow), LineItems = { new GoodsReceipt_LineItem_Dto { PurchaseOrderLineItemId = poLine.Id, ReceivedQuantity = 5, ActualCostPrice = 66m } } });
+        var gr = await mediator.Send(new GoodsReceipt_Create_Command { OperationKey = "gr-" + Guid.NewGuid().ToString("N"), PurchaseOrderId = po.Id, ReceivedDate = DateOnly.FromDateTime(DateTime.UtcNow), LineItems = { new GoodsReceipt_LineItem_Dto { PurchaseOrderLineItemId = poLine.Id, ReceivedQuantity = 5, ActualCostPrice = 66m } } });
         Assert.True(gr.IsSuccess, gr.Error);
 
         var stock = await db.InventoryStocks.IgnoreQueryFilters().FirstAsync(s => s.TenantId == tenantId && s.ProductVariantId == variant.Id);
@@ -255,6 +255,7 @@ public class PhaseE_GoldenDay_Tests
         // Receive 5 units at ₹66. Expected stock: 15 units, average cost ₹62.
         var receipt = await mediator.Send(new GoodsReceipt_Create_Command
         {
+            OperationKey = "gr-" + Guid.NewGuid().ToString("N"),
             PurchaseOrderId = po.Id,
             ReceivedDate = today,
             LineItems =

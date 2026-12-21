@@ -1,4 +1,6 @@
 using BoutiquePOS.API.Authorization;
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.GoodsReceipts.Create;
 using BoutiquePOS.Application.Features.GoodsReceipts.GetAll;
 using BoutiquePOS.Application.Features.GoodsReceipts.GetById;
@@ -19,15 +21,30 @@ public class GoodsReceiptsController : ControllerBase
     // ── POST /api/purchase-orders/{purchaseOrderId}/goods-receipts ─────────
     [HttpPost("api/purchase-orders/{purchaseOrderId:guid}/goods-receipts")]
     [Authorize(Policy = PolicyNames.RequireManager)]
+    [RecordOperation(OperationJournal.GoodsReceipt)] // W3 slice 1 journal
     public async Task<IActionResult> Create(
         Guid purchaseOrderId,
         [FromBody] GoodsReceipt_Create_Command command,
         CancellationToken cancellationToken)
     {
         command.PurchaseOrderId = purchaseOrderId;
+        // W3 slice 1: the key makes a retry replay the first receipt instead of adding stock again.
+        command.OperationKey = Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
         var result = await _mediator.Send(command, cancellationToken);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
-        return CreatedAtAction(nameof(GetById), new { id = result.Data!.GoodsReceiptId }, result.Data);
+        if (!result.IsSuccess)
+        {
+            var body = new { error = result.Error, code = result.Code };
+            return result.Code switch
+            {
+                GoodsReceiptErrors.Forbidden => StatusCode(StatusCodes.Status403Forbidden, body),
+                GoodsReceiptErrors.KeyConflict => Conflict(body),
+                GoodsReceiptErrors.NotFound or GoodsReceiptErrors.PlaceNotFound => NotFound(body),
+                _ => BadRequest(body),
+            };
+        }
+        if (result.Data!.IsReplay)
+            Response.Headers["Idempotent-Replayed"] = "true";
+        return CreatedAtAction(nameof(GetById), new { id = result.Data.GoodsReceiptId }, result.Data);
     }
 
     // ── GET /api/purchase-orders/{purchaseOrderId}/goods-receipts ──────────

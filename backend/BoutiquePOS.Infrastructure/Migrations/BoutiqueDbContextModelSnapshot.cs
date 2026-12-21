@@ -3173,6 +3173,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<DateOnly>("ReceivedDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("ReceivingLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReceivingLocationKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid?>("ReceivingShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Remarks")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

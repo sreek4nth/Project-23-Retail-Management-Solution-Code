@@ -20,7 +20,7 @@ export interface OperationItem {
   shopName?: string | null;
   counterName?: string | null;
   reference?: string | null;
-  recordKind?: 'sale' | 'return' | 'purchaseReturn' | 'supplierPayment' | 'stockTransfer' | null;
+  recordKind?: 'sale' | 'return' | 'purchaseReturn' | 'supplierPayment' | 'stockTransfer' | 'goodsReceipt' | null;
   recordId?: string | null;
   approvals: string[];
 }

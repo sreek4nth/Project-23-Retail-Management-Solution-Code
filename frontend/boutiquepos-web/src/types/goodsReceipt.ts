@@ -14,6 +14,9 @@ export interface GoodsReceiptLineItemInput {
 export interface GoodsReceiptFormData {
   receivedDate: string; // yyyy-MM-dd
   remarks?: string;
+  // W3 slice 1 (GAP-W2-009): shop or godown receiving the goods; omitted = the main place.
+  receivingKind?: 'Shop' | 'Godown';
+  receivingLocationId?: string;
   lineItems: GoodsReceiptLineItemInput[];
 }
 
@@ -36,6 +39,9 @@ export interface GoodsReceiptCreateResult {
   receivedDate: string;
   lineItems: GoodsReceiptLineResult[];
   createdAt: string;
+  receivingKind?: string | null;
+  receivingLabel?: string | null;
+  isReplay?: boolean;
 }
 
 // ─── List item (from GET /api/purchase-orders/:id/goods-receipts) ─────────────
@@ -71,4 +77,6 @@ export interface GoodsReceiptDetail {
   remarks?: string;
   lineItems: GoodsReceiptLineItemDetail[];
   createdAt: string;
+  receivingKind?: string | null;
+  receivingLabel?: string | null;
 }

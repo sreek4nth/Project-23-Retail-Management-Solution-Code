@@ -139,6 +139,7 @@ public class GoodsReceipt_CostLayerTests
 
         var cmd = new GoodsReceipt_Create_Command
         {
+            OperationKey = "gr-" + Guid.NewGuid().ToString("N"),
             PurchaseOrderId = po.Id,
             ReceivedDate = DateOnly.FromDateTime(DateTime.UtcNow),
             LineItems =
@@ -216,6 +217,7 @@ public class GoodsReceipt_CostLayerTests
 
         var cmd = new GoodsReceipt_Create_Command
         {
+            OperationKey = "gr-" + Guid.NewGuid().ToString("N"),
             PurchaseOrderId = po.Id,
             ReceivedDate = DateOnly.FromDateTime(DateTime.UtcNow),
             LineItems =
@@ -269,6 +271,7 @@ public class GoodsReceipt_CostLayerTests
 
         GoodsReceipt_Create_Command Receive(int qty) => new()
         {
+            OperationKey = "gr-" + Guid.NewGuid().ToString("N"),
             PurchaseOrderId = po.Id,
             ReceivedDate = DateOnly.FromDateTime(DateTime.UtcNow),
             LineItems =

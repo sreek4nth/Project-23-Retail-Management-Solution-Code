@@ -16,6 +16,7 @@ namespace BoutiquePOS.Application.Common.Inventory;
 //   - Places are updated with an atomic upsert inside the posting transaction, so the sum over
 //     places equals the company quantity. A shop may go below zero (selling is still checked
 //     against the company quantity; stopping a sale on shop stock is a customer rule, not set).
+//   - W3 slice 1 (GAP-W2-009): a goods receipt adds stock at the shop or godown chosen on the receipt.
 public sealed record StockPlace(StockLocationKind Kind, Guid LocationId, Guid ShopId);
 
 public static class StockPlacementService
@@ -173,6 +174,16 @@ public static class StockPlacementService
                     .FirstOrDefaultAsync(ct);
                 if (counted is not null)
                     return await FindPlaceAsync(db, tenantId, counted.LocationKind, counted.LocationId, ct) ?? fallback;
+                break;
+            case MovementType.GoodsReceipt:
+                // W3 slice 1 (GAP-W2-009): a goods receipt adds stock at its receiving place.
+                var received = await db.GoodsReceiptLineItems.AsNoTracking().IgnoreQueryFilters()
+                    .Where(l => l.TenantId == tenantId && l.Id == ledger.ReferenceId)
+                    .Join(db.GoodsReceipts.IgnoreQueryFilters(), l => l.GoodsReceiptId, g => g.Id,
+                        (l, g) => new { g.ReceivingLocationKind, g.ReceivingLocationId })
+                    .FirstOrDefaultAsync(ct);
+                if (received is { ReceivingLocationKind: StockLocationKind kind, ReceivingLocationId: Guid placeId })
+                    return await FindPlaceAsync(db, tenantId, kind, placeId, ct) ?? fallback;
                 break;
             case MovementType.SaleVoid:
                 var saleId = await db.SaleVoids.AsNoTracking().IgnoreQueryFilters()

@@ -1,5 +1,13 @@
-﻿using BoutiquePOS.Application.Common;
+﻿using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Inventory;
+using BoutiquePOS.Application.Features.Inventory.StockPlaces;
+using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Entities.Inventory;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -22,17 +30,75 @@ public class GoodsReceipt_Create_Handler
         _db = db; _tenant = tenant; _user = user; _audit = audit;
     }
 
+    public const string OperationTypeName = "GoodsReceipt";   // W3 slice 1
+
     public async Task<Result<GoodsReceipt_Create_Response>> Handle(
         GoodsReceipt_Create_Command request, CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
+        static Result<GoodsReceipt_Create_Response> Fail(string message, string code) =>
+            Result<GoodsReceipt_Create_Response>.Failure(message, code);
+
+        // W3 slice 1 (W3-01: receipt adds stock once): a key is required; a retry with the same key
+        // and the same request replays the first result, a different request with it is refused.
+        var key = request.OperationKey?.Trim();
+        if (string.IsNullOrEmpty(key) || key.Length > 64)
+            return Fail("An Idempotency-Key header (up to 64 characters) is required.", GoodsReceiptErrors.Invalid);
+        if (request.LineItems.Select(l => l.PurchaseOrderLineItemId).Distinct().Count() != request.LineItems.Count)
+            return Fail("A purchase order line can be on the receipt only once.", GoodsReceiptErrors.Invalid);
+        if (request.ReceivingKind.HasValue != request.ReceivingLocationId.HasValue)
+            return Fail("Choose both the kind and the place receiving the goods.", GoodsReceiptErrors.Invalid);
+
+        // W3 slice 1 (GAP-W2-009): receiving place. In a group with shops the goods go to the chosen
+        // shop or godown (default: the main place) and the user needs ManageStock in the shop that
+        // owns it (owner: all shops). Groups without shops keep the C4 behaviour (no place, no check).
+        var defaultPlace = await StockPlacementService.DefaultPlaceAsync(_db, tenantId, cancellationToken);
+        StockPlace? place = null;
+        if (defaultPlace is not null)
+        {
+            place = request.ReceivingKind is StockLocationKind kind && request.ReceivingLocationId is Guid placeId
+                ? await StockPlacementService.FindPlaceAsync(_db, tenantId, kind, placeId, cancellationToken)
+                : defaultPlace;
+            if (place is null)
+                return Fail("Shop or godown not found or not active.", GoodsReceiptErrors.PlaceNotFound);
+            if (!await ShopScopeService.UserHasAsync(_db, tenantId, _user.UserId, _user.Role, place.ShopId, ShopCapability.ManageStock, cancellationToken))
+                return Fail("You do not have stock permission (ManageStock) for the shop receiving these goods.", GoodsReceiptErrors.Forbidden);
+        }
+        else if (request.ReceivingKind.HasValue)
+            return Fail("Set up a shop before choosing a receiving place.", GoodsReceiptErrors.PlaceNotFound);
+
+        var fingerprint = Fingerprint(request);
+        await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+
+        var claimed = await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+            VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {tenantId}, {key}, {OperationTypeName}, {fingerprint}, {string.Empty})
+            ON CONFLICT (""TenantId"", ""OperationKey"") DO NOTHING", cancellationToken);
+        if (claimed == 0)
+        {
+            var existing = await _db.PostedOperations.AsNoTracking()
+                .Where(o => o.TenantId == tenantId && o.OperationKey == key)
+                .Select(o => new { o.OperationType, o.RequestFingerprint, o.ResponseJson })
+                .FirstAsync(cancellationToken);
+            if (existing.OperationType != OperationTypeName || existing.RequestFingerprint != fingerprint)
+                return Fail("This Idempotency-Key was already used with a different request.", GoodsReceiptErrors.KeyConflict);
+            var replay = JsonSerializer.Deserialize<GoodsReceipt_Create_Response>(existing.ResponseJson)
+                ?? throw new InvalidOperationException("Stored goods receipt result could not be read.");
+            replay.IsReplay = true;
+            return Result<GoodsReceipt_Create_Response>.Success(replay);
+        }
+
+        // W3 slice 1: two receipts against the same purchase order wait for each other, so the
+        // pending quantity is read after the lock and a line is never received beyond its order.
+        await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            SELECT 1 FROM purchase_orders WHERE ""TenantId"" = {tenantId} AND ""Id"" = {request.PurchaseOrderId} FOR UPDATE", cancellationToken);
 
         var po = await _db.PurchaseOrders
             .Include(p => p.LineItems).ThenInclude(li => li.GoodsReceiptLineItems)
             .FirstOrDefaultAsync(p => p.Id == request.PurchaseOrderId && p.TenantId == tenantId, cancellationToken);
 
         if (po is null)
-            return Result<GoodsReceipt_Create_Response>.Failure("Purchase order not found.");
+            return Fail("Purchase order not found.", GoodsReceiptErrors.NotFound);
 
         if (po.Status != PurchaseOrderStatus.Approved)
             return Result<GoodsReceipt_Create_Response>.Failure("Goods can only be received against an approved purchase order.");
@@ -81,6 +147,9 @@ public class GoodsReceipt_Create_Handler
             ReceivedByUserId = _user.UserId,
             Remarks          = request.Remarks?.Trim(),
             CreatedAt        = DateTime.UtcNow,
+            ReceivingLocationKind = place?.Kind,
+            ReceivingLocationId   = place?.LocationId,
+            ReceivingShopId       = place?.ShopId,
         };
 
         var responseLines = new List<GoodsReceipt_LineResult_Dto>();
@@ -233,7 +302,14 @@ public class GoodsReceipt_Create_Handler
                 cancellationToken);
         }
 
-        return Result<GoodsReceipt_Create_Response>.Success(new GoodsReceipt_Create_Response
+        string? receivingLabel = null;
+        if (place is not null)
+        {
+            var places = await StockPlaceLookup.VisibleAsync(_db, tenantId, _user, cancellationToken);
+            receivingLabel = StockPlaceLookup.LabelOf(places, place.Kind, place.LocationId);
+        }
+
+        var response = new GoodsReceipt_Create_Response
         {
             GoodsReceiptId                  = goodsReceipt.Id,
             ReceiptNumber                   = goodsReceipt.ReceiptNumber,
@@ -243,6 +319,33 @@ public class GoodsReceipt_Create_Handler
             ReceivedDate                    = goodsReceipt.ReceivedDate,
             LineItems                       = responseLines,
             CreatedAt                       = goodsReceipt.CreatedAt,
-        });
+            ReceivingKind                   = place?.Kind.ToString(),
+            ReceivingLocationId             = place?.LocationId,
+            ReceivingLabel                  = receivingLabel,
+        };
+
+        // W3 slice 1: keep the result for a replay, in the same transaction as the receipt.
+        await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            UPDATE posted_operations SET ""ResponseJson"" = {JsonSerializer.Serialize(response)}, ""UpdatedAt"" = {DateTime.UtcNow}
+            WHERE ""TenantId"" = {tenantId} AND ""OperationKey"" = {key}", cancellationToken);
+        if (tx is not null)
+            await tx.CommitAsync(cancellationToken);
+
+        return Result<GoodsReceipt_Create_Response>.Success(response);
+    }
+
+    private static string Fingerprint(GoodsReceipt_Create_Command r)
+    {
+        var sb = new StringBuilder();
+        sb.Append(r.PurchaseOrderId.ToString("D")).Append('|')
+          .Append(r.ReceivedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+          .Append(r.ReceivingKind?.ToString() ?? "-").Append(':').Append(r.ReceivingLocationId?.ToString("D") ?? "-").Append('|');
+        foreach (var l in r.LineItems.OrderBy(l => l.PurchaseOrderLineItemId))
+            sb.Append(l.PurchaseOrderLineItemId.ToString("D")).Append('=')
+              .Append(l.ReceivedQuantity.ToString(CultureInfo.InvariantCulture)).Append('@')
+              .Append(l.ActualCostPrice.ToString("0.####", CultureInfo.InvariantCulture)).Append('#')
+              .Append(JsonSerializer.Serialize(l.QualityRemarks?.Trim())).Append('|');
+        sb.Append("remarks=").Append(JsonSerializer.Serialize(r.Remarks?.Trim()));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 }

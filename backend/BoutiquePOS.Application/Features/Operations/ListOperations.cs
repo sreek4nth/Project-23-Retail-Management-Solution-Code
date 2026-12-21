@@ -35,6 +35,7 @@ public static class OperationStatusText
         OperationJournal.PurchaseReturn => "Purchase return",
         OperationJournal.SupplierPayment => "Supplier payment",
         OperationJournal.StockTransfer => "Stock transfer",
+        OperationJournal.GoodsReceipt => "Goods receipt",
         _ => operationType,
     };
 
@@ -290,6 +291,10 @@ public class ListOperations_Handler : IRequestHandler<ListOperations_Query, Resu
                 case OperationJournal.StockTransfer:
                     item.Reference = $"Stock transfer {Str("TransferNumber")}";
                     item.RecordKind = "stockTransfer"; item.RecordId = Id("StockTransferId");
+                    break;
+                case OperationJournal.GoodsReceipt:
+                    item.Reference = $"Goods receipt {Str("ReceiptNumber")} against {Str("PoNumber")}";
+                    item.RecordKind = "goodsReceipt"; item.RecordId = Id("GoodsReceiptId");
                     break;
                 case OperationJournal.SupplierPayment:
                     item.Reference = Num("Amount") is decimal amount ? $"Supplier payment {amount:0.00}" : "Supplier payment";

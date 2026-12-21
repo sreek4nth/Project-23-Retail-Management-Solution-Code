@@ -34,6 +34,9 @@ public class GoodsReceipt_GetById_Response
     public string? Remarks { get; set; }
     public List<GoodsReceipt_LineItem_Response> LineItems { get; set; } = new();
     public DateTime CreatedAt { get; set; }
+    // W3 slice 1: where the goods were received (null before W3 / without shops).
+    public string? ReceivingKind { get; set; }
+    public string? ReceivingLabel { get; set; }
 }
 
 public class GoodsReceipt_GetById_Handler
@@ -69,6 +72,12 @@ public class GoodsReceipt_GetById_Handler
             ReceivedDate    = gr.ReceivedDate,
             Remarks         = gr.Remarks,
             CreatedAt       = gr.CreatedAt,
+            ReceivingKind   = gr.ReceivingLocationKind?.ToString(),
+            ReceivingLabel  = gr.ReceivingLocationId is Guid placeId
+                ? gr.ReceivingLocationKind == BoutiquePOS.Domain.Entities.Inventory.StockLocationKind.Godown
+                    ? await _db.Godowns.AsNoTracking().Where(g => g.TenantId == tenantId && g.Id == placeId).Select(g => g.Code + " – " + g.Name + " (godown)").FirstOrDefaultAsync(cancellationToken)
+                    : await _db.Shops.AsNoTracking().Where(s => s.TenantId == tenantId && s.Id == placeId).Select(s => s.Code + " – " + s.Name).FirstOrDefaultAsync(cancellationToken)
+                : null,
             LineItems = gr.LineItems.Select(li => new GoodsReceipt_LineItem_Response
             {
                 GoodsReceiptLineItemId  = li.Id,
