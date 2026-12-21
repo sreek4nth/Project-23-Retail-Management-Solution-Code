@@ -156,6 +156,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     // W2 NR-08/NR-09 - estimates
     public DbSet<BoutiquePOS.Domain.Entities.Estimates.Estimate> Estimates => Set<BoutiquePOS.Domain.Entities.Estimates.Estimate>();
     public DbSet<BoutiquePOS.Domain.Entities.Estimates.EstimateLine> EstimateLines => Set<BoutiquePOS.Domain.Entities.Estimates.EstimateLine>();
+    // W2 slice 7: operation status (check W2-08)
+    public DbSet<BoutiquePOS.Domain.Entities.Operations.OperationAttempt> OperationAttempts => Set<BoutiquePOS.Domain.Entities.Operations.OperationAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -347,6 +349,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         // W2 slice 6a - estimates
         modelBuilder.ApplyConfiguration(new Configurations.Estimates.EstimateConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Estimates.EstimateLineConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Operations.OperationAttemptConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.SupportAccessGrantConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema

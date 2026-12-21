@@ -102,6 +102,10 @@ export default function Sidebar() {
         <NavLink to="/shifts/mine" style={({ isActive }) => getLinkStyle(isActive)}>
           🕐 My Shift
         </NavLink>
+        {/* W2 slice 7: operation status */}
+        <NavLink to="/operations" style={({ isActive }) => getLinkStyle(isActive)}>
+          🔎 Operation status
+        </NavLink>
 
         <p style={sectionLabel()}>Inventory</p>
         <NavLink to="/inventory" end style={({ isActive }) => getLinkStyle(isActive)}>

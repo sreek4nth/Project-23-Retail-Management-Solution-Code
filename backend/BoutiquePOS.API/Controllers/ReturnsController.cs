@@ -1,3 +1,5 @@
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.API.Authorization;
 using BoutiquePOS.Application.Features.Approvals.RequestReturnLimitToken;
 using BoutiquePOS.Application.Features.Returns.GetReturnById;
@@ -79,6 +81,7 @@ public class ReturnsController : ControllerBase
     /// </summary>
     [HttpPost]
     [Authorize(Policy = "RequireCashier")]
+    [RecordOperation(OperationJournal.Return)] // W2 slice 7
     public async Task<IActionResult> ProcessReturn(
         [FromBody] ProcessReturn_Command command,
         CancellationToken cancellationToken)
@@ -107,6 +110,7 @@ public class ReturnsController : ControllerBase
     /// </summary>
     [HttpPost("exchange")]
     [Authorize(Policy = "RequireCashier")]
+    [RecordOperation(OperationJournal.Exchange)] // W2 slice 7
     public async Task<IActionResult> ProcessExchange(
         [FromBody] ProcessExchange_Command command,
         CancellationToken cancellationToken)

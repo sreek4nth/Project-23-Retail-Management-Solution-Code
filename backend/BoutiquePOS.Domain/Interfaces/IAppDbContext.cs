@@ -133,6 +133,8 @@ public interface IAppDbContext
     // W2 NR-08/NR-09 - estimates
     DbSet<BoutiquePOS.Domain.Entities.Estimates.Estimate>     Estimates     { get; }
     DbSet<BoutiquePOS.Domain.Entities.Estimates.EstimateLine> EstimateLines { get; }
+    // W2 slice 7: operation status (check W2-08)
+    DbSet<BoutiquePOS.Domain.Entities.Operations.OperationAttempt> OperationAttempts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

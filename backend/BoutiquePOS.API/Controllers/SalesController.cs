@@ -1,3 +1,5 @@
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.API.Authorization;
 using BoutiquePOS.Application.Features.Billing.CompleteSale;
 using BoutiquePOS.Application.Features.Billing.GetSaleById;
@@ -26,6 +28,7 @@ public class SalesController : ControllerBase
     /// </summary>
     [HttpPost]
     [Authorize(Policy = PolicyNames.RequireCashier)]
+    [RecordOperation(OperationJournal.Sale)] // W2 slice 7
     public async Task<IActionResult> CompleteSale(CompleteSale_Command command, CancellationToken cancellationToken)
     {
         // C1 (ADR-002, proposed): the operation key comes from the header only. A header that
