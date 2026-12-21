@@ -46,6 +46,13 @@ describe('ProductsPage', () => {
     expect(button('Next').disabled).toBe(true);
   });
 
+  it('a quick Next click is not undone by the search timer (W2 slice 1)', async () => {
+    await act(async () => button('Next').click());
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(productService.getPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    expect(box.textContent).toContain('Page 2 of 2');
+  });
+
   it('keeps "price includes GST" when a product is edited', async () => {
     await act(async () => button('Edit').click());
     await act(async () => box.querySelector('form')!.requestSubmit());

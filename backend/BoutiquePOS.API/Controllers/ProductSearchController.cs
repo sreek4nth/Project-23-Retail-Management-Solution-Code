@@ -26,12 +26,14 @@ public class ProductSearchController : ControllerBase
     public async Task<IActionResult> Search(
         [FromQuery] string? searchTerm,
         [FromQuery] Guid? categoryId,
+        [FromQuery] bool exact,
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new SearchSellableProducts_Query
         {
             SearchTerm = searchTerm,
-            CategoryId = categoryId
+            CategoryId = categoryId,
+            ExactCode = exact
         }, cancellationToken);
 
         return Ok(result.Data);

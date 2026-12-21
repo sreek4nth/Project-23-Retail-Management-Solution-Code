@@ -85,6 +85,8 @@ export interface GstInvoiceSummary {
   saleId: string;
   invoiceNumber: string;
   invoiceDate: string;
+  // W2 slice 1 (GAP-W0-006): posting time (UTC ISO). invoiceDate is a date only.
+  postedAt?: string;
   gstType: GstType | null;
   supplierGstin: string;
   legalBusinessName: string;
