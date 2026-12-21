@@ -17,12 +17,13 @@ export function sendToBill(data: EstimateToBill): void {
   try { sessionStorage.setItem(ESTIMATE_TO_BILL_KEY, JSON.stringify(data)); } catch { /* storage off */ }
 }
 
-// Read once: the hand-off is removed so a reload does not load the lines again.
-export function takeFromEstimate(): EstimateToBill | null {
+// Reads the hand-off without removing it. The billing screen removes it (clearEstimateHandoff)
+// only after the lines are in the cart: React StrictMode runs the loading effect twice in
+// development, and removing it on the first (cancelled) run left the cart empty.
+export function peekEstimate(): EstimateToBill | null {
   try {
     const raw = sessionStorage.getItem(ESTIMATE_TO_BILL_KEY);
     if (!raw) return null;
-    sessionStorage.removeItem(ESTIMATE_TO_BILL_KEY);
     const data = JSON.parse(raw) as EstimateToBill;
     return data && Array.isArray(data.lines) && data.lines.length > 0 ? data : null;
   } catch {
@@ -30,9 +31,20 @@ export function takeFromEstimate(): EstimateToBill | null {
   }
 }
 
-// Lines that can still be billed.
+// Removed once used, so a reload does not load the lines again.
+export function clearEstimateHandoff(): void {
+  try { sessionStorage.removeItem(ESTIMATE_TO_BILL_KEY); } catch { /* storage off */ }
+}
+
+// Lines that can still be billed; each line once, and one line per item (the bill takes an item once).
 export function openLines(lines: EstimateLine[]): EstimateLine[] {
-  return lines.filter((l) => !l.convertedSaleId);
+  const seen = new Set<string>();
+  return lines.filter((l) => {
+    if (l.convertedSaleId || seen.has(l.lineId) || seen.has(l.productVariantId)) return false;
+    seen.add(l.lineId);
+    seen.add(l.productVariantId);
+    return true;
+  });
 }
 
 // Builds the cart line. stock is the item found by its SKU now (for stock on hand and tax flags).

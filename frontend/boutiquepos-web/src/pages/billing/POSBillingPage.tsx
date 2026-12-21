@@ -37,7 +37,7 @@ import type { ProductSearchPanelHandle } from '../../components/billing/ProductS
 import { useKeyboardShortcuts, type ShortcutMap } from '../../hooks/useKeyboardShortcuts';
 import { productSearchService } from '../../services/billing/productSearchService';
 import type { VariantUnit } from '../../types/units';
-import { takeFromEstimate, toCartItem } from '../../services/estimates/estimateToBill';
+import { clearEstimateHandoff, openLines, peekEstimate, toCartItem } from '../../services/estimates/estimateToBill';
 
 export default function POSBillingPage() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -99,13 +99,14 @@ export default function POSBillingPage() {
   // is found again by SKU for its stock; a missing item is reported, not added.
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   useEffect(() => {
-    const handoff = takeFromEstimate();
+    // Removed only after loading (React StrictMode runs this effect twice in development).
+    const handoff = peekEstimate();
     if (!handoff) return;
     let cancelled = false;
     void (async () => {
       const items: CartItem[] = [];
       const missing: string[] = [];
-      for (const line of handoff.lines) {
+      for (const line of openLines(handoff.lines)) {
         try {
           const { data } = await productSearchService.findByCode(line.sku);
           const stock = data.find((d) => d.productVariantId === line.productVariantId);
@@ -116,6 +117,7 @@ export default function POSBillingPage() {
         }
       }
       if (cancelled) return;
+      clearEstimateHandoff();
       setCartItems(items);
       setEstimateNote(`Billing ${items.length} line(s) of estimate ${handoff.estimateNumber}.`
         + (missing.length > 0 ? ` Not found for sale: ${missing.join(', ')}.` : ''));

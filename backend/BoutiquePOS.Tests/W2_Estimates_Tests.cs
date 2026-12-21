@@ -120,6 +120,9 @@ public class W2_Estimates_Tests
         Assert.True(edited.IsSuccess, edited.Error);
         Assert.Equal(2, edited.Data!.Version);
         Assert.Equal(4800m + 960m, edited.Data.GrandTotal);                 // 4 x 240
+        // Each line once in the response after an edit (it was listed twice before the fix).
+        Assert.Equal(2, edited.Data.Lines.Count);
+        Assert.Equal(2, edited.Data.Lines.Select(l => l.LineId).Distinct().Count());
 
         db.ChangeTracker.Clear();
         var origin = await new GetEstimate_Handler(db, tenant, new As(owner)).Handle(new GetEstimate_Query { EstimateId = est.EstimateId }, default);
