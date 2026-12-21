@@ -66,7 +66,7 @@ export default function StaffAccessPage() {
       <p>Choose which shops each manager or cashier can see. Owners always see all shops.</p>
       {/* GAP-W1-021: remove this line when transactions check shop permissions. */}
       <p className="rms-muted">
-        Any permission lets the person see that shop. Billing, refunds and stock do not check permissions by shop yet.
+        Any permission lets the person see that shop. Selling, refunds and stock changes are checked for each shop.
       </p>
       {message && <p className="rms-success" role="status">{message}</p>}
       {error && (

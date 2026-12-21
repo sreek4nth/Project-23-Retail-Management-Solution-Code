@@ -9,6 +9,8 @@ import { goodsReceiptService } from '../../services/purchaseOrders/goodsReceiptS
 import type { PurchaseOrderDetail } from '../../types/purchaseOrder';
 import type { GoodsReceiptLineItemInput } from '../../types/goodsReceipt';
 import { inUnit } from '../../services/units/unitCount';
+import { parsePlace, placeValue, stockPlacesService } from '../../services/stock/stockPlacesService';
+import type { StockPlace } from '../../types/stockPlaces';
 
 interface ReceiptLineState extends GoodsReceiptLineItemInput {
   sku: string;
@@ -27,6 +29,9 @@ export default function GoodsReceiptFormPage() {
   const [receivedDate, setReceivedDate] = useState(new Date().toISOString().split('T')[0]);
   const [remarks, setRemarks]   = useState('');
   const [lines, setLines]       = useState<ReceiptLineState[]>([]);
+  // W3 slice 1 (GAP-W2-009): where the goods are received. Empty list = no shops (C4 behaviour).
+  const [places, setPlaces]     = useState<StockPlace[]>([]);
+  const [placeChoice, setPlaceChoice] = useState('');
 
   const [loading, setLoading]       = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +64,19 @@ export default function GoodsReceiptFormPage() {
       .catch(() => setError('Purchase order not found.'))
       .finally(() => setLoading(false));
   }, [purchaseOrderId]);
+
+  useEffect(() => {
+    let active = true;
+    stockPlacesService.places()
+      .then(({ data }) => {
+        if (!active) return;
+        setPlaces(data);
+        const main = data.find(p => p.isDefault) ?? data[0];
+        if (main) setPlaceChoice(placeValue(main));
+      })
+      .catch(() => { /* no places: the server uses the main place or C4 behaviour */ });
+    return () => { active = false; };
+  }, []);
 
   const updateLine = (index: number, patch: Partial<ReceiptLineState>) => {
     setLines(prev => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -96,11 +114,14 @@ export default function GoodsReceiptFormPage() {
       if (line.actualCostPrice <= 0) { setError(`Actual cost for ${line.sku} must be greater than zero.`); return; }
     }
 
+    const place = parsePlace(placeChoice);
     setSubmitting(true);
     try {
       const result = await goodsReceiptService.create(purchaseOrderId!, {
         receivedDate,
         remarks: remarks.trim() || undefined,
+        receivingKind: place?.kind,
+        receivingLocationId: place?.locationId,
         lineItems: selected.map(l => ({
           purchaseOrderLineItemId: l.purchaseOrderLineItemId,
           receivedQuantity: l.receivedQuantity,
@@ -159,6 +180,20 @@ export default function GoodsReceiptFormPage() {
               <input type="text" maxLength={500} value={remarks} onChange={e => setRemarks(e.target.value)} style={inputStyle} />
             </div>
           </div>
+
+          {places.length > 0 && (
+            <div style={{ marginBottom: '20px' }}>
+              <label htmlFor="receiving-place" style={labelStyle}>Receive at <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
+              <select id="receiving-place" value={placeChoice} onChange={e => setPlaceChoice(e.target.value)} style={inputStyle}>
+                {places.map(p => (
+                  <option key={placeValue(p)} value={placeValue(p)}>{p.label}{p.isDefault ? ' (main)' : ''}</option>
+                ))}
+              </select>
+              <div style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginTop: '4px' }}>
+                Stock is added at this shop or godown. You need stock permission for its shop.
+              </div>
+            </div>
+          )}
 
           <p style={{ fontSize: '13px', fontWeight: '600', color: 'var(--rs-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)', paddingBottom: '8px', marginBottom: '16px' }}>
             Line Items

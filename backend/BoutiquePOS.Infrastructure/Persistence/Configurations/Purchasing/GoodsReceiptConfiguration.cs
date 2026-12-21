@@ -26,6 +26,9 @@ public class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsReceipt>
 
         builder.HasIndex(e => new { e.TenantId, e.PurchaseOrderId });
 
+        // W3 slice 1: receiving place (shop or godown).
+        builder.Property(e => e.ReceivingLocationKind).HasConversion<string>().HasMaxLength(10);
+
         builder.HasMany(e => e.LineItems)
                .WithOne(li => li.GoodsReceipt)
                .HasForeignKey(li => li.GoodsReceiptId)

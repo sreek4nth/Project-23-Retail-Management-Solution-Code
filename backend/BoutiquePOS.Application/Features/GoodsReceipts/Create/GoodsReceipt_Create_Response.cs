@@ -24,4 +24,10 @@ public class GoodsReceipt_Create_Response
     public DateOnly ReceivedDate { get; set; }
     public List<GoodsReceipt_LineResult_Dto> LineItems { get; set; } = new();
     public DateTime CreatedAt { get; set; }
+
+    // W3 slice 1: receiving place (null in groups without shops) and replay flag.
+    public string? ReceivingKind { get; set; }
+    public Guid? ReceivingLocationId { get; set; }
+    public string? ReceivingLabel { get; set; }
+    public bool IsReplay { get; set; }
 }
