@@ -135,6 +135,11 @@ public interface IAppDbContext
     DbSet<BoutiquePOS.Domain.Entities.Estimates.EstimateLine> EstimateLines { get; }
     // W2 slice 7: operation status (check W2-08)
     DbSet<BoutiquePOS.Domain.Entities.Operations.OperationAttempt> OperationAttempts { get; }
+    // W2 slice 8a/8b: stock by place and stock transfers (NR-14)
+    DbSet<LocationStock> LocationStocks { get; }
+    DbSet<LocationStockMovement> LocationStockMovements { get; }
+    DbSet<StockTransfer> StockTransfers { get; }
+    DbSet<StockTransferLine> StockTransferLines { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

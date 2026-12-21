@@ -25,6 +25,8 @@ import StockEntryPage from '../pages/inventory/StockEntryPage';
 import StockAdjustmentPage from '../pages/inventory/StockAdjustmentPage';
 import InventoryLedgerPage from '../pages/inventory/InventoryLedgerPage';
 import LowStockPage from '../pages/inventory/LowStockPage';
+import StockByPlacePage from '../pages/stock/StockByPlacePage';
+import StockTransfersPage from '../pages/stock/StockTransfersPage';
 import CurrentStockPage from '../pages/inventory/CurrentStockPage';
 import InventoryValuationPage from '../pages/inventory/InventoryValuationPage';
 
@@ -128,6 +130,9 @@ export default function AppRoutes() {
           <Route path="/inventory/adjustment" element={<StockAdjustmentPage />} />
           <Route path="/inventory/ledger" element={<InventoryLedgerPage />} />
           <Route path="/inventory/low-stock" element={<LowStockPage />} />
+          {/* W2 slice 8a/8b: stock by place and stock transfers */}
+          <Route path="/stock/by-place" element={<StockByPlacePage />} />
+          <Route path="/stock/transfers" element={<StockTransfersPage />} />
           <Route path="/inventory/current-stock" element={<CurrentStockPage />} />
           <Route path="/inventory/valuation" element={<InventoryValuationPage />} />
 

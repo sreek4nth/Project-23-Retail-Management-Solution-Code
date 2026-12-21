@@ -158,6 +158,11 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Estimates.EstimateLine> EstimateLines => Set<BoutiquePOS.Domain.Entities.Estimates.EstimateLine>();
     // W2 slice 7: operation status (check W2-08)
     public DbSet<BoutiquePOS.Domain.Entities.Operations.OperationAttempt> OperationAttempts => Set<BoutiquePOS.Domain.Entities.Operations.OperationAttempt>();
+    // W2 slice 8a/8b: stock by place and stock transfers (NR-14)
+    public DbSet<LocationStock> LocationStocks => Set<LocationStock>();
+    public DbSet<LocationStockMovement> LocationStockMovements => Set<LocationStockMovement>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -350,6 +355,10 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Estimates.EstimateConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Estimates.EstimateLineConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Operations.OperationAttemptConfiguration());
+        modelBuilder.ApplyConfiguration(new LocationStockConfiguration());
+        modelBuilder.ApplyConfiguration(new LocationStockMovementConfiguration());
+        modelBuilder.ApplyConfiguration(new StockTransferConfiguration());
+        modelBuilder.ApplyConfiguration(new StockTransferLineConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Organization.SupportAccessGrantConfiguration());
 
         // C1 Final Fix: Enforce numeric(18,3) for all decimal quantity properties across the schema
@@ -398,10 +407,35 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         return base.SaveChanges();
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         AutoAssignTenantId();
-        return base.SaveChangesAsync(cancellationToken);
+
+        // W2 slice 8a (NR-14): every sellable stock change (an added inventory ledger row) is also
+        // placed at a shop or godown, in the same transaction (see StockPlacementService).
+        var ledgers = Database.IsRelational()
+            ? ChangeTracker.Entries<InventoryLedger>()
+                .Where(e => e.State == EntityState.Added && e.Entity.QuantityChange != 0m)
+                .Select(e => e.Entity).ToList()
+            : new List<InventoryLedger>();
+        if (ledgers.Count == 0)
+            return await base.SaveChangesAsync(cancellationToken);
+
+        var own = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var saved = await base.SaveChangesAsync(cancellationToken);
+            if (await BoutiquePOS.Application.Common.Inventory.StockPlacementService.PlaceLedgerAsync(this, ledgers, cancellationToken))
+                await base.SaveChangesAsync(cancellationToken);
+            if (own is not null)
+                await own.CommitAsync(cancellationToken);
+            return saved;
+        }
+        finally
+        {
+            if (own is not null)
+                await own.DisposeAsync();
+        }
     }
 
     private void AutoAssignTenantId()

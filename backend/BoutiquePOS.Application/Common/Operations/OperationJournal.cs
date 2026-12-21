@@ -16,6 +16,7 @@ public static class OperationJournal
     public const string Exchange = "ProcessExchange";
     public const string PurchaseReturn = "PostPurchaseReturn";
     public const string SupplierPayment = "RecordSupplierPayment";
+    public const string StockTransfer = "StockTransfer";   // W2 slice 8b
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;
