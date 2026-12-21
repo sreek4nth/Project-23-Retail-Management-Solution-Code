@@ -64,7 +64,7 @@ export default function VariantRatesPanel({ productId, variantId, sku, canChange
         <button type="button" className="rms-button" onClick={onClose}>Close</button>
       </div>
       <p className="rms-muted">
-        Up to five selling rates. Leave a rate empty for none. Billing still uses the selling price for now.
+        Up to five selling rates. Leave a rate empty for none. On a bill, the line uses the selling price unless a rate is chosen.
       </p>
 
       {error && <p className="rms-error" role="alert">{error}</p>}

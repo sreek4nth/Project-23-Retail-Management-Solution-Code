@@ -83,6 +83,9 @@ public class W2_SaleUnits_Tests
         // TIN allows whole tins only.
         var part = await handler.Handle(Sell(tin.Id, 1.5m, 30m), default);
         Assert.Equal("invalid_unit", part.Code);
+        // W2 slice 5: a line in the base unit must fit its decimals (LTR allows 2).
+        var tooFine = await handler.Handle(Sell(null, 0m, 1.255m), default);
+        Assert.Equal("invalid_quantity", tooFine.Code);
         Assert.Equal(0, await db.Sales.CountAsync());
 
         var sale = await handler.Handle(Sell(tin.Id, 2m, 40m), default);
