@@ -19,6 +19,22 @@ public class SaleReturnConfiguration : IEntityTypeConfiguration<SaleReturn>
         entity.HasIndex(e => new { e.TenantId, e.ReturnDate });
         entity.HasIndex(e => new { e.TenantId, e.OriginalSaleId });
 
+        // W2 slice 2a (GAP-W1-021): shop and counter where the return was taken.
+        entity.HasOne<BoutiquePOS.Domain.Entities.Organization.Shop>()
+              .WithMany()
+              .HasForeignKey(e => e.ShopId)
+              .OnDelete(DeleteBehavior.Restrict)
+              .HasConstraintName("fk_sale_returns_shop");
+        entity.HasOne<BoutiquePOS.Domain.Entities.Organization.Counter>()
+              .WithMany()
+              .HasForeignKey(e => e.CounterId)
+              .OnDelete(DeleteBehavior.Restrict)
+              .HasConstraintName("fk_sale_returns_counter");
+        entity.HasIndex(e => new { e.TenantId, e.ShopId, e.ReturnDate })
+              .HasDatabaseName("ix_sale_returns_tenant_shop_date");
+        entity.HasIndex(e => e.CounterId)
+              .HasDatabaseName("ix_sale_returns_counter");
+
         entity.HasOne(e => e.OriginalSale)
               .WithMany()
               .HasForeignKey(e => e.OriginalSaleId)

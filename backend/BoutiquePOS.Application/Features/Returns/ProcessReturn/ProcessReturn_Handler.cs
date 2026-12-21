@@ -2,6 +2,8 @@ using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Billing;
 using BoutiquePOS.Application.Features.Returns.Common;
 using BoutiquePOS.Domain.Entities.Billing;
+using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Entities.Shifts;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Entities.Returns;
@@ -152,6 +154,16 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         if (sale is null)
             return Result<ProcessReturn_Response>.Failure("Sale not found or does not belong to this store.");
 
+        // W2 slice 2a (GAP-W1-021): with shops, a return is taken in the processing user's open
+        // shift, needs Refund in that shop, and a bill that has a shop can only be returned there.
+        // Returns never needed a shift before shops were used; that is unchanged (isCash: false).
+        var (postingScope, scopeError, scopeErrorCode) = await ShiftGuard.ResolveScopeForPostingAsync(
+            _context, tenantId, userId, _currentUserContext.Role, isCash: false,
+            new[] { ShopCapability.Refund }, documentShopId: sale.ShopId,
+            cancellationToken);
+        if (scopeError is not null)
+            return Result<ProcessReturn_Response>.Failure(scopeError, scopeErrorCode);
+
         // 1b. C4 Phase B - PRIMARY double-refund defense (ADR 002 section 5.5).
         // Lock the original SaleItem rows for the duration of this transaction so
         // concurrent return attempts on the same line serialize: the second waits
@@ -248,7 +260,9 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
                 Notes: request.Notes,
                 Quote: quote,
                 ApprovalToken: approvalToken,
-                Dispositions: dispositions),
+                Dispositions: dispositions,
+                ShopId: postingScope!.ShopId,
+                CounterId: postingScope.CounterId),
             cancellationToken);
 
         if (!postResult.IsSuccess)

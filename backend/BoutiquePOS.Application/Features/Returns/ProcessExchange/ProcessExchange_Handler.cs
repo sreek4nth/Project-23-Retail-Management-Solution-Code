@@ -1,6 +1,7 @@
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Billing;
 using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Application.Features.Billing.CompleteSale;
 using BoutiquePOS.Application.Features.Returns.Common;
 using BoutiquePOS.Application.Features.Returns.ProcessReturn;
@@ -386,10 +387,15 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
         //    leftover refund on the return side both draw from the same drawer.
         var isCash = extraTenders.Any(t => t.PaymentMode == PaymentMode.Cash)
                   || request.LeftoverRefundMode == PaymentMode.Cash;
-        var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
-            _context, tenantId, userId, isCash, cancellationToken);
+        // W2 slice 2a: with shops, an exchange is a return plus a sale in the shift's shop -
+        // Sell and Refund there, and the original bill must belong to that shop.
+        var (postingScope, shiftError, shiftErrorCode) = await ShiftGuard.ResolveScopeForPostingAsync(
+            _context, tenantId, userId, _currentUserContext.Role, isCash,
+            new[] { ShopCapability.Sell, ShopCapability.Refund }, documentShopId: sale.ShopId,
+            cancellationToken);
         if (shiftError is not null)
-            return Result<ProcessExchange_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
+            return Result<ProcessExchange_Response>.Failure(shiftError, shiftErrorCode);
+        var shiftId = postingScope!.ShiftId;
 
         // 10. creditBudget/customerOwes/leftoverOwed were already computed above
         //     (step 7) and are exact - no further adjustment is needed before
@@ -412,7 +418,9 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
                 ReturnReason: request.ReturnReason,
                 Notes: request.Notes,
                 Quote: quote,
-                ApprovalToken: returnApprovalToken),
+                ApprovalToken: returnApprovalToken,
+                ShopId: postingScope.ShopId,
+                CounterId: postingScope.CounterId),
             cancellationToken);
 
         if (!returnPostResult.IsSuccess)
@@ -609,7 +617,9 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
             IsCreditSale: false,
             CreditPortion: 0m,
             CreditApprovalTokenId: null,
-            ApprovalToken: null);
+            ApprovalToken: null,
+            ShopId: postingScope.ShopId,
+            CounterId: postingScope.CounterId);
 
         var salePostResult = await SalePostingService.PostAsync(
             _context, _invoiceNumberGenerator, _auditLog, _storeCredit, salePostInput, cancellationToken);

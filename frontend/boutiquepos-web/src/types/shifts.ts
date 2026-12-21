@@ -5,6 +5,11 @@ export type ShiftStatus = 'Open' | 'Closed';
 export interface CurrentShift {
   shiftId: string;
   storeId: string;
+  // W2 slice 2a: shop and counter the shift was opened at (null before shops were used).
+  shopId?: string | null;
+  shopName?: string | null;
+  counterId?: string | null;
+  counterName?: string | null;
   openedAt: string;
   businessDate: string;
   openingFloat: number;
@@ -13,6 +18,9 @@ export interface CurrentShift {
 
 export interface OpenShiftRequest {
   openingFloat: number;
+  // W2 slice 2a: required by the server once the group has shops.
+  shopId?: string;
+  counterId?: string;
 }
 
 export interface OpenShiftResponse {

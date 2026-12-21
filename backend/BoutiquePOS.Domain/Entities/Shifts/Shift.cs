@@ -36,6 +36,13 @@ namespace BoutiquePOS.Domain.Entities.Shifts;
 public class Shift : TenantAwareEntity
 {
     public Guid StoreId { get; set; }
+
+    // W2 slice 2a (GAP-W1-021): the W1 shop and counter this shift is opened at.
+    // Required once the group has shops; null on shifts opened before that.
+    // Every sale, return and refund taken in the shift is recorded for this shop.
+    public Guid? ShopId { get; set; }
+    public Guid? CounterId { get; set; }
+
     public Guid CashierUserId { get; set; }
     public Guid OpenedByUserId { get; set; }
     public DateTime OpenedAt { get; set; }

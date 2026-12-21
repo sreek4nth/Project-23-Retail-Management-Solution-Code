@@ -554,7 +554,8 @@ export default function POSBillingPage() {
       // C3: a reprice rejection is a safe, definite failure - the sale was not posted.
       // Show the reprice banner and do NOT fall through to the pending-operation path.
       const code = err?.response?.data?.code;
-      if (code === 'no_open_shift') {
+      // W2 slice 2a: shop/counter refusals are also definite (nothing was posted).
+      if (code === 'no_open_shift' || code === 'shift_without_shop' || code === 'shop_access_denied') {
         // Definite failure: nothing was posted. Point the cashier at My Shift.
         setShiftCheck((n) => n + 1);
         setCompleteError(err?.response?.data?.error ?? 'Open your shift before taking cash.');

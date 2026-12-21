@@ -78,5 +78,21 @@ public class ShiftConfiguration : IEntityTypeConfiguration<Shift>
 
         builder.HasIndex(x => new { x.TenantId, x.BusinessDate, x.StoreId })
             .HasDatabaseName("ix_shifts_tenant_businessdate_store");
+
+        // W2 slice 2a (GAP-W1-021): shift opened at a W1 shop and counter.
+        builder.HasOne<BoutiquePOS.Domain.Entities.Organization.Shop>()
+            .WithMany()
+            .HasForeignKey(x => x.ShopId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_shifts_shop");
+        builder.HasOne<BoutiquePOS.Domain.Entities.Organization.Counter>()
+            .WithMany()
+            .HasForeignKey(x => x.CounterId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_shifts_counter");
+        builder.HasIndex(x => new { x.TenantId, x.ShopId, x.BusinessDate })
+            .HasDatabaseName("ix_shifts_tenant_shop_businessdate");
+        builder.HasIndex(x => x.CounterId)
+            .HasDatabaseName("ix_shifts_counter");
     }
 }

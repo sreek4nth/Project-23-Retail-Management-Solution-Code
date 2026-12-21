@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shiftsService } from '../../services/shifts/shiftsService';
 import { getApiError } from '../../api/apiError';
+import { useShop } from '../../shop/ShopContext';
 import type { CurrentShift, CloseShiftResponse, CashMovementType, CashMovementReason } from '../../types/shifts';
 
 const card: React.CSSProperties = {
@@ -39,6 +40,16 @@ export default function MyShiftPage() {
 
   const [floatInput, setFloatInput] = useState('');
   const [opening, setOpening] = useState(false);
+
+  // W2 slice 2a: once the group has shops, a shift is opened at the current shop and one of
+  // its counters. The server checks both (and the cashier's Sell access); this only collects them.
+  const { scope, currentShop } = useShop();
+  const shopsInUse = (scope?.shops.length ?? 0) > 0;
+  const counters = currentShop?.counters ?? [];
+  const [counterInput, setCounterInput] = useState('');
+  const counterId = counters.some((c) => c.counterId === counterInput)
+    ? counterInput
+    : counters.length === 1 ? counters[0].counterId : '';
 
   const [countedInput, setCountedInput] = useState('');
   const [reason, setReason] = useState('');
@@ -86,10 +97,17 @@ export default function MyShiftPage() {
       setError('Enter the cash you are starting the drawer with (0 or more).');
       return;
     }
+    if (shopsInUse && (!currentShop || !counterId)) {
+      setError('Choose the counter you are working at.');
+      return;
+    }
     setOpening(true);
     setError(null);
     try {
-      await shiftsService.open({ openingFloat });
+      await shiftsService.open(
+        shopsInUse && currentShop
+          ? { openingFloat, shopId: currentShop.shopId, counterId }
+          : { openingFloat });
       setFloatInput('');
       setClosed(null);
       await load();
@@ -271,6 +289,34 @@ export default function MyShiftPage() {
           <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', marginTop: 0 }}>
             Count the cash in the drawer before your first sale. You can't take or pay out cash until your shift is open.
           </p>
+          {shopsInUse && (
+            <div style={{ marginBottom: '12px' }} data-testid="shift-shop-counter">
+              <div style={{ fontSize: '13px', marginBottom: '8px' }}>
+                Shop: <strong>{currentShop ? `${currentShop.code} – ${currentShop.name}` : 'choose a shop at the top of the page'}</strong>
+              </div>
+              {currentShop && counters.length === 0 && (
+                <div style={errorBox} role="alert">
+                  This shop has no active counter. Ask the owner to add one in Shops &amp; Counters.
+                </div>
+              )}
+              {counters.length > 0 && (
+                <>
+                  <label style={label} htmlFor="shift-counter">Counter</label>
+                  <select
+                    id="shift-counter"
+                    style={input}
+                    value={counterId}
+                    onChange={(e) => setCounterInput(e.target.value)}
+                  >
+                    {counters.length > 1 && <option value="">Choose a counter…</option>}
+                    {counters.map((c) => (
+                      <option key={c.counterId} value={c.counterId}>{c.code} – {c.name}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+          )}
           <label style={label} htmlFor="opening-float">Starting cash in drawer (₹)</label>
           <input
             id="opening-float"
@@ -294,6 +340,16 @@ export default function MyShiftPage() {
           <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', marginTop: 0 }}>
             Opened {new Date(shift.openedAt).toLocaleString()} · Business day {shift.businessDate} · Starting cash {inr(shift.openingFloat)}
           </p>
+          {shift.shopId && (
+            <p style={{ fontSize: '13px' }} data-testid="shift-location">
+              Shop <strong>{shift.shopName}</strong> · Counter <strong>{shift.counterName}</strong>
+            </p>
+          )}
+          {!shift.shopId && shopsInUse && (
+            <div style={errorBox} role="alert">
+              This shift was opened before shops were set up, so bills cannot be posted in it. Close it and open a new shift at a shop and counter.
+            </div>
+          )}
           <p style={{ fontSize: '13px' }}>
             <Link to="/billing/pos">Go to POS Billing</Link>
           </p>

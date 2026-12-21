@@ -20,6 +20,11 @@ public class Sale : TenantAwareEntity
     // non-cash sales taken without an open shift.
     public Guid? ShiftId { get; set; }
 
+    // W2 slice 2a (GAP-W1-021): shop and counter of the shift the sale was posted in,
+    // set by the server. Null on sales posted before shops were used.
+    public Guid? ShopId { get; set; }
+    public Guid? CounterId { get; set; }
+
     // C4 P0-5 (DEC-06 #7): set when the whole sale was voided (see SaleVoid).
     // Voided sales are excluded from sales, tax, margin and cash figures; the
     // row itself is kept for audit and the invoice number is never reused.

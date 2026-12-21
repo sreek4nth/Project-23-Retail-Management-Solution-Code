@@ -64,7 +64,10 @@ public static class SalePostingService
         bool IsCreditSale,
         decimal CreditPortion,
         Guid? CreditApprovalTokenId,
-        ApprovalToken? ApprovalToken);
+        ApprovalToken? ApprovalToken,
+        // W2 slice 2a (GAP-W1-021): from the posting shift (ShiftGuard.ResolveScopeForPostingAsync).
+        Guid? ShopId = null,
+        Guid? CounterId = null);
 
     public sealed record Output(
         Sale Sale,
@@ -91,6 +94,8 @@ public static class SalePostingService
             TenantId = tenantId,
             CashierUserId = input.CashierUserId,
             ShiftId = input.ShiftId,
+            ShopId = input.ShopId,
+            CounterId = input.CounterId,
             CustomerId = input.CustomerId,
             CustomerReference = input.CustomerReference?.Trim(),
             SubTotal = calc.SubTotal,

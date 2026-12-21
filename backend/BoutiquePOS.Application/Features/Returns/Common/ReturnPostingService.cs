@@ -34,7 +34,10 @@ public static class ReturnPostingService
         ReturnQuoteBuilder.Quote Quote,
         Domain.Entities.Billing.ApprovalToken? ApprovalToken,
         // C4 final run (D.4): per sale line; missing = Resellable (exchanges pass none).
-        IReadOnlyDictionary<Guid, SaleReturnDisposition>? Dispositions = null);
+        IReadOnlyDictionary<Guid, SaleReturnDisposition>? Dispositions = null,
+        // W2 slice 2a (GAP-W1-021): from the processing user's shift.
+        Guid? ShopId = null,
+        Guid? CounterId = null);
 
     public sealed record Output(
         SaleReturn SaleReturn,
@@ -65,7 +68,9 @@ public static class ReturnPostingService
             TotalRefundableAmount = totalRefundable,
             ProcessedByUserId     = userId,
             Notes                 = input.Notes?.Trim(),
-            ReturnApprovalTokenId = approvalToken?.Id
+            ReturnApprovalTokenId = approvalToken?.Id,
+            ShopId                = input.ShopId,
+            CounterId             = input.CounterId
         };
 
         // 5b. C4 P0-5: consume the token atomically (single use). The conditional

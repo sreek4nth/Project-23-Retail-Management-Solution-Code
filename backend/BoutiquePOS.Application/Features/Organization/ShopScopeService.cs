@@ -74,14 +74,86 @@ public class ShopScopeService : IShopScopeService
         return new ShopScope(false, shopIds.ToHashSet());
     }
 
-    public async Task<bool> HasAsync(Guid shopId, ShopCapability capability, CancellationToken cancellationToken = default)
-    {
-        var scope = await GetScopeAsync(capability, cancellationToken);
-        if (!scope.AllShops)
-            return scope.ShopIds.Contains(shopId);
+    public Task<bool> HasAsync(Guid shopId, ShopCapability capability, CancellationToken cancellationToken = default) =>
+        UserHasAsync(_context, _tenant.TenantId, _user.UserId, _user.Role, shopId, capability, cancellationToken);
 
-        // Group-wide users: the shop must still exist, be active and belong to this group.
-        return await _context.Shops.AsNoTracking()
-            .AnyAsync(s => s.Id == shopId && s.TenantId == _tenant.TenantId && s.IsActive, cancellationToken);
+    /// <summary>
+    /// The same rule as GetScopeAsync, for one shop and any user (W2 slice 2a: also used for the
+    /// cashier a shift is opened for, and from static posting helpers). The user must be active in
+    /// this group and the shop active and in this group. Owners and super admins are group-wide;
+    /// everyone else needs an active grant (any grant gives View; other capabilities explicitly).
+    /// </summary>
+    public static async Task<bool> UserHasAsync(
+        IAppDbContext context, Guid tenantId, Guid userId, string? role,
+        Guid shopId, ShopCapability capability, CancellationToken cancellationToken = default)
+    {
+        var active = await context.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, cancellationToken);
+        if (!active)
+            return false;
+
+        var shopActive = await context.Shops.AsNoTracking()
+            .AnyAsync(s => s.Id == shopId && s.TenantId == tenantId && s.IsActive, cancellationToken);
+        if (!shopActive)
+            return false;
+
+        if (IsGroupWideRole(role))
+            return true;
+
+        var now = DateTime.UtcNow;
+        return await context.UserShopGrants.AsNoTracking()
+            .AnyAsync(g => g.TenantId == tenantId && g.UserId == userId && g.ShopId == shopId
+                           && g.RevokedAt == null && (g.ExpiresAt == null || g.ExpiresAt > now)
+                           && (capability == ShopCapability.View || g.Capability == capability),
+                      cancellationToken);
+    }
+
+    /// <summary>
+    /// W2 slice 2a: shop rules apply once the group has created any shop (active or not). A group
+    /// with no shops keeps the single-store C4 behaviour. Existing records are never changed.
+    /// </summary>
+    public static Task<bool> ShopsInUseAsync(IAppDbContext context, Guid tenantId, CancellationToken cancellationToken = default) =>
+        context.Shops.AsNoTracking().IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId, cancellationToken);
+
+    /// <summary>
+    /// W2 slice 2a: shops whose records this user may list. Null means every shop (owners and super
+    /// admins). An inactive user gets an empty set. Records with no shop are listed for everyone.
+    /// </summary>
+    public static async Task<IReadOnlySet<Guid>?> VisibleShopIdsAsync(
+        IAppDbContext context, Guid tenantId, Guid userId, string? role, CancellationToken cancellationToken = default)
+    {
+        var active = await context.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, cancellationToken);
+        if (!active)
+            return new HashSet<Guid>();
+        if (IsGroupWideRole(role))
+            return null;
+
+        var now = DateTime.UtcNow;
+        var granted = await context.UserShopGrants.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && g.UserId == userId
+                        && g.RevokedAt == null && (g.ExpiresAt == null || g.ExpiresAt > now))
+            .Select(g => g.ShopId).Distinct().ToListAsync(cancellationToken);
+        var ids = await context.Shops.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.IsActive && granted.Contains(s.Id))
+            .Select(s => s.Id).ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
+
+    /// <summary>
+    /// W2 slice 2a: may this user read a record stamped with <paramref name="shopId"/>? Records with
+    /// no shop (made before shops were used) stay visible as before. Otherwise View on that shop.
+    /// </summary>
+    public static async Task<bool> CanViewRecordAsync(
+        IAppDbContext context, Guid tenantId, Guid userId, string? role, Guid? shopId,
+        CancellationToken cancellationToken = default)
+    {
+        if (shopId is null)
+            return true;
+        // Group-wide users may read records of inactive shops too.
+        if (IsGroupWideRole(role))
+            return await context.Users.AsNoTracking()
+                .AnyAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, cancellationToken);
+        return await UserHasAsync(context, tenantId, userId, role, shopId.Value, ShopCapability.View, cancellationToken);
     }
 }

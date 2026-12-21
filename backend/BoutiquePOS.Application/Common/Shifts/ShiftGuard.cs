@@ -1,3 +1,5 @@
+using BoutiquePOS.Application.Features.Organization;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Entities.Shifts;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -60,6 +62,66 @@ public static class ShiftGuard
         if (shift is null && isCash)
             return (null, NoOpenShiftMessage);
         return (shift?.Id, null);
+    }
+
+    // ---- W2 slice 2a (GAP-W1-021): shop and counter on transactions -------------
+
+    public const string ShiftWithoutShopCode = "shift_without_shop";
+    public const string ShopAccessDeniedCode = "shop_access_denied";
+    public const string WrongShopCode = "wrong_shop";
+
+    public const string NoOpenShopShiftMessage =
+        "Open your shift at a shop and counter first. Every bill, return and refund is recorded for a shop and counter.";
+
+    /// <summary>Shift, shop and counter to stamp on a posting. Shop and counter are null when the group has no shops.</summary>
+    public sealed record PostingScope(Guid? ShiftId, Guid? ShopId, Guid? CounterId);
+
+    /// <summary>
+    /// W2 slice 2a: like ResolveForPostingAsync, plus the shop rules once the group uses shops:
+    ///   - the acting user must have an open shift (for any tender, not only cash), opened at a shop;
+    ///   - the user must still hold every capability in <paramref name="capabilities"/> on that shop
+    ///     (owners/super admins are group-wide), and the shop must still be active;
+    ///   - when the posting continues an existing document (return, exchange, refund) that carries a
+    ///     shop, it must be the shift's shop. Documents made before shops were used have no shop and
+    ///     may be handled in any shop the user may act in.
+    /// The shop and counter always come from the server-side shift, never from the browser.
+    /// A group with no shops keeps the C4 behaviour exactly (cash needs a shift; others optional).
+    /// </summary>
+    public static async Task<(PostingScope? Scope, string? Error, string? Code)> ResolveScopeForPostingAsync(
+        IAppDbContext db, Guid tenantId, Guid userId, string? role, bool isCash,
+        IReadOnlyCollection<ShopCapability> capabilities, Guid? documentShopId,
+        CancellationToken cancellationToken)
+    {
+        var shift = await FindOpenShiftAsync(db, tenantId, userId, cancellationToken);
+
+        if (!await ShopScopeService.ShopsInUseAsync(db, tenantId, cancellationToken))
+        {
+            if (shift is null && isCash)
+                return (null, NoOpenShiftMessage, NoOpenShiftCode);
+            return (new PostingScope(shift?.Id, null, null), null, null);
+        }
+
+        if (shift is null)
+            return (null, NoOpenShopShiftMessage, NoOpenShiftCode);
+        if (shift.ShopId is null)
+            return (null,
+                "Your open shift was opened before shops were set up. Close it and open a new shift at a shop and counter.",
+                ShiftWithoutShopCode);
+
+        foreach (var capability in capabilities)
+        {
+            if (!await ShopScopeService.UserHasAsync(db, tenantId, userId, role, shift.ShopId.Value, capability, cancellationToken))
+                return (null,
+                    $"You do not have {capability} access in the shop of your open shift.",
+                    ShopAccessDeniedCode);
+        }
+
+        if (documentShopId.HasValue && documentShopId.Value != shift.ShopId.Value)
+            return (null,
+                "This bill belongs to another shop. It can only be handled in that shop.",
+                WrongShopCode);
+
+        return (new PostingScope(shift.Id, shift.ShopId, shift.CounterId), null, null);
     }
 
     /// <summary>

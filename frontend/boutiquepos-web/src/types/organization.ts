@@ -6,6 +6,14 @@ export interface MyShop {
   code: string;
   name: string;
   capabilities: string[];
+  // W2 slice 2a: active counters of the shop (to open a shift at one).
+  counters?: MyCounter[];
+}
+
+export interface MyCounter {
+  counterId: string;
+  code: string;
+  name: string;
 }
 
 export interface MyShopScope {

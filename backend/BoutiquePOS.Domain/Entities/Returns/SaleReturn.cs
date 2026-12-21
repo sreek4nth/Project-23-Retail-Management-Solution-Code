@@ -30,6 +30,11 @@ public class SaleReturn : TenantAwareEntity
 
     public Guid ProcessedByUserId { get; set; }
 
+    // W2 slice 2a (GAP-W1-021): shop and counter where the return was taken (from the
+    // processing user's open shift). Null on returns made before shops were used.
+    public Guid? ShopId { get; set; }
+    public Guid? CounterId { get; set; }
+
     public string? Notes { get; set; }
 
     // Navigation

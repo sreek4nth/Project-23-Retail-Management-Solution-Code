@@ -42,6 +42,22 @@ public class SaleConfiguration : IEntityTypeConfiguration<Sale>
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_sales_shift");
 
+        // W2 slice 2a (GAP-W1-021): shop and counter of the posting shift.
+        builder.HasOne<BoutiquePOS.Domain.Entities.Organization.Shop>()
+            .WithMany()
+            .HasForeignKey(e => e.ShopId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_sales_shop");
+        builder.HasOne<BoutiquePOS.Domain.Entities.Organization.Counter>()
+            .WithMany()
+            .HasForeignKey(e => e.CounterId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_sales_counter");
+        builder.HasIndex(e => new { e.TenantId, e.ShopId, e.CreatedAt })
+            .HasDatabaseName("ix_sales_tenant_shop_created");
+        builder.HasIndex(e => e.CounterId)
+            .HasDatabaseName("ix_sales_counter");
+
         // C4 Phase D: CreditApprovalId is an FK to approval_tokens (Purpose = CreditLimitException).
         // Explicit config because Sale has two FKs to ApprovalToken (ManagerApprovalId and
         // CreditApprovalId); convention-inference for both would leave the relationship

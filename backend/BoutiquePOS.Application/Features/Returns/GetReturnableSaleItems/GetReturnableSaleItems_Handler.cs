@@ -49,11 +49,13 @@ public class GetReturnableSaleItems_Handler
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext? _user;
 
-    public GetReturnableSaleItems_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public GetReturnableSaleItems_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext? user = null)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<GetReturnableSaleItems_Response>> Handle(
@@ -100,6 +102,11 @@ public class GetReturnableSaleItems_Handler
         }
 
         if (sale is null)
+            return Result<GetReturnableSaleItems_Response>.Failure("Sale not found.");
+
+        // W2 slice 2a: a sale of a shop is visible only to users who can see that shop.
+        if (_user is not null && !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                _context, tenantId, _user.UserId, _user.Role, sale.ShopId, cancellationToken))
             return Result<GetReturnableSaleItems_Response>.Failure("Sale not found.");
 
         // 2. Load previously returned quantities for items in this sale

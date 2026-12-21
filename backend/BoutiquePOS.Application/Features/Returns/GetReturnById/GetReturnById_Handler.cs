@@ -145,13 +145,17 @@ public class GetReturnById_Handler : IRequestHandler<GetReturnById_Query, Result
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
     private readonly IRefundReservationAttemptTracker _attemptTracker;
+    private readonly ICurrentUserContext? _user;
 
+    // W2 slice 2a: the user is optional only so existing unit tests can build the handler without it.
     public GetReturnById_Handler(
-        IAppDbContext context, ITenantContext tenantContext, IRefundReservationAttemptTracker attemptTracker)
+        IAppDbContext context, ITenantContext tenantContext, IRefundReservationAttemptTracker attemptTracker,
+        ICurrentUserContext? user = null)
     {
         _context = context;
         _tenantContext = tenantContext;
         _attemptTracker = attemptTracker;
+        _user = user;
     }
 
     public async Task<Result<GetReturnById_Response>> Handle(
@@ -191,6 +195,11 @@ public class GetReturnById_Handler : IRequestHandler<GetReturnById_Query, Result
             .FirstOrDefaultAsync(r => r.Id == request.ReturnId && r.TenantId == tenantId, cancellationToken);
 
         if (ret is null)
+            return Result<GetReturnById_Response>.Failure("Return not found.");
+
+        // W2 slice 2a: a return of a shop is visible only to users who can see that shop.
+        if (_user is not null && !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                _context, tenantId, _user.UserId, _user.Role, ret.ShopId, cancellationToken))
             return Result<GetReturnById_Response>.Failure("Return not found.");
 
         // Load return ledger entries separately (avoid cartesian explosion)
