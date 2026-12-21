@@ -53,6 +53,7 @@ export default function GoodsReceiptFormPage() {
               sku: li.sku,
               pendingQuantity: li.pendingQuantity,
               receivedQuantity: li.pendingQuantity,
+              freeQuantity: 0,
               actualCostPrice: li.expectedCostPrice,
               qualityRemarks: undefined,
               include: true,
@@ -112,6 +113,7 @@ export default function GoodsReceiptFormPage() {
       if (line.receivedQuantity <= 0) { setError(`Received quantity for ${line.sku} must be greater than zero.`); return; }
       if (line.receivedQuantity > line.pendingQuantity) { setError(`Received quantity for ${line.sku} exceeds the pending quantity (${line.pendingQuantity}).`); return; }
       if (line.actualCostPrice <= 0) { setError(`Actual cost for ${line.sku} must be greater than zero.`); return; }
+      if (!Number.isInteger(line.freeQuantity ?? 0) || (line.freeQuantity ?? 0) < 0) { setError(`Free quantity for ${line.sku} must be a whole number, zero or more.`); return; }
     }
 
     const place = parsePlace(placeChoice);
@@ -125,6 +127,7 @@ export default function GoodsReceiptFormPage() {
         lineItems: selected.map(l => ({
           purchaseOrderLineItemId: l.purchaseOrderLineItemId,
           receivedQuantity: l.receivedQuantity,
+          freeQuantity: l.freeQuantity || 0,
           actualCostPrice: l.actualCostPrice,
           qualityRemarks: l.qualityRemarks,
         })),
@@ -200,7 +203,7 @@ export default function GoodsReceiptFormPage() {
           </p>
 
           {lines.map((line, i) => (
-            <div key={line.purchaseOrderLineItemId} style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 1fr 1fr', gap: '10px', alignItems: 'center', marginBottom: '12px', opacity: line.include ? 1 : 0.5 }}>
+            <div key={line.purchaseOrderLineItemId} style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 0.8fr 1fr 1fr', gap: '10px', alignItems: 'center', marginBottom: '12px', opacity: line.include ? 1 : 0.5 }}>
               <input
                 type="checkbox"
                 checked={line.include}
@@ -222,6 +225,15 @@ export default function GoodsReceiptFormPage() {
                 onChange={e => updateLine(i, { receivedQuantity: Number(e.target.value) })}
                 style={inputStyle}
                 title="Received quantity"
+              />
+              {/* W3 slice 3: free units (need the free-goods costing rule; refused while it is not set). */}
+              <input
+                type="number" min={0} step={1} value={line.freeQuantity ?? 0}
+                disabled={!line.include}
+                onChange={e => updateLine(i, { freeQuantity: Number(e.target.value) })}
+                style={inputStyle}
+                title="Free quantity"
+                aria-label={`Free ${line.sku}`}
               />
               <input
                 type="number" min={0.01} step={0.01} value={line.actualCostPrice}

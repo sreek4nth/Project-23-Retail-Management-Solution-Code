@@ -85,7 +85,8 @@ public class GetPurchaseReturnsForReceipt_Handler
                 l.Id,
                 l.PurchaseOrderLineItem.ProductVariantId,
                 Sku = l.PurchaseOrderLineItem.ProductVariant.Sku,
-                l.ReceivedQuantity,
+                // W3 slice 3: free units received can be returned too.
+                ReceivedQuantity = l.ReceivedQuantity + l.FreeQuantity,
                 l.ActualCostPrice,
             })
             .ToListAsync(ct);

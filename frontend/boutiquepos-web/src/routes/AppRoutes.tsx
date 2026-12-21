@@ -90,6 +90,7 @@ import GoodsReceiptFormPage            from '../pages/purchaseOrders/GoodsReceip
 import DirectPurchasePage              from '../pages/purchasing/DirectPurchasePage';   // W3 slice 2
 import GoodsReceiptDetailPage          from '../pages/purchaseOrders/GoodsReceiptDetailPage';
 import PostSupplierBillPage            from '../pages/suppliers/PostSupplierBillPage';
+import SupplierBillCostingPage         from '../pages/suppliers/SupplierBillCostingPage';   // W3 slice 3
 
 // Phase 10 — Commerce Integrations
 import IntegrationSettingsPage from '../pages/integrations/IntegrationSettingsPage';
@@ -211,6 +212,7 @@ export default function AppRoutes() {
           <Route path="/purchase-orders/:purchaseOrderId/reconciliation" element={<PurchaseOrderReconciliationPage />} />
           <Route path="/goods-receipts/:goodsReceiptId"                element={<GoodsReceiptDetailPage />} />
           <Route path="/goods-receipts/:goodsReceiptId/post-supplier-bill" element={<PostSupplierBillPage />} />
+          <Route path="/supplier-bills/:supplierBillId/costing"         element={<SupplierBillCostingPage />} />
 
           {/* Phase 10 — Commerce Integrations
               IMPORTANT: static routes (/new, /orders, /sync-logs, /notifications) before

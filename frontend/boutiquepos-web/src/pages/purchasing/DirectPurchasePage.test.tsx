@@ -48,13 +48,18 @@ const button = (text: string) => Array.from(box.querySelectorAll('button')).find
 describe('DirectPurchasePage (W3 slice 2)', () => {
   it('checks lines and suggests tax only as a help', () => {
     expect(toDirectPurchaseLines([])).toEqual({ error: 'Add at least one item.' });
-    const row = { productVariantId: 'v1', label: 'EMU', quantity: '2.5', unitCost: '100', taxRate: '18', taxAmount: '45' };
+    const row = { productVariantId: 'v1', label: 'EMU', quantity: '2.5', freeQuantity: '', unitCost: '100', discount: '', taxRate: '18', taxAmount: '45' };
     expect(toDirectPurchaseLines([row])).toEqual({ error: 'Enter a whole quantity above zero for EMU.' });
     expect(toDirectPurchaseLines([{ ...row, quantity: '12', taxAmount: '' }])).toEqual({ error: 'Enter the tax amount printed on the bill for EMU (2 decimals).' });
     expect(toDirectPurchaseLines([{ ...row, quantity: '12', taxAmount: '216' }]))
-      .toEqual({ lines: [{ productVariantId: 'v1', quantity: 12, unitCost: 100, taxRate: 18, taxAmount: 216 }] });
+      .toEqual({ lines: [{ productVariantId: 'v1', quantity: 12, freeQuantity: 0, unitCost: 100, lineDiscountAmount: 0, taxRate: 18, taxAmount: 216 }] });
+    expect(toDirectPurchaseLines([{ ...row, quantity: '10', freeQuantity: '2', discount: '1000.01', taxAmount: '0' }]))
+      .toEqual({ error: 'The discount for EMU must be zero or more and not more than the line value.' });
+    expect(toDirectPurchaseLines([{ ...row, quantity: '10', freeQuantity: '1.5', taxAmount: '0' }]))
+      .toEqual({ error: 'Free quantity for EMU must be a whole number, zero or more.' });
     expect(suggestedTax('12', '100', '18')).toBe('216.00');
     expect(suggestedTax('3', '33.33', '18')).toBe('18.00');
+    expect(suggestedTax('5', '33.33', '18', '6.65')).toBe('28.80');   // GST on the value after the line discount
   });
 
   it('sends supplier, bill, place and the tax typed from the bill', async () => {
@@ -81,6 +86,7 @@ describe('DirectPurchasePage (W3 slice 2)', () => {
     expect(post.mock.calls[0][0]).toMatchObject({
       supplierId: 'sup1', billNumber: 'DPD/3001', receivingKind: 'Godown', receivingLocationId: 'g2',
       lines: [{ productVariantId: 'v1', quantity: 12, unitCost: 100, taxRate: 18, taxAmount: 215.99 }],
+      billDiscountAmount: 0, freightAmount: 0, otherChargesAmount: 0, roundingAmount: 0,
     });
     expect(box.textContent).toContain('Posted DP/26-27/0001: receipt GRN-001 at G2 – Town godown (godown of S2), supplier bill DPD/3001');
   });
@@ -90,5 +96,38 @@ describe('DirectPurchasePage (W3 slice 2)', () => {
     await act(async () => { button('Post purchase').click(); });
     expect(post).not.toHaveBeenCalled();
     expect(box.textContent).toContain('Choose the supplier.');
+  });
+});
+
+describe('DirectPurchasePage cost parts (W3 slice 3)', () => {
+  it('sends free units, line and bill discounts, freight and rounding, and totals them', async () => {
+    post.mockResolvedValue({ purchaseOrderId: 'po9', purchaseNumber: 'DP/26-27/0002', receiptNumber: 'GRN-002', supplierBillId: 'b9', billNumber: 'DPD/C1', grandTotal: 1354, costingStatus: 'Allocated; stock value not adjusted (DEC-04h)' });
+    await act(async () => { root.render(<MemoryRouter><DirectPurchasePage /></MemoryRouter>); });
+    await act(async () => {
+      set('#dp-supplier', 'sup1');
+      set('#dp-bill', 'DPD/C1');
+      button('pick emulsion').click();
+    });
+    const L = 'Demo emulsion 4L — EMU-4L-WHT';
+    await act(async () => {
+      set(`[aria-label="Quantity ${L}"]`, '10');
+      set(`[aria-label="Free ${L}"]`, '2');
+      set(`[aria-label="Cost ${L}"]`, '100');
+      set(`[aria-label="GST ${L}"]`, '18');
+    });
+    await act(async () => {
+      set('#dp-bill-discount', '50');
+      set('#dp-freight', '35');
+      set('#dp-rounding', '0.20');
+    });
+    // 1000 + 180 GST - 50 + 35 + 0.20
+    expect(box.querySelector('[data-testid="dp-totals"]')!.textContent).toContain('1,165.20');
+    await act(async () => { button('Post purchase').click(); });
+    expect(post.mock.calls[0][0]).toMatchObject({
+      billDiscountAmount: 50, freightAmount: 35, otherChargesAmount: 0, roundingAmount: 0.2,
+      lines: [{ productVariantId: 'v1', quantity: 10, freeQuantity: 2, unitCost: 100, lineDiscountAmount: 0, taxRate: 18, taxAmount: 180 }],
+    });
+    expect(box.textContent).toContain('Costing: Allocated; stock value not adjusted (DEC-04h)');
+    expect(box.querySelector('a[href="/supplier-bills/b9/costing"]')).not.toBeNull();
   });
 });

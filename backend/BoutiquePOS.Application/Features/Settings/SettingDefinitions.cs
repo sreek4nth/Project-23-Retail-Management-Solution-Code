@@ -92,6 +92,21 @@ public sealed class SettingRegistry : ISettingRegistry
         // The real rule is customer decision DEC-03.
         new SettingDefinition("billing.cashier_can_choose_rate", SettingType.Boolean, "false", GroupOnly,
             "Cashiers can choose selling rates on bill lines."),
+        // W3 slice 3 (NR-12; DEC-04 open): purchase costing rules. Default "not_set" keeps today's
+        // behaviour: free goods are refused and no landed cost is allocated. Values chosen for tests
+        // or demos are synthetic, not the accountant's rules.
+        new SettingDefinition("purchase.free_goods_cost", SettingType.Choice, "not_set", GroupOnly,
+            "Cost of free units: spread = paid value over paid + free units; zero_cost = free units at zero (DEC-04a).",
+            Options: new[] { "not_set", "spread", "zero_cost" }),
+        new SettingDefinition("purchase.charges_allocation", SettingType.Choice, "not_set", GroupOnly,
+            "How a bill discount, freight and other charges are shared over the lines (DEC-04b/c).",
+            Options: new[] { "not_set", "by_value", "by_quantity" }),
+        new SettingDefinition("purchase.gst_in_cost", SettingType.Choice, "not_set", GroupOnly,
+            "GST on purchases: recoverable (left out of stock cost) or not recoverable (added to cost) (DEC-04d).",
+            Options: new[] { "not_set", "recoverable", "not_recoverable" }),
+        new SettingDefinition("purchase.allocation_remainder", SettingType.Choice, "not_set", GroupOnly,
+            "Paise left over after sharing, and the bill rounding: added to the largest line or kept separate (DEC-04e).",
+            Options: new[] { "not_set", "largest_line", "separate" }),
     });
 
     private static SettingDefinition RateName(int slot) =>

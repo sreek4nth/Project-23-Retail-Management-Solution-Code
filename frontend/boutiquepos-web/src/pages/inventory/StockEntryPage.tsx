@@ -189,8 +189,14 @@ export default function StockEntryPage() {
             />
           </div>
           <div>
-            <label style={labelStyle}>Cost price (₹) <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
+            {/* W3 slice 3 (GAP-W2-017): the cost is always per base unit, also when another unit is chosen. */}
+            <label style={labelStyle}>Cost price (₹ per base unit) <span style={{ color: 'var(--rs-danger)' }}>*</span></label>
             <input type="number" name="costPrice" min={0.01} step={0.01} value={form.costPrice} onChange={handleChange} style={inputStyle} />
+            {unitId && (
+              <div role="note" style={{ fontSize: '12px', color: 'var(--rs-warning)', marginTop: '4px' }}>
+                Enter the cost of one base unit, not of the pack you chose.
+              </div>
+            )}
           </div>
         </div>
 

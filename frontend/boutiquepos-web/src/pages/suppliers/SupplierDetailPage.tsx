@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { costText, COST_HIDDEN } from '../../services/catalog/costText';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supplierService } from '../../services/supplier/supplierService';
 import { SupplierForm } from '../../components/suppliers/SupplierForm';
 import RecordSupplierPaymentModal from '../../components/suppliers/RecordSupplierPaymentModal';
@@ -338,7 +338,11 @@ export default function SupplierDetailPage() {
               <tbody>
                 {bills.flatMap(b => b.lines.map((l, i) => (
                   <tr key={l.supplierBillLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: b.state === 'Disputed' ? 'var(--rs-warning-bg)' : undefined }}>
-                    <td style={{ padding: '8px 10px', fontWeight: 600, fontFamily: 'monospace' }}>{i === 0 ? b.billNumber : ''}</td>
+                    <td style={{ padding: '8px 10px', fontWeight: 600, fontFamily: 'monospace' }}>
+                      {i === 0 ? b.billNumber : ''}
+                      {/* W3 slice 3: costing worksheet of the bill */}
+                      {i === 0 && <div style={{ fontFamily: 'inherit', fontWeight: 400, fontSize: '12px' }}><Link to={`/supplier-bills/${b.supplierBillId}/costing`}>Costing</Link></div>}
+                    </td>
                     <td style={{ padding: '8px 10px' }}>{i === 0 ? new Date(b.billDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</td>
                     <td style={{ padding: '8px 10px', fontWeight: 600, color: b.state === 'Posted' ? 'var(--rs-success)' : b.state === 'Disputed' ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }}>{i === 0 ? b.state : ''}</td>
                     <td style={{ padding: '8px 10px' }}>{l.lineNumber}</td>

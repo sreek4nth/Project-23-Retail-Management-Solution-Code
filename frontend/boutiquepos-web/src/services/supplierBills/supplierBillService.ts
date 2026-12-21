@@ -8,12 +8,19 @@ import type {
   IssueSupplierBillDiscrepancyTokenResult,
   ApproveSupplierBillDiscrepancyResult,
   SupplierBillListItem,
+  SupplierBillCosting,
 } from '../../types/supplierBill';
 
 export const pendingSupplierBillKey = (supplierId: string, billNumber: string) =>
   `p23.pendingSupplierBillKey.${supplierId}.${billNumber.trim()}`;
 
 export const supplierBillService = {
+
+  // W3 slice 3: costing worksheet (read only).
+  getCosting: async (supplierBillId: string): Promise<SupplierBillCosting> => {
+    const response = await apiClient.get(`/supplier-bills/${supplierBillId}/costing`);
+    return response.data;
+  },
 
   // GET /api/supplier-bills?supplierId= — read-only list (G-08).
   getForSupplier: async (supplierId: string): Promise<SupplierBillListItem[]> => {

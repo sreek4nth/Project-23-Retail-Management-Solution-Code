@@ -31,13 +31,20 @@ public class PostDirectPurchase_Command : IRequest<Result<DirectPurchase_Respons
     public StockLocationKind? ReceivingKind { get; set; }
     public Guid? ReceivingLocationId { get; set; }
     public string? Remarks { get; set; }
+    // W3 slice 3: bill-level cost parts as printed on the bill (default 0).
+    public decimal BillDiscountAmount { get; set; }
+    public decimal FreightAmount { get; set; }
+    public decimal OtherChargesAmount { get; set; }
+    public decimal RoundingAmount { get; set; }
     public List<DirectPurchaseLineInput> Lines { get; set; } = new();
 }
 
 public class DirectPurchaseLineInput
 {
     public Guid ProductVariantId { get; set; }
-    public int Quantity { get; set; }            // base unit
+    public int Quantity { get; set; }            // base unit, paid
+    public int FreeQuantity { get; set; }        // W3 slice 3: free units (base unit; needs DEC-04a rule)
+    public decimal LineDiscountAmount { get; set; }   // W3 slice 3: as printed on the bill
     public decimal UnitCost { get; set; }        // per base unit, before tax, as billed
     public decimal TaxRate { get; set; }         // % as printed on the bill (18 = 18%); stored on the bill line as 0.18
     public decimal TaxAmount { get; set; }       // as printed on the bill
@@ -54,6 +61,7 @@ public class DirectPurchase_Response
     public string BillState { get; set; } = string.Empty;
     public decimal GrandTotal { get; set; }
     public string? ReceivingLabel { get; set; }
+    public string? CostingStatus { get; set; }   // W3 slice 3
     public bool IsReplay { get; set; }
 }
 
@@ -99,10 +107,13 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
             return Fail("Add between 1 and 100 items.", DirectPurchaseErrors.Invalid);
         if (request.Lines.Select(l => l.ProductVariantId).Distinct().Count() != request.Lines.Count)
             return Fail("An item can be on the purchase only once.", DirectPurchaseErrors.Invalid);
-        if (request.Lines.Any(l => l.Quantity <= 0 || l.UnitCost <= 0m || decimal.Round(l.UnitCost, 4) != l.UnitCost
+        // Unit cost to 2 decimals: the goods receipt keeps receipt costs in paise (numeric(18,2)).
+        if (request.Lines.Any(l => l.Quantity <= 0 || l.FreeQuantity < 0 || l.UnitCost <= 0m || decimal.Round(l.UnitCost, 2) != l.UnitCost
+                                   || l.LineDiscountAmount < 0m || decimal.Round(l.LineDiscountAmount, 2) != l.LineDiscountAmount
+                                   || l.LineDiscountAmount > l.Quantity * l.UnitCost
                                    || l.TaxRate < 0m || l.TaxRate > 100m || decimal.Round(l.TaxRate, 2) != l.TaxRate
                                    || l.TaxAmount < 0m || decimal.Round(l.TaxAmount, 2) != l.TaxAmount))
-            return Fail("Each item needs a quantity above zero, a cost above zero, a GST rate from 0 to 100 (2 decimals) and a tax amount of zero or more (2 decimals).",
+            return Fail("Each item needs a quantity above zero, free units of zero or more, a cost above zero (2 decimals), a discount no more than the line value, a GST rate from 0 to 100 (2 decimals) and a tax amount of zero or more (2 decimals).",
                 DirectPurchaseErrors.Invalid);
         if (request.Remarks is { Length: > 500 })
             return Fail("Remarks can be up to 500 characters.", DirectPurchaseErrors.Invalid);
@@ -188,10 +199,11 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
             Remarks = request.Remarks?.Trim(),
             ReceivingKind = request.ReceivingKind,
             ReceivingLocationId = request.ReceivingLocationId,
-            LineItems = orderLines.Select(l => new GoodsReceipt_LineItem_Dto
+            LineItems = request.Lines.Zip(orderLines, (input, l) => new GoodsReceipt_LineItem_Dto
             {
                 PurchaseOrderLineItemId = l.Id,
                 ReceivedQuantity = (int)l.OrderedQuantity,
+                FreeQuantity = input.FreeQuantity,
                 ActualCostPrice = l.ExpectedCostPrice,
             }).ToList(),
         }, ct);
@@ -213,6 +225,10 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
             BillNumber = billNumber,
             BillDate = request.BillDate,
             Remarks = request.Remarks?.Trim(),
+            BillDiscountAmount = request.BillDiscountAmount,
+            FreightAmount = request.FreightAmount,
+            OtherChargesAmount = request.OtherChargesAmount,
+            RoundingAmount = request.RoundingAmount,
             Lines = request.Lines.Zip(orderLines, (input, line) => new PostSupplierBill_LineInput
             {
                 LineNumber = ++number,
@@ -222,6 +238,8 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
                 // Supplier bill lines keep the rate as a fraction (C4: 0.18 = 18%).
                 LineTaxRate = input.TaxRate / 100m,
                 LineTaxAmount = input.TaxAmount,
+                FreeQuantity = input.FreeQuantity,
+                LineDiscountAmount = input.LineDiscountAmount,
                 MatchedGoodsReceiptLineItemId = receiptLines[line.Id],
             }).ToList(),
         }, ct);
@@ -241,6 +259,7 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
             BillState = bill.Data.State,
             GrandTotal = bill.Data.GrandTotal,
             ReceivingLabel = receipt.Data.ReceivingLabel,
+            CostingStatus = bill.Data.CostingStatus,
         };
 
         await _db.Database.ExecuteSqlInterpolatedAsync($@"
@@ -261,7 +280,13 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
             sb.Append(l.ProductVariantId.ToString("D")).Append('=').Append(l.Quantity.ToString(CultureInfo.InvariantCulture)).Append('@')
               .Append(l.UnitCost.ToString("0.####", CultureInfo.InvariantCulture)).Append('t')
               .Append(l.TaxRate.ToString("0.####", CultureInfo.InvariantCulture)).Append('/')
-              .Append(l.TaxAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('|');
+              .Append(l.TaxAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('f')
+              .Append(l.FreeQuantity.ToString(CultureInfo.InvariantCulture)).Append('d')
+              .Append(l.LineDiscountAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('|');
+        sb.Append("parts=").Append(r.BillDiscountAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.FreightAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.OtherChargesAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('/')
+          .Append(r.RoundingAmount.ToString("0.##", CultureInfo.InvariantCulture)).Append('|');
         sb.Append("remarks=").Append(JsonSerializer.Serialize(r.Remarks?.Trim()));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }

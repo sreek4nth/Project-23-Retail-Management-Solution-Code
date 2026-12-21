@@ -20,6 +20,15 @@ public class SupplierBillLineItemConfiguration : IEntityTypeConfiguration<Suppli
         builder.Property(x => x.MatchedUnitCost).HasPrecision(18, 4);
         builder.Property(x => x.VarianceQuantity).HasPrecision(18, 3);
         builder.Property(x => x.VarianceUnitCost).HasPrecision(18, 4);
+        // W3 slice 3: free units, line discount and the frozen allocation.
+        builder.Property(x => x.FreeQuantity).HasPrecision(18, 3).HasDefaultValue(0m);
+        builder.Property(x => x.LineDiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.AllocatedBillDiscount).HasPrecision(18, 2);
+        builder.Property(x => x.AllocatedCharges).HasPrecision(18, 2);
+        builder.Property(x => x.IncludedTax).HasPrecision(18, 2);
+        builder.Property(x => x.AllocatedRemainder).HasPrecision(18, 2);
+        builder.Property(x => x.LandedValue).HasPrecision(18, 2);
+        builder.Property(x => x.LandedUnitCost).HasPrecision(18, 4);
         builder.Property(x => x.MatchState).HasConversion<string>().HasMaxLength(50).IsRequired();
         builder.HasOne(x => x.MatchedGoodsReceiptLineItem).WithMany().HasForeignKey(x => x.MatchedGoodsReceiptLineItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.SupplierBillId, x.LineNumber }).IsUnique();
