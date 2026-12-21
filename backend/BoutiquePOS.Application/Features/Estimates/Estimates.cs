@@ -387,6 +387,11 @@ public class SaveEstimate_Handler : IRequestHandler<SaveEstimate_Command, Result
         foreach (var line in priced.Result!.Lines)
         {
             line.EstimateId = estimate.Id;
+            // The new lines already have an Id. Added to a tracked estimate only through the
+            // collection, EF would treat them as existing rows and try to UPDATE them (0 rows ->
+            // concurrency error). Add them explicitly so they are INSERTed.
+            if (request.EstimateId is not null)
+                _db.EstimateLines.Add(line);
             estimate.Lines.Add(line);
         }
         EstimatePricing.ApplyTotals(estimate, priced.Result);
