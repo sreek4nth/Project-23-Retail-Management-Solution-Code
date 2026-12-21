@@ -43,6 +43,9 @@ public class DashboardSummary_Tests
             NewTenant(tid, suffix));
     }
 
+    private static DateOnly IndiaToday() => DateOnly.FromDateTime(
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("India Standard Time")));
+
     [PostgreSqlC1Fact]
     public async Task DashboardSummary_ExcludesVoidedSales_IncludesActiveSales()
     {
@@ -134,7 +137,9 @@ public class DashboardSummary_Tests
                 TenantId = tid,
                 SaleId = activeSale.Id,
                 InvoiceNumber = "INV-ACT-" + suffix,
-                InvoiceDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                // GAP-W1-025: the dashboard counts "today" by the India date, so the test dates
+                // invoices by the India date too (it failed between 00:00 and 05:30 IST).
+                InvoiceDate = IndiaToday(),
                 GrandTotal = 200m,
                 CreatedAt = DateTime.UtcNow,
             };
@@ -159,7 +164,9 @@ public class DashboardSummary_Tests
                 TenantId = tid,
                 SaleId = voidedSale.Id,
                 InvoiceNumber = "INV-VOID-" + suffix,
-                InvoiceDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                // GAP-W1-025: the dashboard counts "today" by the India date, so the test dates
+                // invoices by the India date too (it failed between 00:00 and 05:30 IST).
+                InvoiceDate = IndiaToday(),
                 GrandTotal = 500m,
                 CreatedAt = DateTime.UtcNow,
             };
