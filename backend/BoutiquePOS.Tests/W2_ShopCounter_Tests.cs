@@ -100,7 +100,7 @@ public class W2_ShopCounter_Tests
             {
                 mode == PaymentMode.Cash
                     ? new CompleteSalePaymentInput { PaymentMode = PaymentMode.Cash, Amount = 250m, CashReceived = 250m }
-                    : new CompleteSalePaymentInput { PaymentMode = mode, Amount = 250m, ReferenceNumber = "UPI-" + Guid.NewGuid().ToString("N")[..8] },
+                    : new CompleteSalePaymentInput { PaymentMode = mode, Amount = 250m, ReferenceNumber = "UPI-" + Guid.NewGuid().ToString("N")[..8], Operator = "Demo cashier" },
             },
         };
     }
@@ -189,6 +189,7 @@ public class W2_ShopCounter_Tests
         var noShift = await f.Sale(cashier).Handle(Fixture.OneBrush(f.Brush.Id), default);
         Assert.False(noShift.IsSuccess);
         Assert.Equal(ShiftGuard.NoOpenShiftCode, noShift.Code);
+        Assert.Equal(ShiftGuard.NoOpenShopShiftMessage, noShift.Error);
 
         // A shift opened before shops were used (no shop) cannot post.
         await TestShifts.EnsureOpenAsync(db, tenant.TenantId, legacy.Id);
