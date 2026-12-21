@@ -191,6 +191,15 @@ public class MyShop
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public List<ShopCapability> Capabilities { get; set; } = new();
+    // W2 slice 2a: active counters, so a cashier can open a shift at one.
+    public List<MyCounter> Counters { get; set; } = new();
+}
+
+public class MyCounter
+{
+    public Guid CounterId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
 }
 
 public class GetMyShopScope_Handler : IRequestHandler<GetMyShopScope_Query, Result<MyShopScope_Response>>
@@ -223,6 +232,12 @@ public class GetMyShopScope_Handler : IRequestHandler<GetMyShopScope_Query, Resu
             .Where(e => e.TenantId == tenantId)
             .ToDictionaryAsync(e => e.Id, e => e.Name, cancellationToken);
 
+        var visibleShopIds = shops.Select(s => s.Id).ToList();
+        var counters = await _context.Counters.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive && visibleShopIds.Contains(c.ShopId))
+            .OrderBy(c => c.Code)
+            .ToListAsync(cancellationToken);
+
         Dictionary<Guid, List<ShopCapability>> caps;
         if (view.AllShops)
         {
@@ -251,6 +266,8 @@ public class GetMyShopScope_Handler : IRequestHandler<GetMyShopScope_Query, Resu
                 ShopId = s.Id, LegalEntityId = s.LegalEntityId, Code = s.Code, Name = s.Name,
                  LegalEntityName = entityNames.GetValueOrDefault(s.LegalEntityId, string.Empty),
                 Capabilities = caps.TryGetValue(s.Id, out var c) ? c : new List<ShopCapability>(),
+                Counters = counters.Where(k => k.ShopId == s.Id)
+                    .Select(k => new MyCounter { CounterId = k.Id, Code = k.Code, Name = k.Name }).ToList(),
             }).ToList(),
         });
     }

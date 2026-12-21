@@ -83,6 +83,11 @@ public class GetReturnQuote_Handler : IRequestHandler<GetReturnQuote_Query, Resu
         if (sale is null)
             return Result<GetReturnQuote_Response>.Failure("Sale not found or does not belong to this store.");
 
+        // W2 slice 2a: a sale of a shop is visible only to users who can see that shop.
+        if (!await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                _context, tenantId, _user.UserId, _user.Role, sale.ShopId, cancellationToken))
+            return Result<GetReturnQuote_Response>.Failure("Sale not found or does not belong to this store.");
+
         var quoteResult = await ReturnQuoteBuilder.BuildAsync(
             _context, tenantId, sale, request.Items, cancellationToken);
         if (!quoteResult.IsSuccess)

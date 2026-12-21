@@ -374,6 +374,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("CashierUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CounterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -411,6 +414,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid?>("ShiftId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("SubTotal")
                         .HasColumnType("numeric(18,2)");
 
@@ -428,17 +434,25 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CounterId")
+                        .HasDatabaseName("ix_sales_counter");
+
                     b.HasIndex("CreditApprovalId");
 
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("ShiftId");
 
+                    b.HasIndex("ShopId");
+
                     b.HasIndex("TenantId", "CreatedAt");
 
                     b.HasIndex("TenantId", "CustomerId");
 
                     b.HasIndex("TenantId", "ShiftId");
+
+                    b.HasIndex("TenantId", "ShopId", "CreatedAt")
+                        .HasDatabaseName("ix_sales_tenant_shop_created");
 
                     b.ToTable("sales", (string)null);
                 });
@@ -3379,6 +3393,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CounterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3403,6 +3420,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3419,13 +3439,21 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CounterId")
+                        .HasDatabaseName("ix_sale_returns_counter");
+
                     b.HasIndex("OriginalSaleId");
 
                     b.HasIndex("ReturnApprovalTokenId");
 
+                    b.HasIndex("ShopId");
+
                     b.HasIndex("TenantId", "OriginalSaleId");
 
                     b.HasIndex("TenantId", "ReturnDate");
+
+                    b.HasIndex("TenantId", "ShopId", "ReturnDate")
+                        .HasDatabaseName("ix_sale_returns_tenant_shop_date");
 
                     b.ToTable("SaleReturns");
                 });
@@ -3627,6 +3655,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid?>("ClosedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CounterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3655,6 +3686,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid?>("ReopenedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -3675,11 +3709,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.HasIndex("ClosedByUserId");
 
+                    b.HasIndex("CounterId")
+                        .HasDatabaseName("ix_shifts_counter");
+
                     b.HasIndex("OpenedByUserId");
 
                     b.HasIndex("ReopenApprovalTokenId");
 
                     b.HasIndex("ReopenedByUserId");
+
+                    b.HasIndex("ShopId");
 
                     b.HasIndex("TenantId", "CashierUserId")
                         .IsUnique()
@@ -3688,6 +3727,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "BusinessDate", "StoreId")
                         .HasDatabaseName("ix_shifts_tenant_businessdate_store");
+
+                    b.HasIndex("TenantId", "ShopId", "BusinessDate")
+                        .HasDatabaseName("ix_shifts_tenant_shop_businessdate");
 
                     b.ToTable("shifts", (string)null);
                 });
@@ -4225,6 +4267,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Billing.Sale", b =>
                 {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Counter", null)
+                        .WithMany()
+                        .HasForeignKey("CounterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_counter");
+
                     b.HasOne("BoutiquePOS.Domain.Entities.Billing.ApprovalToken", null)
                         .WithMany()
                         .HasForeignKey("CreditApprovalId")
@@ -4240,6 +4288,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasForeignKey("ShiftId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_sales_shift");
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_shop");
 
                     b.Navigation("Customer");
                 });
@@ -4867,6 +4921,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Returns.SaleReturn", b =>
                 {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Counter", null)
+                        .WithMany()
+                        .HasForeignKey("CounterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sale_returns_counter");
+
                     b.HasOne("BoutiquePOS.Domain.Entities.Billing.Sale", "OriginalSale")
                         .WithMany()
                         .HasForeignKey("OriginalSaleId")
@@ -4877,6 +4937,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ReturnApprovalTokenId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sale_returns_shop");
 
                     b.Navigation("OriginalSale");
                 });
@@ -4932,6 +4998,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_shifts_closed_by_user");
 
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Counter", null)
+                        .WithMany()
+                        .HasForeignKey("CounterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_shifts_counter");
+
                     b.HasOne("BoutiquePOS.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("OpenedByUserId")
@@ -4950,6 +5022,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasForeignKey("ReopenedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_shifts_reopened_by_user");
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_shifts_shop");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Shifts.ShiftClose", b =>

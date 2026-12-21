@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Domain.Entities.Returns;
 using BoutiquePOS.Domain.Enums;
@@ -182,12 +183,16 @@ public class RecordRefund_Handler : IRequestHandler<RecordRefund_Command, Result
         // This handler is the single funnel for RefundTransaction rows (SettleRefund,
         // SettleReturnRefunds and ResolveUnknownRefund all call it), so the guard
         // covers every refund path.
-        var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
-            _context, tenantId, userId,
+        // W2 slice 2a: with shops, the refund is paid in the user's shift at the return's shop,
+        // with Refund access there.
+        var (postingScope, shiftError, shiftErrorCode) = await ShiftGuard.ResolveScopeForPostingAsync(
+            _context, tenantId, userId, _currentUserContext.Role,
             isCash: request.RefundMode == PaymentMode.Cash,
+            new[] { ShopCapability.Refund }, documentShopId: saleReturn.ShopId,
             cancellationToken);
         if (shiftError is not null)
-            return Result<RecordRefund_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
+            return Result<RecordRefund_Response>.Failure(shiftError, shiftErrorCode);
+        var shiftId = postingScope!.ShiftId;
 
         // 4. Create RefundTransaction
         // C4 P1-E: Cash and StoreCredit are confirmed the instant they're recorded

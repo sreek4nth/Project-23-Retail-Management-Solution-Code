@@ -92,6 +92,15 @@ public class VoidSale_Handler : IRequestHandler<VoidSale_Command, Result<VoidSal
         if (sale is null)
             return Result<VoidSale_Response>.Failure("Sale not found.", SaleVoidRules.NotFound);
 
+        // W2 slice 2a (GAP-W1-021): a sale of a shop can only be voided by someone with Refund
+        // in that shop (owners are group-wide). Sales made before shops were used are unchanged.
+        if (sale.ShopId.HasValue
+            && !await BoutiquePOS.Application.Features.Organization.ShopScopeService.UserHasAsync(
+                _db, tenantId, userId, _user.Role, sale.ShopId.Value,
+                BoutiquePOS.Domain.Entities.Organization.ShopCapability.Refund, cancellationToken))
+            return Result<VoidSale_Response>.Failure(
+                "You do not have Refund access in the shop of this sale.", "shop_access_denied");
+
         // 2. The sale's shift is share-locked so it cannot close mid-void (CloseShift takes FOR UPDATE).
         if (sale.ShiftId.HasValue)
         {

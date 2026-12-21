@@ -54,11 +54,13 @@ public class GetReturnHistory_Handler
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext? _user;
 
-    public GetReturnHistory_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public GetReturnHistory_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext? user = null)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<GetReturnHistory_Response>> Handle(
@@ -76,6 +78,18 @@ public class GetReturnHistory_Handler
             .Include(r => r.ExchangeTransaction)
             .Where(r => r.TenantId == tenantId)
             .AsQueryable();
+
+        // W2 slice 2a: staff list only returns of their shops (and returns made before shops were used).
+        if (_user is not null)
+        {
+            var visible = await BoutiquePOS.Application.Features.Organization.ShopScopeService.VisibleShopIdsAsync(
+                _context, tenantId, _user.UserId, _user.Role, cancellationToken);
+            if (visible is not null)
+            {
+                var visibleIds = visible.ToList();
+                query = query.Where(r => r.ShopId == null || visibleIds.Contains(r.ShopId.Value));
+            }
+        }
 
         // Optional filters
         if (request.FromDate.HasValue)

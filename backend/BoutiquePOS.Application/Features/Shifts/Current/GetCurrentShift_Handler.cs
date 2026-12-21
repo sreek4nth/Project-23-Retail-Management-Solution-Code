@@ -18,6 +18,11 @@ public class CurrentShift_Response
 {
     public Guid        ShiftId      { get; set; }
     public Guid        StoreId      { get; set; }
+    // W2 slice 2a: the shop and counter the shift was opened at (null before shops were used).
+    public Guid?       ShopId       { get; set; }
+    public string?     ShopName     { get; set; }
+    public Guid?       CounterId    { get; set; }
+    public string?     CounterName  { get; set; }
     public DateTime    OpenedAt     { get; set; }
     public DateOnly    BusinessDate { get; set; }
     public decimal     OpeningFloat { get; set; }
@@ -49,12 +54,26 @@ public class GetCurrentShift_Handler
             {
                 ShiftId      = s.Id,
                 StoreId      = s.StoreId,
+                ShopId       = s.ShopId,
+                CounterId    = s.CounterId,
                 OpenedAt     = s.OpenedAt,
                 BusinessDate = s.BusinessDate,
                 OpeningFloat = s.OpeningFloat,
                 Status       = s.Status,
             })
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (shift?.ShopId is not null)
+        {
+            shift.ShopName = await _db.Shops.AsNoTracking()
+                .Where(x => x.Id == shift.ShopId && x.TenantId == tenantId)
+                .Select(x => x.Code + " – " + x.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+            shift.CounterName = await _db.Counters.AsNoTracking()
+                .Where(x => x.Id == shift.CounterId && x.TenantId == tenantId)
+                .Select(x => x.Code + " – " + x.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
 
         return Result<CurrentShift_Response?>.Success(shift);
     }

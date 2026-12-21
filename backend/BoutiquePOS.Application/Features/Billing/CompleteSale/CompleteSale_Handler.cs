@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Billing;
 using BoutiquePOS.Application.Features.Rates;
@@ -503,12 +504,16 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         }
 
         // C4 P0-6: cash must be taken against the cashier's open shift.
-        var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
-            _context, tenantId, _currentUserContext.UserId,
+        // W2 slice 2a: once the group uses shops, every sale needs a shift at a shop and
+        // Sell in that shop; shop and counter are taken from that shift on the server.
+        var (postingScope, shiftError, shiftErrorCode) = await ShiftGuard.ResolveScopeForPostingAsync(
+            _context, tenantId, _currentUserContext.UserId, _currentUserContext.Role,
             isCash: request.Payments.Any(p => p.PaymentMode == PaymentMode.Cash),
+            new[] { ShopCapability.Sell }, documentShopId: null,
             cancellationToken);
         if (shiftError is not null)
-            return Result<CompleteSale_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
+            return Result<CompleteSale_Response>.Failure(shiftError, shiftErrorCode);
+        var shiftId = postingScope!.ShiftId;
 
         var postInput = new SalePostingService.Input(
             TenantId: tenantId,
@@ -531,7 +536,9 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             IsCreditSale: request.IsCreditSale,
             CreditPortion: creditPortion,
             CreditApprovalTokenId: creditApprovalTokenId,
-            ApprovalToken: approvalToken);
+            ApprovalToken: approvalToken,
+            ShopId: postingScope.ShopId,
+            CounterId: postingScope.CounterId);
 
         var postResult = await SalePostingService.PostAsync(
             _context, _invoiceNumberGenerator, _auditLog, _storeCredit, postInput, cancellationToken);

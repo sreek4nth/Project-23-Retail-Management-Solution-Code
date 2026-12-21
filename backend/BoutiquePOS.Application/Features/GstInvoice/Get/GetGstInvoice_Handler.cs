@@ -66,11 +66,14 @@ public class GetGstInvoice_Handler
 {
     private readonly IAppDbContext _db;
     private readonly ITenantContext _tenant;
+    private readonly ICurrentUserContext? _user;
 
-    public GetGstInvoice_Handler(IAppDbContext db, ITenantContext tenant)
+    // W2 slice 2a: the user is optional only so existing unit tests can build the handler without it.
+    public GetGstInvoice_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext? user = null)
     {
         _db = db;
         _tenant = tenant;
+        _user = user;
     }
 
     public async Task<Result<GetGstInvoice_Response>> Handle(
@@ -88,6 +91,11 @@ public class GetGstInvoice_Handler
                 cancellationToken);
 
         if (sale is null)
+            return Result<GetGstInvoice_Response>.Failure("Sale not found.");
+
+        // W2 slice 2a: invoices of a shop are visible only to users who can see that shop.
+        if (_user is not null && !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                _db, tenantId, _user.UserId, _user.Role, sale.ShopId, cancellationToken))
             return Result<GetGstInvoice_Response>.Failure("Sale not found.");
 
         var invoice = sale.Invoice;
