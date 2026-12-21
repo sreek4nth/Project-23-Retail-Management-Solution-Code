@@ -6,7 +6,9 @@ import apiClient from '../api/apiClient';
 const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [tenantSlug, setTenantSlug] = useState('');
+  // W2 slice 5 (GAP-W1-035): after the login ended, the Store ID is kept and a message is shown.
+  const [tenantSlug, setTenantSlug] = useState(() => localStorage.getItem('tenantSlug') ?? '');
+  const expired = new URLSearchParams(window.location.search).get('expired') === '1';
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -49,6 +51,12 @@ navigate('/dashboard');
       }}>
                 <h1 style={{ fontSize: '24px', margin: '0 0 8px' }}>Retail Management Solution</h1>
         <p style={{ color: '#666', marginBottom: '24px' }}>Sign in to your account</p>
+
+        {expired && !error && (
+          <div role="status" data-testid="login-expired" style={{ background: '#fffbeb', color: '#92400e', padding: '10px', borderRadius: '6px', marginBottom: '16px' }}>
+            Your login has ended. Please sign in again.
+          </div>
+        )}
 
         {error && (
           <div style={{ background: '#fee', color: '#e94560', padding: '10px', borderRadius: '6px', marginBottom: '16px' }}>

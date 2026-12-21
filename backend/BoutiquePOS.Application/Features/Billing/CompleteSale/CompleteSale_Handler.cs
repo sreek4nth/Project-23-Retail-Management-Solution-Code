@@ -292,6 +292,26 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
             lineUnits[item.ProductVariantId] = snapshot!;
         }
 
+        // W2 slice 5: a line in the base unit must fit that unit's decimal places (PCS = whole
+        // numbers, LTR = 2 decimals). Before, only the screen stopped "1.5 PCS". Items with no unit
+        // set up keep the general rule (at most 3 decimals, validator).
+        var baseUnitLines = request.Items.Where(i => !i.UnitId.HasValue).Select(i => i.ProductVariantId).ToList();
+        if (baseUnitLines.Count > 0)
+        {
+            var baseUnits = await _context.ProductVariantUnits.AsNoTracking()
+                .Where(u => u.TenantId == tenantId && u.IsBase && baseUnitLines.Contains(u.ProductVariantId))
+                .Select(u => new { u.ProductVariantId, u.UnitOfMeasure.Code, u.UnitOfMeasure.DecimalPlaces })
+                .ToListAsync(cancellationToken);
+            foreach (var b in baseUnits)
+            {
+                var quantity = request.Items.First(i => i.ProductVariantId == b.ProductVariantId && !i.UnitId.HasValue).Quantity;
+                if (decimal.Round(quantity, b.DecimalPlaces) != quantity)
+                    return Result<CompleteSale_Response>.Failure(
+                        $"{quantity} {b.Code} is not allowed: {b.Code} allows {b.DecimalPlaces} decimal places.",
+                        "invalid_quantity");
+            }
+        }
+
         foreach (var item in request.Items)
         {
             if (!variantMap.TryGetValue(item.ProductVariantId, out var variant) || !variant.IsActive || !variant.Product.IsActive)
