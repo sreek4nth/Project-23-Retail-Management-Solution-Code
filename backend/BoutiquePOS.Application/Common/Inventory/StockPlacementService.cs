@@ -69,7 +69,9 @@ public static class StockPlacementService
             var company = await CompanyQuantityAsync(db, tenantId, group.Key, ct);
             var before = company - group.Sum(r => r.Ledger.QuantityChange);
             await EnsurePlacedAsync(db, tenantId, group.Key, place, before, group.First().Ledger.CreatedByUserId, ct,
-                group.Min(r => r.Ledger.OccurredAt).AddTicks(-1));
+                // 1 ms earlier than the first movement: PostgreSQL keeps microseconds, so a 1-tick
+                // (100 ns) step was lost and both rows got the same time.
+                group.Min(r => r.Ledger.OccurredAt).AddMilliseconds(-1));
 
             foreach (var (ledger, at) in group.OrderBy(r => r.Place.LocationId))
             {
