@@ -169,7 +169,7 @@ public class W3_PurchaseQuantities_Tests
             BillDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Lines = new List<PostSupplierBill_LineInput>
             {
-                new() { LineNumber = 1, ProductVariantId = s.VariantId, BilledQuantity = 4m, BilledUnitCost = 100m, LineTaxRate = 18m, LineTaxAmount = 72m, MatchedGoodsReceiptLineItemId = grLineId },
+                new() { LineNumber = 1, ProductVariantId = s.VariantId, BilledQuantity = 4m, BilledUnitCost = 100m, LineTaxRate = 0.18m, LineTaxAmount = 72m, MatchedGoodsReceiptLineItemId = grLineId },
             },
         };
         var bill = await new PostSupplierBill_Handler(db, s.Tenant, s.Owner, audit).Handle(billCommand, default);
@@ -230,7 +230,7 @@ public class W3_PurchaseQuantities_Tests
             BillDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Lines = new List<PostSupplierBill_LineInput>
             {
-                new() { LineNumber = 1, ProductVariantId = s.VariantId, BilledQuantity = 10m, BilledUnitCost = 100m, LineTaxRate = 18m, LineTaxAmount = tax, MatchedGoodsReceiptLineItemId = grLineId },
+                new() { LineNumber = 1, ProductVariantId = s.VariantId, BilledQuantity = 10m, BilledUnitCost = 100m, LineTaxRate = 0.18m, LineTaxAmount = tax, MatchedGoodsReceiptLineItemId = grLineId },
             },
         };
         var first = await new PostSupplierBill_Handler(db, s.Tenant, s.Owner, audit).Handle(Bill("w3-bill-fixed-1"), default);
@@ -273,6 +273,7 @@ public class W3_PurchaseQuantities_Tests
         Assert.Equal("Posted", first.Data.BillState);
         Assert.Equal(1416m, first.Data.GrandTotal);   // 12 x 100 + 216 GST as billed
         Assert.StartsWith("G2", first.Data.ReceivingLabel);
+        Assert.Equal(0.18m, await db.SupplierBillLineItems.AsNoTracking().Select(l => l.LineTaxRate).SingleAsync());   // 18% stored as a fraction
 
         // Lost answer: the same request replays; a changed request with the key is refused.
         db.ChangeTracker.Clear();

@@ -39,7 +39,7 @@ public class DirectPurchaseLineInput
     public Guid ProductVariantId { get; set; }
     public int Quantity { get; set; }            // base unit
     public decimal UnitCost { get; set; }        // per base unit, before tax, as billed
-    public decimal TaxRate { get; set; }         // % as printed on the bill
+    public decimal TaxRate { get; set; }         // % as printed on the bill (18 = 18%); stored on the bill line as 0.18
     public decimal TaxAmount { get; set; }       // as printed on the bill
 }
 
@@ -100,8 +100,9 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
         if (request.Lines.Select(l => l.ProductVariantId).Distinct().Count() != request.Lines.Count)
             return Fail("An item can be on the purchase only once.", DirectPurchaseErrors.Invalid);
         if (request.Lines.Any(l => l.Quantity <= 0 || l.UnitCost <= 0m || decimal.Round(l.UnitCost, 4) != l.UnitCost
-                                   || l.TaxRate < 0m || l.TaxRate > 100m || l.TaxAmount < 0m || decimal.Round(l.TaxAmount, 2) != l.TaxAmount))
-            return Fail("Each item needs a quantity above zero, a cost above zero, a GST rate from 0 to 100 and a tax amount of zero or more (2 decimals).",
+                                   || l.TaxRate < 0m || l.TaxRate > 100m || decimal.Round(l.TaxRate, 2) != l.TaxRate
+                                   || l.TaxAmount < 0m || decimal.Round(l.TaxAmount, 2) != l.TaxAmount))
+            return Fail("Each item needs a quantity above zero, a cost above zero, a GST rate from 0 to 100 (2 decimals) and a tax amount of zero or more (2 decimals).",
                 DirectPurchaseErrors.Invalid);
         if (request.Remarks is { Length: > 500 })
             return Fail("Remarks can be up to 500 characters.", DirectPurchaseErrors.Invalid);
@@ -218,7 +219,8 @@ public class PostDirectPurchase_Handler : IRequestHandler<PostDirectPurchase_Com
                 ProductVariantId = input.ProductVariantId,
                 BilledQuantity = input.Quantity,
                 BilledUnitCost = input.UnitCost,
-                LineTaxRate = input.TaxRate,
+                // Supplier bill lines keep the rate as a fraction (C4: 0.18 = 18%).
+                LineTaxRate = input.TaxRate / 100m,
                 LineTaxAmount = input.TaxAmount,
                 MatchedGoodsReceiptLineItemId = receiptLines[line.Id],
             }).ToList(),
