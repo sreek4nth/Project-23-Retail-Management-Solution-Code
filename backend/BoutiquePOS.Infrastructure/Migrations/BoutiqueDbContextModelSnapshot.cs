@@ -1512,6 +1512,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("LowConfidenceWords")
+                        .HasColumnType("text");
+
                     b.Property<int?>("PageCount")
                         .HasColumnType("integer");
 
@@ -1549,6 +1552,10 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("TextSource")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

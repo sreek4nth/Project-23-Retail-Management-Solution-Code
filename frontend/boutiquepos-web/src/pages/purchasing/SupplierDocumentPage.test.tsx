@@ -112,6 +112,16 @@ describe('SupplierDocumentPage', () => {
     expect(box.querySelector('[data-testid="sd-state"]')?.textContent).toContain('template "Demo bill" version 2');
   });
 
+  it('a photo read by OCR shows the unsure words and can be read again (W3 slice 7)', async () => {
+    get.mockResolvedValue(doc({ contentType: 'image/png', fileName: 'scan.png', textSource: 'Ocr', extractionMethod: 'OCR+Template', templateName: 'Demo bill', templateVersion: 1,
+      unsureWords: ['1O0.00'], extractedText: 'EMULSION WHITE 4LTR 10 1O0.00 18 180.00' }));
+    await render();
+    expect(box.querySelector('[data-testid="sd-state"]')?.textContent).toContain('scan read by OCR');
+    expect(box.querySelector('[data-testid="sd-unsure"]')?.textContent).toContain('1O0.00');
+    expect(box.textContent).toContain('Text read from the scan (OCR)');
+    expect(button('Read into draft')).toBeDefined();
+  });
+
   it('a posted document is read-only and links to the bill', async () => {
     get.mockResolvedValue(doc({ status: 'Posted', approvedVersion: 3, postedSupplierBillId: 'b1', postedPurchaseOrderId: 'p1' }));
     await render();

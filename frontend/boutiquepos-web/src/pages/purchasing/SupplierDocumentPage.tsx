@@ -81,6 +81,7 @@ export default function SupplierDocumentPage() {
         {doc.approvedVersion ? ` · approved version ${doc.approvedVersion}` : ''} · {doc.pageCount ?? 1} page(s) · {(doc.sizeBytes / 1024).toFixed(0)} KB
         {' · '}{doc.extractionMethod === 'Manual' ? 'typed by hand'
           : doc.templateVersion ? `read with template "${doc.templateName ?? ''}" version ${doc.templateVersion}` : `read by ${doc.extractionMethod}`}
+        {doc.textSource === 'Ocr' ? ' · scan read by OCR' : ''}
       </p>
       {(search.get('duplicate') === '1' || doc.isDuplicate) && (
         <div role="status" style={{ ...box, background: 'var(--rs-warning-bg, #fff7e0)' }}>This exact file was taken in before. This is the first document; no new one was made.</div>
@@ -104,11 +105,16 @@ export default function SupplierDocumentPage() {
           <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', wordBreak: 'break-all' }}>SHA-256 {doc.sha256}</p>
           {doc.extractedText && (
             <details>
-              <summary style={{ fontSize: '12px', cursor: 'pointer' }}>Text read from the PDF</summary>
+              <summary style={{ fontSize: '12px', cursor: 'pointer' }}>{doc.textSource === 'Ocr' ? 'Text read from the scan (OCR)' : 'Text read from the PDF'}</summary>
               <pre data-testid="sd-text" style={{ fontSize: '11px', whiteSpace: 'pre-wrap', maxHeight: '300px', overflow: 'auto' }}>{doc.extractedText}</pre>
             </details>
           )}
-          {editable && isPdf && (
+          {doc.textSource === 'Ocr' && (doc.unsureWords?.length ?? 0) > 0 && (
+            <p data-testid="sd-unsure" style={{ fontSize: '12px', color: 'var(--rs-danger)' }}>
+              The scan reader was not sure of: {doc.unsureWords!.slice(0, 20).join(', ')}{doc.unsureWords!.length > 20 ? '…' : ''}. Lines with these words are marked to check.
+            </p>
+          )}
+          {editable && (
             <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
               <select aria-label="Template" value={templateId} onChange={e => setTemplateId(e.target.value)} style={{ fontSize: '12px' }}>
                 <option value="">Template that matches the file</option>

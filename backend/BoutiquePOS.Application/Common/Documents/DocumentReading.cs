@@ -16,6 +16,17 @@ public interface IPdfTextReader
 {
     /// <summary>Reads the text layer, line by line (top to bottom), of at most maxPages pages.</summary>
     Task<PdfTextResult> ReadAsync(byte[] pdf, int maxPages, CancellationToken ct);
+
+    /// <summary>W3 slice 7: the largest image on each page (a scan), as JPEG or PNG bytes, for OCR.</summary>
+    Task<PdfImagesResult> PageImagesAsync(byte[] pdf, int maxPages, CancellationToken ct);
+}
+
+public sealed class PdfImagesResult
+{
+    public bool Success { get; init; }
+    public List<byte[]> Images { get; init; } = new();
+    public string? Error { get; init; }
+    public static PdfImagesResult Failed(string error) => new() { Success = false, Error = error };
 }
 
 public sealed class PdfTextResult
@@ -24,6 +35,8 @@ public sealed class PdfTextResult
     public string Text { get; init; } = string.Empty;
     public int PagesRead { get; init; }
     public string? Error { get; init; }
+    /// <summary>W3 slice 7: the PDF opened fine but has no text (a scan): OCR may read its images.</summary>
+    public bool NoTextLayer { get; init; }
     public static PdfTextResult Failed(string error) => new() { Success = false, Error = error };
 }
 
@@ -124,8 +137,13 @@ public static class DocumentReading
     }
 
     /// <summary>Reads the text with the rules. Pure: no database. Supplier and item matching are added by the caller.</summary>
-    public static TemplateReadResult Apply(SupplierTemplateRules r, string text)
+    public static TemplateReadResult Apply(SupplierTemplateRules r, string text, IReadOnlyCollection<string>? lowConfidenceWords = null)
     {
+        // W3 slice 7: words the OCR was not sure of; a value or line that uses one is marked "to check".
+        var unsure = new HashSet<string>(lowConfidenceWords ?? Array.Empty<string>(), StringComparer.Ordinal);
+        bool Unsure(string? value) =>
+            unsure.Count > 0 && value is not null && value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(unsure.Contains);
+        var unsureLines = 0;
         var draft = new SupplierDocumentDraft();
         var notes = new List<string>();
         var uncertain = draft.UncertainFields;
@@ -137,7 +155,7 @@ public static class DocumentReading
             try
             {
                 var v = Value(Compile(pattern).Match(text));
-                if (v is null) uncertain.Add(field);
+                if (v is null || Unsure(v)) uncertain.Add(field);
                 return v;
             }
             catch (RegexMatchTimeoutException) { uncertain.Add(field); notes.Add($"{field}: the pattern took too long."); return null; }
@@ -174,6 +192,7 @@ public static class DocumentReading
                 if (!m.Success) continue;
                 var i = draft.Lines.Count;
                 var l = new SupplierDocumentDraftLine { SupplierItemText = m.Groups["item"].Value.Trim() };
+                if (Unsure(line)) { uncertain.Add($"lines[{i}]"); unsureLines++; }
                 if (l.SupplierItemText.Length > 200) l.SupplierItemText = l.SupplierItemText[..200];
                 decimal Part(string group, string name, bool needed)
                 {
@@ -196,6 +215,7 @@ public static class DocumentReading
                 draft.Lines.Add(l);
             }
             if (draft.Lines.Count == 0) { uncertain.Add("lines"); notes.Add("No item line matched the item line pattern."); }
+            if (unsureLines > 0) notes.Add($"{unsureLines} item line(s) have words the scan reader was not sure of. Check them against the file.");
         }
 
         draft.BillDiscountAmount = Amount(r.BillDiscountPattern, "billDiscountAmount");

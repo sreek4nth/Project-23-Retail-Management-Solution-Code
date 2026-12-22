@@ -102,6 +102,8 @@ public class SupplierDocument_Response
     public Guid? TemplateId { get; set; }
     public int? TemplateVersion { get; set; }
     public string? TemplateName { get; set; }
+    public string? TextSource { get; set; }                     // W3 slice 7: PdfText | Ocr
+    public List<string> UnsureWords { get; set; } = new();      // W3 slice 7: OCR words it was not sure of
     public List<string> Problems { get; set; } = new();
     public List<SupplierDocumentEventItem> Events { get; set; } = new();
 }
@@ -229,6 +231,8 @@ internal static class SupplierDocumentRules
                 response.TemplateName = await db.SupplierDocumentTemplates.AsNoTracking().Where(t => t.Id == templateId).Select(t => t.Name).FirstOrDefaultAsync(ct);
         }
         response.TemplateId = doc.TemplateId;
+        response.TextSource = doc.TextSource;
+        response.UnsureWords = DocumentReader.UnsureWords(doc);
         response.TemplateVersion = doc.TemplateVersion;
         if (withEvents)
             response.Events = await db.SupplierDocumentEvents.AsNoTracking()
@@ -254,8 +258,9 @@ public class TakeInSupplierDocument_Handler : IRequestHandler<TakeInSupplierDocu
     private readonly ITenantContext _tenant;
     private readonly ICurrentUserContext _user;
     private readonly IPdfTextReader _reader;
-    public TakeInSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user, IPdfTextReader reader)
-    { _db = db; _tenant = tenant; _user = user; _reader = reader; }
+    private readonly IOcrEngine _ocr;
+    public TakeInSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user, IPdfTextReader reader, IOcrEngine ocr)
+    { _db = db; _tenant = tenant; _user = user; _reader = reader; _ocr = ocr; }
 
     public async Task<Result<SupplierDocument_Response>> Handle(TakeInSupplierDocument_Command c, CancellationToken ct)
     {
@@ -295,13 +300,13 @@ public class TakeInSupplierDocument_Handler : IRequestHandler<TakeInSupplierDocu
         SupplierDocumentRules.Log(_db, doc, "Received", _user.UserId, $"{kind}, {c.Content.LongLength} bytes, {pages} page(s)", (int)watch.ElapsedMilliseconds);
         // W3 slice 6: read the PDF text layer here (bounded) and, if exactly one active template matches,
         // fill the draft from it. Still "Needs review": a person checks and approves it.
-        var text = await DocumentReader.EnsureTextAsync(_db, _reader, doc, _user.UserId, ct, c.Content);
+        var text = await DocumentReader.EnsureTextAsync(_db, _reader, _ocr, doc, _user.UserId, ct, c.Content);
         var template = text is null ? null : await DocumentReader.FindTemplateAsync(_db, tenantId, text, ct);
         if (template is not null && text is not null)
             await DocumentReader.ApplyAsync(_db, doc, template, text, _user.UserId, ct);
         else
             SupplierDocumentRules.Log(_db, doc, "ManualEntry", _user.UserId,
-                text is null ? "No text to read (scan or image): type the draft by hand." : "No single template matches this file: type the draft by hand or choose a template.");
+                text is null ? "No text could be read: type the draft by hand." : "No single template matches this file: type the draft by hand or choose a template.");
         try
         {
             await _db.SaveChangesAsync(ct);

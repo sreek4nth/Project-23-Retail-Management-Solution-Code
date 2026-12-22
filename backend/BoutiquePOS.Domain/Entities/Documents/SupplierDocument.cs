@@ -42,6 +42,9 @@ public class SupplierDocument : TenantAwareEntity
     public string? ExtractedText { get; set; }
     public Guid? TemplateId { get; set; }
     public int? TemplateVersion { get; set; }
+    // W3 slice 7: where the text came from (PdfText | Ocr) and the OCR words it was not sure of (JSON list).
+    public string? TextSource { get; set; }
+    public string? LowConfidenceWords { get; set; }
 }
 
 public class SupplierDocumentFile : TenantAwareEntity

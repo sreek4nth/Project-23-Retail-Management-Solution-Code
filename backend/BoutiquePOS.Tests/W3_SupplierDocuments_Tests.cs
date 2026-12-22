@@ -79,7 +79,7 @@ public class W3_SupplierDocuments_Tests
 
     // W3 slice 6: take-in reads the PDF text with the real local reader. These tiny synthetic "PDFs" have
     // no readable text layer, so they stay manual ("TextNotRead", then "ManualEntry").
-    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner, new BoutiquePOS.Infrastructure.Documents.PdfPigTextReader());
+    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner, new BoutiquePOS.Infrastructure.Documents.PdfPigTextReader(), new NoOcr());
 
     private static SupplierDocumentDraft Draft(Seeded s, string bill, Guid? variant) => new()
     {
