@@ -149,6 +149,7 @@ public interface IAppDbContext
     DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations { get; }   // W4 slice 3
     DbSet<BoutiquePOS.Domain.Entities.Finance.Expense> Expenses { get; }   // W4 slice 4
     DbSet<BoutiquePOS.Domain.Entities.Finance.DayBookClose> DayBookCloses { get; }   // W4 slice 4
+    DbSet<BoutiquePOS.Domain.Entities.Finance.TenderCheck> TenderChecks { get; }   // W4 slice 5
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments { get; }
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles { get; }

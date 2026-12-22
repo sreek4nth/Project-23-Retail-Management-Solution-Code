@@ -10,6 +10,7 @@ import { shiftsService } from '../../services/shifts/shiftsService';
 import { getApiError } from '../../api/apiError';
 import { useShop } from '../../shop/ShopContext';
 import type { CurrentShift, CloseShiftResponse, CashMovementType, CashMovementReason } from '../../types/shifts';
+import DenominationCount, { countLines, countTotal } from '../../components/shifts/DenominationCount';
 
 const card: React.CSSProperties = {
   background: 'var(--rs-white)',
@@ -52,6 +53,9 @@ export default function MyShiftPage() {
     : counters.length === 1 ? counters[0].counterId : '';
 
   const [countedInput, setCountedInput] = useState('');
+  // W4 slice 5: optional note-by-note count (required when the shop's setting says so; the server tells us).
+  const [byNotes, setByNotes] = useState(false);
+  const [noteCounts, setNoteCounts] = useState<Record<number, string>>({});
   const [reason, setReason] = useState('');
   const [needReason, setNeedReason] = useState(false);
   const [needApproval, setNeedApproval] = useState(false);
@@ -120,11 +124,12 @@ export default function MyShiftPage() {
 
   const handleClose = async () => {
     if (!shift) return;
-    const countedCash = parseAmount(countedInput);
+    const countedCash = byNotes ? countTotal(noteCounts) : parseAmount(countedInput);
     if (countedCash === null) {
       setError('Enter the cash you counted in the drawer.');
       return;
     }
+    const denominations = byNotes ? countLines(noteCounts) : undefined;
     if (needReason && !reason.trim()) {
       setError('Enter a reason for the difference.');
       return;
@@ -150,11 +155,14 @@ export default function MyShiftPage() {
         countedCash,
         varianceReason: reason.trim() || undefined,
         varianceApprovalTokenId,
+        denominations: denominations && denominations.length > 0 ? denominations : undefined,
       });
       setClosed(result);
       setLastClosedShiftId(shift.shiftId);
       setShift(null);
       setCountedInput('');
+      setNoteCounts({});
+      setByNotes(false);
       setReason('');
       setNeedReason(false);
       setNeedApproval(false);
@@ -164,6 +172,7 @@ export default function MyShiftPage() {
       const info = getApiError(err, 'Could not close the shift.');
       if (info.code === 'variance_reason_required') setNeedReason(true);
       if (info.code === 'variance_approval_required') { setNeedReason(true); setNeedApproval(true); }
+      if (info.code === 'denominations_required') setByNotes(true);
       setError(info.message);
     } finally {
       setManagerPin('');
@@ -248,6 +257,9 @@ export default function MyShiftPage() {
             <tbody>
               <tr><td style={{ paddingRight: '24px' }}>Expected cash</td><td>{inr(closed.expectedCash)}</td></tr>
               <tr><td style={{ paddingRight: '24px' }}>Counted cash</td><td>{inr(closed.countedCash)}</td></tr>
+              {closed.denominations && closed.denominations.length > 0 && (
+                <tr><td style={{ paddingRight: '24px' }}>Notes and coins</td><td data-testid="closed-denominations">{closed.denominations.map(d => `₹${d.value} × ${d.count}`).join(', ')}</td></tr>
+              )}
               <tr>
                 <td style={{ paddingRight: '24px', fontWeight: 600 }}>Difference</td>
                 <td style={{ fontWeight: 600, color: closed.variance === 0 ? 'var(--rs-neutral-900)' : 'var(--rs-danger)' }}>
@@ -405,9 +417,14 @@ export default function MyShiftPage() {
             id="counted-cash"
             style={input}
             inputMode="decimal"
-            value={countedInput}
+            value={byNotes ? countTotal(noteCounts).toFixed(2) : countedInput}
+            readOnly={byNotes}
             onChange={(e) => setCountedInput(e.target.value)}
           />
+          <label style={{ fontSize: '13px', display: 'block', marginTop: '8px' }}>
+            <input type="checkbox" checked={byNotes} onChange={(e) => setByNotes(e.target.checked)} /> Count note by note
+          </label>
+          {byNotes && <DenominationCount counts={noteCounts} onChange={setNoteCounts} />}
 
           {needReason && (
             <div style={{ marginTop: '12px' }}>

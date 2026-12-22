@@ -38,6 +38,7 @@ export interface DayBookShift {
   countedCash: number | null;
   variance: number | null;
   varianceReason: string | null;
+  denominations?: { value: number; count: number }[] | null;
 }
 
 export interface DayBookCloseItem {
@@ -77,4 +78,25 @@ export interface DayBookReport {
   closes: DayBookCloseItem[];
   latePostings: DayBookLatePosting[];
   changes: DayBookChange[];
+  tenders?: TenderStateTotal[];
 }
+
+// W4 slice 5 (CTL-06; W4-05): UPI/card payments and their check against the statement.
+export type TenderState = 'Recorded' | 'Matched' | 'Exception';
+export interface TenderStateTotal { state: TenderState; count: number; amount: number }
+export interface TenderItem {
+  sourceType: 'SaleTender' | 'Collection';
+  sourceId: string;
+  at: string;
+  paymentMode: string;
+  amount: number;
+  reference: string | null;
+  document: string;
+  cancelled: boolean;
+  state: TenderState;
+  settlementReference: string | null;
+  note: string | null;
+  checkedBy: string | null;
+  checkedAt: string | null;
+}
+export interface TenderList { shopId: string; businessDate: string; items: TenderItem[]; totals: TenderStateTotal[] }

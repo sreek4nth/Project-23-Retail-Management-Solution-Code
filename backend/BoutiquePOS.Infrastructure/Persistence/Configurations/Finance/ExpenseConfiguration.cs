@@ -43,3 +43,23 @@ public class DayBookCloseConfiguration : IEntityTypeConfiguration<DayBookClose>
         builder.HasIndex(x => new { x.TenantId, x.ShopId, x.BusinessDate, x.Version }).IsUnique();
     }
 }
+
+// W4 slice 5 (CTL-06): checks of UPI/card payments against the statement; one current check per payment.
+public class TenderCheckConfiguration : IEntityTypeConfiguration<TenderCheck>
+{
+    public void Configure(EntityTypeBuilder<TenderCheck> builder)
+    {
+        builder.ToTable("tender_checks");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.SourceType).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.PaymentMode).HasConversion<string>().HasMaxLength(50).IsRequired();
+        builder.Property(x => x.State).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.SettlementReference).HasMaxLength(60);
+        builder.Property(x => x.Note).HasMaxLength(500);
+        builder.HasIndex(x => new { x.TenantId, x.SourceType, x.SourceId })
+            .IsUnique().HasFilter("\"IsCurrent\"").HasDatabaseName("ux_tender_checks_current");
+        builder.HasIndex(x => new { x.TenantId, x.ShopId, x.CheckedAt });
+        builder.HasIndex(x => new { x.TenantId, x.SettlementReference });
+    }
+}

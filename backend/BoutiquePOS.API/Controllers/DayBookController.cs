@@ -12,6 +12,8 @@ namespace BoutiquePOS.API.Controllers;
 //   GET  /api/expenses?shopId&date  owner or manager who can see the shop
 //   GET  /api/daybook?shopId&date   owner or manager who can see the shop
 //   POST /api/daybook/close         owner or manager; every shift of the day closed; again only with a note
+//   GET  /api/tenders?shopId&date   W4 slice 5: UPI/card payments of the day with their check state
+//   POST /api/tenders/check         W4 slice 5: owner or manager marks one Matched (statement ref) or Exception (note)
 [ApiController]
 [Authorize]
 public class DayBookController : ControllerBase
@@ -50,6 +52,26 @@ public class DayBookController : ControllerBase
         {
             DayBookErrors.Forbidden or DayBookErrors.ShopNotAllowed => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code }),
             DayBookErrors.ShiftOpen or DayBookErrors.NoteRequired => Conflict(new { error = result.Error, code = result.Code }),
+            _ => BadRequest(new { error = result.Error, code = result.Code }),
+        };
+    }
+
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("api/tenders")]
+    public async Task<IActionResult> Tenders([FromQuery] Guid shopId, [FromQuery] DateOnly date)
+        => Reply(await _mediator.Send(new GetTenders_Query { ShopId = shopId, BusinessDate = date }));
+
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpPost("api/tenders/check")]
+    public async Task<IActionResult> CheckTender([FromBody] CheckTender_Command command)
+    {
+        var result = await _mediator.Send(command);
+        if (result.IsSuccess) return Ok(result.Data);
+        return result.Code switch
+        {
+            DayBookErrors.Forbidden or DayBookErrors.ShopNotAllowed => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code }),
+            TenderErrors.NotFound => NotFound(new { error = result.Error, code = result.Code }),
+            TenderErrors.ReferenceUsed or TenderErrors.Unchanged => Conflict(new { error = result.Error, code = result.Code }),
             _ => BadRequest(new { error = result.Error, code = result.Code }),
         };
     }

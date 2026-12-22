@@ -135,6 +135,19 @@ export default function POSBillingPage() {
       .catch(() => {}); // no rate choice for a cashier; Owner/Manager still see default names
   }, []);
 
+  // W4 slice 5: the approved UPI payee of the current shop (empty = not shown).
+  const [upiPayee, setUpiPayee] = useState<{ vpa: string; name: string } | null>(null);
+  const { currentShop: payeeShop } = useShop();
+  useEffect(() => {
+    settingsService.getEffective({ id: 'shop', label: 'Shop', level: 'Shop', scopeId: '', shopId: payeeShop?.shopId })
+      .then(({ data }) => {
+        const vpa = data.find((s) => s.key === 'payments.upi_payee_vpa')?.value?.trim() ?? '';
+        const name = data.find((s) => s.key === 'payments.upi_payee_name')?.value?.trim() ?? '';
+        setUpiPayee(vpa ? { vpa, name } : null);
+      })
+      .catch(() => setUpiPayee(null));
+  }, [payeeShop?.shopId]);
+
   // Loads the item's rates (those with a price) once it is in the cart.
   const loadRates = async (productId: string, productVariantId: string) => {
     try {
@@ -735,7 +748,7 @@ export default function POSBillingPage() {
           <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
           <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
           <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
-          <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} />
+          <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} upiPayee={upiPayee} />
           {/* Tender problems are shown by the payment panel; here only customer/limit ones. */}
           {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
             <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }} data-testid="pos-credit-error">{creditError}</p>
