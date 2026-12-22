@@ -138,6 +138,9 @@ public interface IAppDbContext
     // W2 slice 8a/8b: stock by place and stock transfers (NR-14)
     DbSet<LocationStock> LocationStocks { get; }
     DbSet<LocationStockMovement> LocationStockMovements { get; }
+    DbSet<DeliveryTask> DeliveryTasks { get; }               // W4 slice 6
+    DbSet<DeliveryTaskLine> DeliveryTaskLines { get; }       // W4 slice 6
+    DbSet<DeliveryTaskEvent> DeliveryTaskEvents { get; }     // W4 slice 6
     DbSet<StockTransfer> StockTransfers { get; }
     DbSet<StockTransferLine> StockTransferLines { get; }
     // W2 slice 8c: stock counts and minimum stock per place (NR-14, NR-15)

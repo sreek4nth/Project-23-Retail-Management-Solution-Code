@@ -145,6 +145,10 @@ export default function Sidebar() {
         <NavLink to="/stock/by-place" style={({ isActive }) => getLinkStyle(isActive)}>
           🏬 Stock by place
         </NavLink>
+        {/* W4 slice 6: deliveries between shops (every role; the server limits by shop) */}
+        <NavLink to="/deliveries" style={({ isActive }) => getLinkStyle(isActive)}>
+          🚚 Deliveries
+        </NavLink>
         <NavLink to="/stock/transfers" style={({ isActive }) => getLinkStyle(isActive)}>
           🔁 Stock transfer
         </NavLink>

@@ -99,4 +99,5 @@ public enum AuditAction
     ExpenseRecorded = 120,
     DayBookClosed   = 121,
     TenderChecked   = 122,   // W4 slice 5: a UPI/card payment marked Matched or Exception
+    DeliveryTaskChanged = 123, // W4 slice 6: cross-shop delivery created, failed, delivered or cancelled
 }

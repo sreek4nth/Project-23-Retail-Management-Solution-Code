@@ -27,6 +27,7 @@ public static class SaleVoidRules
     public const string CreditCollected = "credit_already_collected";
     public const string ApprovalRequired = "void_approval_required";
     public const string ApprovalInvalid  = "void_approval_invalid";
+    public const string HasDelivery      = "sale_has_delivery";
 
     public static async Task<Result<bool>> CheckAsync(
         IAppDbContext db, Guid tenantId, Sale sale, CancellationToken ct)
@@ -39,6 +40,14 @@ public static class SaleVoidRules
             return Result<bool>.Failure(
                 "Items from this sale have been returned or exchanged, so it can no longer be voided. Use a return for the rest.",
                 HasReturns);
+
+        // W4 slice 6: a bill with a cross-shop delivery (pending or done) is not voided; cancel a pending delivery
+        // first, and a delivered one is corrected by a return.
+        if (await db.DeliveryTasks.AnyAsync(t => t.TenantId == tenantId && t.SaleId == sale.Id
+                                                 && t.State != BoutiquePOS.Domain.Entities.Inventory.DeliveryTaskState.Cancelled, ct))
+            return Result<bool>.Failure(
+                "This bill has a delivery from another shop. Cancel a pending delivery first; a delivered one is corrected by a return.",
+                HasDelivery);
 
         if (sale.ShiftId.HasValue)
         {

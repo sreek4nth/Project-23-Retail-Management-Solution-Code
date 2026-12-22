@@ -161,6 +161,9 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     // W2 slice 8a/8b: stock by place and stock transfers (NR-14)
     public DbSet<LocationStock> LocationStocks => Set<LocationStock>();
     public DbSet<LocationStockMovement> LocationStockMovements => Set<LocationStockMovement>();
+    public DbSet<DeliveryTask> DeliveryTasks => Set<DeliveryTask>();               // W4 slice 6
+    public DbSet<DeliveryTaskLine> DeliveryTaskLines => Set<DeliveryTaskLine>();   // W4 slice 6
+    public DbSet<DeliveryTaskEvent> DeliveryTaskEvents => Set<DeliveryTaskEvent>(); // W4 slice 6
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
     // W2 slice 8c: stock counts and minimum stock per place (NR-14, NR-15)
@@ -388,6 +391,9 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Operations.OperationAttemptConfiguration());
         modelBuilder.ApplyConfiguration(new LocationStockConfiguration());
         modelBuilder.ApplyConfiguration(new LocationStockMovementConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory.DeliveryTaskConfiguration());       // W4 slice 6
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory.DeliveryTaskLineConfiguration());   // W4 slice 6
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Inventory.DeliveryTaskEventConfiguration());  // W4 slice 6
         modelBuilder.ApplyConfiguration(new StockTransferConfiguration());
         modelBuilder.ApplyConfiguration(new StockTransferLineConfiguration());
         modelBuilder.ApplyConfiguration(new StockCountConfiguration());
