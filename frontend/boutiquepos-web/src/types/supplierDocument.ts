@@ -25,6 +25,7 @@ export interface SupplierDocumentDraft {
   freightAmount: number;
   otherChargesAmount: number;
   roundingAmount: number;
+  printedTotal?: number | null;   // W3 slice 8: total printed on the supplier's bill
   remarks?: string | null;
   lines: SupplierDocumentDraftLine[];
   uncertainFields: string[];
@@ -73,10 +74,14 @@ export interface SupplierDocumentListItem {
   draftVersion: number;
   billNumber?: string | null;
   createdAt: string;
+  lineCount?: number;        // W3 slice 8
+  notMatchedCount?: number;
+  toCheckCount?: number;
 }
 
 export interface SupplierDocumentList {
   items: SupplierDocumentListItem[];
+  statusCounts?: Record<string, number>;   // W3 slice 8
   totalCount: number;
   page: number;
   pageSize: number;
@@ -125,4 +130,50 @@ export interface SupplierItemAlias {
   productLabel: string;
   source: 'Manual' | 'Learned' | string;
   createdAt: string;
+}
+
+// W3 slice 8: review workspace figures for the saved draft (from the server).
+export interface ReviewLine {
+  index: number;
+  supplierItemText?: string | null;
+  productVariantId?: string | null;
+  productLabel?: string | null;
+  match: 'Matched' | 'NotMatched' | 'ToCheck';
+  paidQuantity: number;
+  freeQuantity: number;
+  unitCost: number;
+  lineDiscountAmount: number;
+  taxAmount: number;
+  lineTotal: number;
+  stockNow?: number | null;
+  stockAfterPosting?: number | null;
+  suggestions: { productVariantId: string; label: string }[];
+  allocatedBillDiscount?: number | null;
+  allocatedCharges?: number | null;
+  includedTax?: number | null;
+  allocatedRemainder?: number | null;
+  landedValue?: number | null;
+  landedUnitCost?: number | null;
+}
+
+export interface SupplierDocumentReview {
+  documentId: string;
+  draftVersion: number;
+  status: SupplierDocumentStatus;
+  lines: ReviewLine[];
+  matchedLines: number;
+  notMatchedLines: number;
+  valuesToCheck: number;
+  linesTotal: number;
+  billDiscountAmount: number;
+  charges: number;
+  roundingAmount: number;
+  serverTotal: number;
+  printedTotal?: number | null;
+  difference?: number | null;
+  costingPolicy: string;
+  costingStatus: string;
+  allocationRemainder?: number | null;
+  costingIsPreview: boolean;
+  problems: string[];
 }

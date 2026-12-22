@@ -326,6 +326,7 @@ internal static class DocumentReader
         var read = DocumentReading.Apply(rules, text, UnsureWords(doc));
         var old = SupplierDocumentRules.ReadDraft(doc.DraftJson);
         read.Draft.SupplierId = template.SupplierId;
+        read.Draft.PrintedTotal = read.PrintedTotal;                // W3 slice 8: checked against the server total
         read.Draft.ReceivingKind = old.ReceivingKind;              // the place is chosen by a person, not read
         read.Draft.ReceivingLocationId = old.ReceivingLocationId;
         read.Draft.Remarks = old.Remarks;
