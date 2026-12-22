@@ -1,5 +1,7 @@
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Features.Organization;
+using BoutiquePOS.Domain.Common;
+using BoutiquePOS.Domain.Entities.Shifts;
 using BoutiquePOS.Domain.Entities.Finance;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Entities.Organization;
@@ -28,6 +30,9 @@ public class ExceptionItem
     public string Detail { get; set; } = string.Empty;
     public decimal? Amount { get; set; }
     public DateTime At { get; set; }
+    /// <summary>W4 slice 9a (manual check F-06): the shop's business day of the problem (day changes at the cutoff, not at midnight).</summary>
+    public DateOnly BusinessDate { get; set; }
+    /// <summary>The screen where the problem is fixed, opened at the right shop, day or item.</summary>
     public string Link { get; set; } = string.Empty;
 }
 
@@ -65,16 +70,50 @@ public class GetExceptions_Handler : IRequestHandler<GetExceptions_Query, Result
         string ShopName(Guid? id) => id is Guid g && shops.FirstOrDefault(s => s.Id == g) is { } s ? $"{s.Code} · {s.Name}" : "All shops";
 
         var list = new List<ExceptionItem>();
+        var config = await _db.ShopConfigurations.AsNoTracking().FirstOrDefaultAsync(c => c.TenantId == tenantId, ct) ?? new ShopConfiguration();
+        DateOnly Day(DateTime at) => BusinessDayResolver.GetBusinessDate(at, config);
 
-        // Payment exceptions.
+        // Payment exceptions. W4 slice 9a (F-06): the line names the bill or the customer, shows the business day
+        // of the payment (not the day it was checked) and opens the DayBook of that shop and day.
         var tenders = await _db.TenderChecks.AsNoTracking()
             .Where(t => t.TenantId == tenantId && t.IsCurrent && t.State == TenderCheckState.Exception && t.ShopId != null && ids.Contains(t.ShopId.Value))
             .ToListAsync(ct);
-        list.AddRange(tenders.Select(t => new ExceptionItem
+        var splitIds = tenders.Where(t => t.SourceType != "Collection").Select(t => t.SourceId).ToList();
+        var splits = await (
+            from ps in _db.PaymentSplits
+            join p in _db.Payments on ps.PaymentId equals p.Id
+            join s in _db.Sales on p.SaleId equals s.Id
+            where splitIds.Contains(ps.Id)
+            select new { ps.Id, s.CreatedAt, SaleId = s.Id }
+        ).AsNoTracking().ToListAsync(ct);
+        var splitSaleIds = splits.Select(s => s.SaleId).Distinct().ToList();
+        var billNumbers = new Dictionary<Guid, string>();
+        foreach (var inv in await _db.Invoices.AsNoTracking().Where(i => splitSaleIds.Contains(i.SaleId))
+                     .Select(i => new { i.SaleId, i.InvoiceNumber }).ToListAsync(ct))
+            billNumbers.TryAdd(inv.SaleId, inv.InvoiceNumber);
+        var collectionIds = tenders.Where(t => t.SourceType == "Collection").Select(t => t.SourceId).ToList();
+        var collections = await (
+            from c in _db.CustomerCollections
+            join cu in _db.Customers on c.CustomerId equals cu.Id
+            where collectionIds.Contains(c.Id)
+            select new { c.Id, c.CollectedAt, cu.Name }
+        ).AsNoTracking().ToListAsync(ct);
+        foreach (var t in tenders)
         {
-            Kind = "Payment exception", Shop = ShopName(t.ShopId), Reference = $"{t.PaymentMode} {(t.SourceType == "Collection" ? "old due" : "bill")} payment",
-            Detail = t.Note ?? string.Empty, Amount = t.Amount, At = t.CheckedAt, Link = "/daybook",
-        }));
+            var split = t.SourceType == "Collection" ? null : splits.FirstOrDefault(s => s.Id == t.SourceId);
+            var collection = t.SourceType == "Collection" ? collections.FirstOrDefault(c => c.Id == t.SourceId) : null;
+            var paidAt = split?.CreatedAt ?? collection?.CollectedAt ?? t.CheckedAt;
+            var reference = split is not null
+                ? $"{t.PaymentMode} payment on bill {billNumbers.GetValueOrDefault(split.SaleId, split.SaleId.ToString("N")[..8])}"
+                : collection is not null ? $"{t.PaymentMode} customer due payment from {collection.Name}"
+                : $"{t.PaymentMode} payment";
+            list.Add(new ExceptionItem
+            {
+                Kind = "Payment exception", Shop = ShopName(t.ShopId), Reference = reference,
+                Detail = t.Note ?? string.Empty, Amount = t.Amount, At = paidAt, BusinessDate = Day(paidAt),
+                Link = $"/daybook?shopId={t.ShopId}&date={Day(paidAt):yyyy-MM-dd}",
+            });
+        }
 
         // Deliveries not done.
         var old = DateTime.UtcNow.AddDays(-OldDeliveryDays);
@@ -100,7 +139,7 @@ public class GetExceptions_Handler : IRequestHandler<GetExceptions_Query, Result
         {
             Kind = "Stock below zero", Shop = ShopName(n.ShopId), Reference = $"{n.Name} ({n.Sku})",
             Detail = n.LocationKind == StockLocationKind.Godown ? "At a godown of this shop" : "At the shop", Amount = n.QuantityOnHand,
-            At = n.LastUpdatedAt, Link = "/stock/by-place",
+            At = n.LastUpdatedAt, Link = $"/stock/by-place?place={n.LocationKind}:{n.LocationId}&q={Uri.EscapeDataString(n.Sku)}",
         }));
 
         // Stock counts waiting for approval.
@@ -152,6 +191,7 @@ public class GetExceptions_Handler : IRequestHandler<GetExceptions_Query, Result
             }
         }
 
+        foreach (var item in list.Where(i => i.BusinessDate == default)) item.BusinessDate = Day(item.At);
         return Result<List<ExceptionItem>>.Success(list.OrderByDescending(x => x.At).ToList());
     }
 }

@@ -248,6 +248,9 @@ public class W4_ReturnsApprovals_Tests
         var s = await SeedAsync(options, "w4-7-exceptions");
         await using var db = new BoutiqueDbContext(options, s.Tenant);
         db.CustomerLedgers.Add(new CustomerLedger { TenantId = s.Tenant.TenantId, CustomerId = s.CustomerId, State = CustomerLedgerState.Posted, ReferenceType = "OpeningBalance", ReferenceId = Guid.NewGuid(), AmountDelta = 300m, BalanceAfter = 1200m, PostedAt = DateTime.UtcNow, ShopId = s.S1 });
+        // W4 slice 9a (F-06): stock below zero at a godown of S1; its line must open that place and item.
+        var godown = Guid.NewGuid();
+        db.LocationStocks.Add(new LocationStock { TenantId = s.Tenant.TenantId, ProductVariantId = s.VariantId, LocationKind = StockLocationKind.Godown, LocationId = godown, ShopId = s.S1, QuantityOnHand = -2m, LastUpdatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
 
         async Task<Result<List<ExceptionItem>>> List(As who, Guid? shop = null)
@@ -261,6 +264,9 @@ public class W4_ReturnsApprovals_Tests
         Assert.Contains("Site closed", delivery.Detail);
         var credit = Assert.Single(all.Data!, x => x.Kind == "Customer over credit limit");
         Assert.Equal(200m, credit.Amount);
+        var below = Assert.Single(all.Data!, x => x.Kind == "Stock below zero" && x.Amount == -2m);
+        Assert.StartsWith($"/stock/by-place?place=Godown:{godown}&q=", below.Link);
+        Assert.All(all.Data!, x => Assert.NotEqual(default, x.BusinessDate));
 
         Assert.Equal("exceptions_forbidden", (await List(s.Cashier)).Code);
         Assert.Equal("shop_not_allowed", (await List(s.Manager, s.S3)).Code);   // the manager can see S1 only

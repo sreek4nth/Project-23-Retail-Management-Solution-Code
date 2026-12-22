@@ -25,7 +25,8 @@ const input: React.CSSProperties = { width: '100%', padding: '8px 10px', border:
 const primaryBtn: React.CSSProperties = { padding: '10px 18px', background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', borderRadius: 'var(--rs-radius)', fontWeight: 600, cursor: 'pointer' };
 const errorBox: React.CSSProperties = { marginTop: '12px', padding: '10px 12px', border: '1px solid var(--rs-danger)', background: '#fff5f5', color: 'var(--rs-danger)', borderRadius: 'var(--rs-radius)', fontSize: '13px' };
 
-const inr = (n: number) => `₹${n.toFixed(2)}`;
+// W4 slice 9a (F-08): a minus goes before the rupee sign (−₹10.00, not ₹-10.00).
+const inr = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(n).toFixed(2)}`;
 
 function parseAmount(raw: string): number | null {
   if (raw.trim() === '') return null;
@@ -263,7 +264,7 @@ export default function MyShiftPage() {
               <tr>
                 <td style={{ paddingRight: '24px', fontWeight: 600 }}>Difference</td>
                 <td style={{ fontWeight: 600, color: closed.variance === 0 ? 'var(--rs-neutral-900)' : 'var(--rs-danger)' }}>
-                  {closed.variance > 0 ? '+' : ''}{inr(closed.variance)}
+                  {closed.variance > 0 ? '+' : ''}{inr(closed.variance)}{closed.variance < 0 ? ' short' : closed.variance > 0 ? ' over' : ''}
                 </td>
               </tr>
             </tbody>

@@ -24,6 +24,8 @@ interface Props {
   picks: DuePick;
   onMode: (m: 'oldest' | 'choose') => void;
   onPicks: (p: DuePick) => void;
+  /** Money received so far; a ticked item starts at what is still unallocated (W4 slice 9a, F-02). */
+  received?: number;
 }
 
 export function picksTotal(picks: DuePick): number {
@@ -44,11 +46,18 @@ export function picksProblem(dues: OpenItem[], picks: DuePick, received: number)
   return null;
 }
 
-export default function OpenDuesPicker({ dues, noun = { one: 'due', many: 'dues' }, mode, picks, onMode, onPicks }: Props) {
+/** What a newly ticked item starts at: what is open, but not more than the money not yet given to other items. */
+export function startAmount(open: number, received: number | undefined, picks: DuePick): number {
+  if (received === undefined || !Number.isFinite(received) || received <= 0) return open;
+  const left = Math.round((received - picksTotal(picks)) * 100) / 100;
+  return left > 0 ? Math.min(open, left) : open;
+}
+
+export default function OpenDuesPicker({ dues, noun = { one: 'due', many: 'dues' }, mode, picks, onMode, onPicks, received }: Props) {
   const toggle = (d: OpenItem) => {
     const next = { ...picks };
     if (next[d.id] !== undefined) delete next[d.id];
-    else next[d.id] = d.open.toFixed(2);
+    else next[d.id] = startAmount(d.open, received, picks).toFixed(2);
     onPicks(next);
   };
   return (

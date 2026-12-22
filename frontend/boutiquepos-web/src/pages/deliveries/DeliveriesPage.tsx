@@ -90,7 +90,7 @@ function NewDelivery({ onCreated }: { onCreated: () => void }) {
                   {places.map(p => <option key={`${p.kind}:${p.locationId}`} value={`${p.kind}:${p.locationId}`}>{p.label}</option>)}
                 </select>
               </label>
-              <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '8px' }}>
+              <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '8px' }}>
                 <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th>Sold</th><th>On deliveries</th><th>Returned</th><th>Left</th><th>Deliver now</th></tr></thead>
                 <tbody>
                   {bill.lines.map(l => (
@@ -152,7 +152,13 @@ function TaskCard({ task, onChanged }: { task: DeliveryTask; onChanged: () => vo
       <ul style={{ fontSize: '13px', margin: '4px 0', paddingLeft: '18px' }}>
         {task.lines.map(l => <li key={l.saleItemId}>{l.productName} ({l.sku}) × {l.quantity}{l.unitCode ? ` (bill unit ${l.unitCode})` : ''}</li>)}
       </ul>
-      {task.state === 'Delivered' && <p style={{ fontSize: '13px', margin: '4px 0' }}>Delivered {task.deliveredAt ? time(task.deliveredAt) : ''}{task.receivedBy ? `, received by ${task.receivedBy}` : ''}</p>}
+      {task.state === 'Delivered' && <p style={{ fontSize: '13px', margin: '4px 0' }}>Delivered {task.deliveredAt ? time(task.deliveredAt) : ''}{task.receivedBy ? ` · Received by: ${task.receivedBy}` : ''}</p>}
+      {/* W4 slice 9a (F-05): earlier failed attempts stay visible after the delivery is done or cancelled. */}
+      {task.state !== 'Pending' && task.failedAttempts > 0 && (
+        <p style={{ fontSize: '12px', margin: '2px 0', color: 'var(--rs-neutral-600)' }} data-testid="delivery-failed-history">
+          Before: {task.failedAttempts} failed attempt(s), last: {task.lastFailureReason}
+        </p>
+      )}
       {task.state === 'Cancelled' && <p style={{ fontSize: '13px', margin: '4px 0' }}>Cancelled: {task.cancelReason}</p>}
       {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
       {uncertainKey && <UncertainNotice operationKey={uncertainKey} onCheck={onChanged} />}

@@ -197,7 +197,7 @@ export default function CollectCustomerPaymentModal({
           />
         </div>
 
-        <OpenDuesPicker dues={dues} mode={dueMode} picks={picks} onMode={setDueMode} onPicks={setPicks} />
+        <OpenDuesPicker dues={dues} mode={dueMode} picks={picks} onMode={setDueMode} onPicks={setPicks} received={amountValid ? parsedAmount : undefined} />
 
         <div>
           <label style={labelStyle}>Notes (optional)</label>

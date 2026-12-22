@@ -29,7 +29,7 @@ const base = (over: Partial<DayBookReport> = {}): DayBookReport => ({
   status: 'Open',
   drawer: [line('OpeningFloat', 'Opening float', 1000), line('CashSales', 'Cash sales', 500), line('ExpensesCash', 'Expenses paid in cash', 80), line('ExpectedCash', 'Expected cash in drawer', 1490)],
   nonCash: [line('SalesUpi', 'Sales by UPI', 300), line('ExpensesNonCash', 'Expenses paid by UPI / card', 40)],
-  credit: [line('CreditSales', 'Sales on credit (customer still owes)', 200)],
+  credit: [line('CreditSales', 'Sales on credit today (added to customer accounts)', 200)],
   expectedCash: 1490, countedCash: 1475, variance: -15, openShifts: 0,
   shifts: [], expenses: [], closes: [], latePostings: [], changes: [],
   ...over,
@@ -60,7 +60,7 @@ describe('DayBook (W4 slice 4)', () => {
     expect(box.querySelector('[data-testid="daybook-drawer"]')!.textContent).toContain('Expected cash in drawer');
     expect(box.querySelector('[data-testid="daybook-drawer"]')!.textContent).not.toContain('Sales by UPI');
     expect(box.querySelector('[data-testid="daybook-noncash"]')!.textContent).toContain('Sales by UPI');
-    expect(box.querySelector('[data-testid="daybook-credit"]')!.textContent).toContain('customer still owes');
+    expect(box.querySelector('[data-testid="daybook-credit"]')!.textContent).toContain('Sales on credit today');
     expect(box.querySelector('[data-testid="daybook-variance"]')!.textContent).toContain('short');
     expect(box.querySelector('[data-testid="daybook-status"]')!.textContent).toBe('Not closed');
 

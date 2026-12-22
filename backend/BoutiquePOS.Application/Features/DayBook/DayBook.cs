@@ -236,7 +236,7 @@ public static class DayBookBuilder
         Add(report.Drawer, "OpeningFloat", "Opening float", openingFloat);
         Add(report.Drawer, "CashSales", "Cash sales", cashSales);
         Add(report.Drawer, "CashRefunds", "Cash refunds paid", cashRefunds);
-        Add(report.Drawer, "OldDuesCash", "Old dues collected in cash", duesCash);
+        Add(report.Drawer, "OldDuesCash", "Customer dues collected in cash", duesCash);
         Add(report.Drawer, "SupplierPaymentsCash", "Supplier payments in cash", supplierCash);
         Add(report.Drawer, "ExpensesCash", "Expenses paid in cash", expensesCash);
         Add(report.Drawer, "PaidIn", "Other cash paid in", paidIn);
@@ -247,11 +247,11 @@ public static class DayBookBuilder
         Add(report.NonCash, "SalesCard", "Sales by card", SalesBy(PaymentMode.Card));
         Add(report.NonCash, "SalesCredits", "Sales by store credit / exchange", SalesBy(PaymentMode.StoreCredit, PaymentMode.ExchangeCredit));
         Add(report.NonCash, "RefundsNonCash", "Refunds not in cash", dayRefunds.Where(r => r.RefundMode != PaymentMode.Cash).Sum(r => r.RefundAmount));
-        Add(report.NonCash, "OldDuesNonCash", "Old dues collected by UPI / card", liveCollections.Where(c => c.PaymentMode != PaymentMode.Cash).Sum(c => c.Amount));
+        Add(report.NonCash, "OldDuesNonCash", "Customer dues collected by UPI / card", liveCollections.Where(c => c.PaymentMode != PaymentMode.Cash).Sum(c => c.Amount));
         Add(report.NonCash, "SupplierPaymentsNonCash", "Supplier payments by UPI / card / bank", livePayments.Where(p => p.PaymentMode != PaymentMode.Cash).Sum(p => p.Amount));
         Add(report.NonCash, "ExpensesNonCash", "Expenses paid by UPI / card", expenses.Where(e => !e.FromDrawer).Sum(e => e.Amount));
 
-        Add(report.Credit, "CreditSales", "Sales on credit (customer still owes)", creditSales);
+        Add(report.Credit, "CreditSales", "Sales on credit today (added to customer accounts)", creditSales);
 
         report.ExpectedCash = expected;
         report.Expenses = expenses;

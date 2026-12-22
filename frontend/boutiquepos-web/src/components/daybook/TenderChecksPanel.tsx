@@ -78,7 +78,7 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
       {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
       {uncertainKey && <UncertainNotice operationKey={uncertainKey} onCheck={() => void load()} />}
       {items.length === 0 ? <p style={{ fontSize: '13px' }}>No UPI or card payments.</p> : (
-        <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '6px' }}>
+        <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '6px' }}>
           <thead><tr style={{ textAlign: 'left' }}><th>Document</th><th>Mode</th><th>Cashier ref</th><th style={{ textAlign: 'right' }}>Amount</th><th>Check</th><th className="no-print" /></tr></thead>
           <tbody>
             {items.map(item => (
