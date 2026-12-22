@@ -172,7 +172,7 @@ public class W3_DocumentTemplates_Tests
 
     private static async Task<SupplierDocument_Response> TakeInAsync(BoutiqueDbContext db, Seeded s, byte[] file)
     {
-        var r = await new TakeInSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader())
+        var r = await new TakeInSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader(), new NoOcr())
             .Handle(new TakeInSupplierDocument_Command { FileName = "synthetic-bill.pdf", Content = file }, default);
         Assert.True(r.IsSuccess, r.Error);
         db.ChangeTracker.Clear();
@@ -230,7 +230,7 @@ public class W3_DocumentTemplates_Tests
         var versions = (await new ListTemplates_Handler(db, s.Tenant).Handle(new ListTemplates_Query { FamilyId = v1.FamilyId }, default)).Data!;
         Assert.Equal(new[] { (2, true), (1, false) }, versions.Select(v => (v.Version, v.IsCurrent)).ToArray());
 
-        var reread = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader())
+        var reread = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader(), new NoOcr())
             .Handle(new ReadSupplierDocument_Command { DocumentId = doc.DocumentId }, default);
         Assert.True(reread.IsSuccess, reread.Error);
         Assert.Equal((2, 20.00m, 3), (reread.Data!.TemplateVersion!.Value, reread.Data.Draft.FreightAmount, reread.Data.DraftVersion));
@@ -254,7 +254,7 @@ public class W3_DocumentTemplates_Tests
         Assert.Equal(new[] { ("EMULSION WHITE 4LTR", "Learned"), ("PUTTY 1KG", "Learned") }, aliases.Select(a => (a.SupplierItemText, a.Source)).ToArray());
 
         // Reading again after approval clears the approval.
-        var afterApproval = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader())
+        var afterApproval = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader(), new NoOcr())
             .Handle(new ReadSupplierDocument_Command { DocumentId = doc.DocumentId, TemplateId = v2.TemplateId }, default);
         Assert.Equal(("ReviewRequired", (int?)null), (afterApproval.Data!.Status, afterApproval.Data.ApprovedVersion));
         Assert.All(afterApproval.Data.Draft.Lines, l => Assert.NotNull(l.ProductVariantId));   // now matched by the learned aliases
@@ -274,11 +274,11 @@ public class W3_DocumentTemplates_Tests
         Assert.Equal(("Manual", 1), (doc.ExtractionMethod, doc.DraftVersion));
         Assert.Equal(new[] { "Received", "TextRead", "ManualEntry" }, doc.Events.Select(e => e.Event).ToArray());
 
-        var auto = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader())
+        var auto = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader(), new NoOcr())
             .Handle(new ReadSupplierDocument_Command { DocumentId = doc.DocumentId }, default);
         Assert.Equal(TemplateErrors.NotFound, auto.Code);
         db.ChangeTracker.Clear();
-        var chosen = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader())
+        var chosen = await new ReadSupplierDocument_Handler(db, s.Tenant, s.Owner, new PdfPigTextReader(), new NoOcr())
             .Handle(new ReadSupplierDocument_Command { DocumentId = doc.DocumentId, TemplateId = t.TemplateId }, default);
         Assert.True(chosen.IsSuccess, chosen.Error);
         Assert.Equal("SPD/801", chosen.Data!.Draft.BillNumber);

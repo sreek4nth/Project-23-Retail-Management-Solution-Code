@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         // W3 slice 6: local PDF text reading (no external service).
         services.AddSingleton<BoutiquePOS.Application.Common.Documents.IPdfTextReader, BoutiquePOS.Infrastructure.Documents.PdfPigTextReader>();
+        // W3 slice 7: OCR with the Tesseract program, run as a separate process (no external service).
+        services.AddSingleton<BoutiquePOS.Application.Common.Documents.IOcrEngine, BoutiquePOS.Infrastructure.Documents.TesseractOcrEngine>();
 
         // Phase 7 ? Audit logging
 services.AddScoped<IAuditLogService, AuditLogService>();

@@ -113,6 +113,12 @@ public sealed class SettingRegistry : ISettingRegistry
         new SettingDefinition("documents.pdf_text_reading", SettingType.Choice, "on", GroupOnly,
             "Read the text of supplier PDFs on this server to fill drafts (a person still checks every draft).",
             Options: new[] { "on", "off" }),
+        // W3 slice 7: switch for reading scans and photos with OCR (Tesseract on this server). OFF by default:
+        // the Tesseract package in the current Ubuntu 24.04 base image has open advisories (see W3-7 assessment); turning
+        // it on is a reviewer decision.
+        new SettingDefinition("documents.ocr", SettingType.Choice, "off", GroupOnly,
+            "Read scanned bills and photos with OCR on this server (a person still checks every draft; unsure words are marked).",
+            Options: new[] { "on", "off" }),
         new SettingDefinition("purchase.allocation_remainder", SettingType.Choice, "not_set", GroupOnly,
             "Paise left over after sharing, and the bill rounding: added to the largest line or kept separate (DEC-04e).",
             Options: new[] { "not_set", "largest_line", "separate" }),

@@ -19,6 +19,8 @@ public class SupplierDocumentConfiguration : IEntityTypeConfiguration<SupplierDo
         builder.Property(x => x.DraftJson).IsRequired().HasColumnType("text");
         builder.Property(x => x.RejectedReason).HasMaxLength(300);
         builder.Property(x => x.ExtractedText).HasColumnType("text");   // W3 slice 6
+        builder.Property(x => x.TextSource).HasMaxLength(20);            // W3 slice 7
+        builder.Property(x => x.LowConfidenceWords).HasColumnType("text");
         // The same file (same bytes) is taken in once per business.
         builder.HasIndex(x => new { x.TenantId, x.Sha256 }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAt });

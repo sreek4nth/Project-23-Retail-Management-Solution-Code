@@ -59,6 +59,8 @@ export interface SupplierDocument {
   templateId?: string | null;
   templateVersion?: number | null;
   templateName?: string | null;
+  textSource?: 'PdfText' | 'Ocr' | null;   // W3 slice 7
+  unsureWords?: string[];
   problems: string[];
   events: SupplierDocumentEvent[];
 }

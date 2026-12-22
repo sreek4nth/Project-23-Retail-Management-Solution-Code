@@ -18,28 +18,64 @@ public sealed class PdfPigTextReader : IPdfTextReader
     // so slow files cannot pile up and use all the CPU.
     private static readonly SemaphoreSlim Slots = new(2, 2);
 
-    public async Task<PdfTextResult> ReadAsync(byte[] pdf, int maxPages, CancellationToken ct)
+    public Task<PdfTextResult> ReadAsync(byte[] pdf, int maxPages, CancellationToken ct) =>
+        RunBoundedAsync(() => Read(pdf, maxPages), PdfTextResult.Failed, ct);
+
+    // W3 slice 7: the largest image on each page (a scan) for OCR. JPEG images are passed on as they are;
+    // other image kinds are turned into PNG by PdfPig. Images over the pixel limit are refused.
+    public Task<PdfImagesResult> PageImagesAsync(byte[] pdf, int maxPages, CancellationToken ct) =>
+        RunBoundedAsync(() => Images(pdf, maxPages), PdfImagesResult.Failed, ct);
+
+    private static PdfImagesResult Images(byte[] pdf, int maxPages)
+    {
+        try
+        {
+            using var document = PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, MaxStackDepth = 256 });
+            var images = new List<byte[]>();
+            var pages = Math.Min(document.NumberOfPages, Math.Max(1, maxPages));
+            for (var p = 1; p <= pages; p++)
+            {
+                var largest = document.GetPage(p).GetImages()
+                    .Where(i => (long)i.WidthInSamples * i.HeightInSamples <= BoutiquePOS.Application.Common.Documents.ImageCheck.MaxPixels)
+                    .OrderByDescending(i => (long)i.WidthInSamples * i.HeightInSamples)
+                    .FirstOrDefault();
+                if (largest is null) continue;
+                var raw = largest.RawMemory.ToArray();
+                if (raw.Length > 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF) images.Add(raw);   // JPEG as stored
+                else if (largest.TryGetPng(out var png)) images.Add(png);
+            }
+            return images.Count == 0
+                ? PdfImagesResult.Failed("The PDF has no scan image that can be read.")
+                : new PdfImagesResult { Success = true, Images = images };
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return PdfImagesResult.Failed("The PDF could not be read (" + e.GetType().Name + ").");
+        }
+    }
+
+    private static async Task<T> RunBoundedAsync<T>(Func<T> work, Func<string, T> failed, CancellationToken ct)
     {
         if (!await Slots.WaitAsync(ReadTimeout, ct))
-            return PdfTextResult.Failed("The reader is busy. Type the draft by hand or read the file again later.");
+            return failed("The reader is busy. Type the draft by hand or read the file again later.");
         // A dedicated thread with a large stack: deeply nested PDF structures are parsed with recursion,
         // and a stack overflow cannot be caught in .NET (it would stop the whole server).
-        var done = new TaskCompletionSource<PdfTextResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { done.TrySetResult(Read(pdf, maxPages)); }
-            catch (Exception e) { done.TrySetResult(PdfTextResult.Failed("The PDF could not be read (" + e.GetType().Name + ").")); }
+            try { done.TrySetResult(work()); }
+            catch (Exception e) { done.TrySetResult(failed("The PDF could not be read (" + e.GetType().Name + ").")); }
             finally { Slots.Release(); }
         }, maxStackSize: 64 * 1024 * 1024) { IsBackground = true, Name = "pdf-text-reader" };
         thread.Start();
-        var work = done.Task;
+        var pending = done.Task;
         try
         {
-            return await work.WaitAsync(ReadTimeout, ct);
+            return await pending.WaitAsync(ReadTimeout, ct);
         }
         catch (TimeoutException)
         {
-            return PdfTextResult.Failed($"Reading took longer than {ReadTimeout.TotalSeconds:0} seconds.");
+            return failed($"Reading took longer than {ReadTimeout.TotalSeconds:0} seconds.");
         }
     }
 
@@ -71,7 +107,7 @@ public sealed class PdfPigTextReader : IPdfTextReader
             }
             var result = text.Length > DocumentReading.MaxTextLength ? text.ToString(0, DocumentReading.MaxTextLength) : text.ToString();
             if (result.Trim().Length == 0)
-                return new PdfTextResult { Success = false, PagesRead = pages, Error = "The PDF has no text layer (it may be a scan)." };
+                return new PdfTextResult { Success = false, NoTextLayer = true, PagesRead = pages, Error = "The PDF has no text layer (it may be a scan)." };
             return new PdfTextResult { Success = true, Text = result, PagesRead = pages };
         }
         catch (Exception e) when (e is not OutOfMemoryException)

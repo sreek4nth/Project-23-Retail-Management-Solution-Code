@@ -1,0 +1,4 @@
+# W3 slice 7: test fixtures are binary (no line-ending changes)
+*.png binary
+*.jpg binary
+*.pdf binary

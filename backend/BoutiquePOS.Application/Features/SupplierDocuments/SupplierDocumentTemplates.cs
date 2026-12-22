@@ -220,12 +220,13 @@ public class TryTemplate_Handler : IRequestHandler<TryTemplate_Query, Result<Tem
     public async Task<Result<TemplatePreview>> Handle(TryTemplate_Query q, CancellationToken ct)
     {
         var tenantId = _tenant.TenantId;
-        var text = await _db.SupplierDocuments.AsNoTracking().Where(d => d.TenantId == tenantId && d.Id == q.DocumentId).Select(d => d.ExtractedText).FirstOrDefaultAsync(ct);
-        if (string.IsNullOrWhiteSpace(text))
+        var doc = await _db.SupplierDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Id == q.DocumentId, ct);
+        var text = doc?.ExtractedText;
+        if (doc is null || string.IsNullOrWhiteSpace(text))
             return Result<TemplatePreview>.Failure("This document has no text read from it (it may be a scan).", TemplateErrors.NothingToRead);
         var preview = new TemplatePreview { RuleProblems = DocumentReading.Check(q.Rules), MatchTextFound = DocumentReading.Matches(q.Rules, text) };
         if (preview.RuleProblems.Count > 0) return Result<TemplatePreview>.Success(preview);
-        var read = DocumentReading.Apply(q.Rules, text);
+        var read = DocumentReading.Apply(q.Rules, text, DocumentReader.UnsureWords(doc));
         read.Draft.SupplierId = q.SupplierId;
         await TemplateRules.MapItemsAsync(_db, tenantId, q.SupplierId, read.Draft, ct);
         preview.Draft = read.Draft;
@@ -239,38 +240,90 @@ public class TryTemplate_Handler : IRequestHandler<TryTemplate_Query, Result<Tem
 
 internal static class DocumentReader
 {
-    /// <summary>Reads the PDF text layer once and keeps it on the document. Logs the result.</summary>
-    public static async Task<string?> EnsureTextAsync(IAppDbContext db, IPdfTextReader reader, SupplierDocument doc, Guid userId, CancellationToken ct, byte[]? content = null)
+    /// <summary>
+    /// Gets the document's text once and keeps it on the document: the PDF text layer (PdfPig), or, for a
+    /// scan or photo, OCR (Tesseract, W3 slice 7). Every step is logged. Null = type the draft by hand.
+    /// </summary>
+    public static async Task<string?> EnsureTextAsync(IAppDbContext db, IPdfTextReader reader, IOcrEngine ocr, SupplierDocument doc, Guid userId, CancellationToken ct, byte[]? content = null)
     {
         if (!string.IsNullOrWhiteSpace(doc.ExtractedText)) return doc.ExtractedText;
-        if (doc.ContentType != "application/pdf") return null;
         var bytes = content ?? await db.SupplierDocumentFiles.AsNoTracking().Where(f => f.TenantId == doc.TenantId && f.SupplierDocumentId == doc.Id)
             .Select(f => f.Content).FirstOrDefaultAsync(ct);
         if (bytes is null) return null;
-        if (await SupplierDocumentRules.SettingTextAsync(db, doc.TenantId, "documents.pdf_text_reading", ct) == "off")
-        {
-            SupplierDocumentRules.Log(db, doc, "TextNotRead", userId, "Reading PDF text is switched off in Settings (documents.pdf_text_reading).");
-            return null;
-        }
         var maxPages = await SupplierDocumentRules.SettingAsync(db, doc.TenantId, "documents.max_pages", ct);
-        var watch = Stopwatch.StartNew();
-        var read = await reader.ReadAsync(bytes, maxPages, ct);
-        if (!read.Success)
+        var images = new List<byte[]>();
+
+        if (doc.ContentType == "application/pdf")
         {
+            if (await SupplierDocumentRules.SettingTextAsync(db, doc.TenantId, "documents.pdf_text_reading", ct) == "off")
+            {
+                SupplierDocumentRules.Log(db, doc, "TextNotRead", userId, "Reading PDF text is switched off in Settings (documents.pdf_text_reading).");
+                return null;
+            }
+            var watch = Stopwatch.StartNew();
+            var read = await reader.ReadAsync(bytes, maxPages, ct);
+            if (read.Success)
+            {
+                doc.ExtractedText = read.Text;
+                doc.TextSource = "PdfText";
+                SupplierDocumentRules.Log(db, doc, "TextRead", userId, $"{read.PagesRead} page(s), {read.Text.Length} characters (PdfPig, on this server)", (int)watch.ElapsedMilliseconds);
+                return read.Text;
+            }
             SupplierDocumentRules.Log(db, doc, "TextNotRead", userId, read.Error, (int)watch.ElapsedMilliseconds);
-            return null;
+            if (!read.NoTextLayer || !await OcrOnAsync(db, ocr, doc, ct)) return null;
+            var pageImages = await reader.PageImagesAsync(bytes, maxPages, ct);
+            if (!pageImages.Success)
+            {
+                SupplierDocumentRules.Log(db, doc, "OcrNotRun", userId, pageImages.Error);
+                return null;
+            }
+            images.AddRange(pageImages.Images);
         }
-        doc.ExtractedText = read.Text;
-        SupplierDocumentRules.Log(db, doc, "TextRead", userId, $"{read.PagesRead} page(s), {read.Text.Length} characters (PdfPig, on this server)", (int)watch.ElapsedMilliseconds);
-        return read.Text;
+        else
+        {
+            if (!await OcrOnAsync(db, ocr, doc, ct)) return null;
+            images.Add(bytes);
+        }
+
+        var ocrWatch = Stopwatch.StartNew();
+        var texts = new List<string>();
+        var unsure = new List<string>();
+        foreach (var image in images)
+        {
+            var result = await ocr.ReadAsync(image, ct);
+            if (!result.Success)
+            {
+                SupplierDocumentRules.Log(db, doc, "OcrNotRun", userId, $"Page {texts.Count + 1}: {result.Error}", (int)ocrWatch.ElapsedMilliseconds);
+                return null;
+            }
+            texts.Add(result.Text);
+            unsure.AddRange(result.LowConfidenceWords);
+        }
+        var text = string.Join('\n', texts);
+        if (text.Length > DocumentReading.MaxTextLength) text = text[..DocumentReading.MaxTextLength];
+        unsure = unsure.Distinct().Take(500).ToList();
+        doc.ExtractedText = text;
+        doc.TextSource = "Ocr";
+        doc.LowConfidenceWords = JsonSerializer.Serialize(unsure);
+        SupplierDocumentRules.Log(db, doc, "OcrRead", userId,
+            $"{images.Count} image(s), {text.Length} characters, {unsure.Count} word(s) not sure (Tesseract, on this server)", (int)ocrWatch.ElapsedMilliseconds);
+        return text;
     }
+
+    /// <summary>OCR is used only when switched on in Settings (default off) and Tesseract is installed. Otherwise nothing is logged here.</summary>
+    private static async Task<bool> OcrOnAsync(IAppDbContext db, IOcrEngine ocr, SupplierDocument doc, CancellationToken ct) =>
+        await SupplierDocumentRules.SettingTextAsync(db, doc.TenantId, "documents.ocr", ct) == "on" && await ocr.IsAvailableAsync(ct);
+
+    /// <summary>The words the OCR was not sure of for this document (empty for PDF text).</summary>
+    public static List<string> UnsureWords(SupplierDocument doc) =>
+        string.IsNullOrWhiteSpace(doc.LowConfidenceWords) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(doc.LowConfidenceWords) ?? new List<string>();
 
     /// <summary>Fills a new draft version from the template. The approval (if any) is cleared.</summary>
     public static async Task ApplyAsync(IAppDbContext db, SupplierDocument doc, SupplierDocumentTemplate template, string text, Guid userId, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
         var rules = TemplateRules.Read(template.RulesJson);
-        var read = DocumentReading.Apply(rules, text);
+        var read = DocumentReading.Apply(rules, text, UnsureWords(doc));
         var old = SupplierDocumentRules.ReadDraft(doc.DraftJson);
         read.Draft.SupplierId = template.SupplierId;
         read.Draft.ReceivingKind = old.ReceivingKind;              // the place is chosen by a person, not read
@@ -284,7 +337,7 @@ internal static class DocumentReader
         doc.ApprovedVersion = null;
         doc.ApprovedByUserId = null;
         doc.ApprovedAt = null;
-        doc.ExtractionMethod = "Template";
+        doc.ExtractionMethod = doc.TextSource == "Ocr" ? "OCR+Template" : "Template";
         doc.TemplateId = template.Id;
         doc.TemplateVersion = template.Version;
         doc.UpdatedAt = DateTime.UtcNow;
@@ -318,8 +371,9 @@ public class ReadSupplierDocument_Handler : IRequestHandler<ReadSupplierDocument
     private readonly ITenantContext _tenant;
     private readonly ICurrentUserContext _user;
     private readonly IPdfTextReader _reader;
-    public ReadSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user, IPdfTextReader reader)
-    { _db = db; _tenant = tenant; _user = user; _reader = reader; }
+    private readonly IOcrEngine _ocr;
+    public ReadSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user, IPdfTextReader reader, IOcrEngine ocr)
+    { _db = db; _tenant = tenant; _user = user; _reader = reader; _ocr = ocr; }
 
     public async Task<Result<SupplierDocument_Response>> Handle(ReadSupplierDocument_Command c, CancellationToken ct)
     {
@@ -333,12 +387,12 @@ public class ReadSupplierDocument_Handler : IRequestHandler<ReadSupplierDocument
         if (doc.Status == SupplierDocumentStatus.Posted) return Fail("This document is already posted.", SupplierDocumentErrors.AlreadyPosted);
         if (doc.Status == SupplierDocumentStatus.Rejected) return Fail("This document was rejected.", SupplierDocumentErrors.Rejected);
 
-        var text = await DocumentReader.EnsureTextAsync(_db, _reader, doc, _user.UserId, ct);
+        var text = await DocumentReader.EnsureTextAsync(_db, _reader, _ocr, doc, _user.UserId, ct);
         if (text is null)
         {
             await _db.SaveChangesAsync(ct);
             if (tx is not null) await tx.CommitAsync(ct);
-            return Fail("No text could be read from this file (a scan or a damaged PDF). Type the draft by hand.", TemplateErrors.NothingToRead);
+            return Fail("No text could be read from this file (see the processing log). Type the draft by hand.", TemplateErrors.NothingToRead);
         }
         SupplierDocumentTemplate? template;
         if (c.TemplateId is Guid templateId)

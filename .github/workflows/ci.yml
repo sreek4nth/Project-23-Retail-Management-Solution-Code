@@ -75,6 +75,12 @@ jobs:
           psql -h localhost -U postgres -d boutiquepos_c1 -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"' \
             | tee ../ci-evidence/backend/migration-count.txt
 
+      - name: OCR program for the W3 slice 7 tests (Tesseract, Apache-2.0)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          tesseract --version 2>&1 | tee ci-evidence/backend/tesseract-version.txt
+
       - name: Full regression
         working-directory: backend
         run: |
@@ -163,6 +169,11 @@ jobs:
           docker run --rm --entrypoint /bin/sh "retail-api:$IMAGE_TAG" -c \
             'ls /app/appsettings*.json; grep -c "SET_VIA_USER_SECRETS_OR_ENV" /app/appsettings.json; test ! -e /app/appsettings.Development.json && echo "no Development settings in image"' \
             | tee ci-evidence/container/image-config-check.txt
+
+      - name: OCR program in the image (W3 slice 7)
+        run: |
+          docker run --rm --entrypoint tesseract "retail-api:$IMAGE_TAG" --version 2>&1 \
+            | tee ci-evidence/container/tesseract-version.txt
 
       - name: Start isolated environment (generated secrets, DB not published)
         run: |

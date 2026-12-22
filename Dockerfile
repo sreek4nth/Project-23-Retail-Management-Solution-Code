@@ -51,6 +51,11 @@ ENTRYPOINT ["./efbundle"]
 
 # ---- Runtime ----------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# W3 slice 7: OCR program for scanned supplier bills (Tesseract, Apache-2.0), run by the API as a
+# separate process with a time limit. English language data only. No network use.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish ./
 # Program.cs serves the SPA from <ContentRoot>/../../frontend/boutiquepos-web/dist

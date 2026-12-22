@@ -18,4 +18,8 @@
     <ProjectReference Include="..\BoutiquePOS.Infrastructure\BoutiquePOS.Infrastructure.csproj" />
     <ProjectReference Include="..\BoutiquePOS.API\BoutiquePOS.API.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- W3 slice 7: synthetic bill image and scanned PDF (DEC-05: invented data only). -->
+    <None Update="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
