@@ -1,4 +1,5 @@
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Common;
 using BoutiquePOS.Domain.Entities.Finance;
@@ -178,6 +179,9 @@ public class CheckTender_Command : IRequest<Result<TenderItem>>
     public string State { get; set; } = string.Empty;
     public string? SettlementReference { get; set; }
     public string? Note { get; set; }
+
+    // W4 slice 8: from the Idempotency-Key header only.
+    [System.Text.Json.Serialization.JsonIgnore] public string? OperationKey { get; set; }
 }
 
 public class CheckTender_Handler : IRequestHandler<CheckTender_Command, Result<TenderItem>>
@@ -243,6 +247,10 @@ public class CheckTender_Handler : IRequestHandler<CheckTender_Command, Result<T
             return Result<TenderItem>.Failure("Only UPI and card payments are checked here; cash is counted in the drawer.", TenderErrors.Invalid);
 
         await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(ct) : null;
+        var (replay, stored, claimError) = await OperationClaim.ClaimAsync<TenderItem>(
+            _db, tenantId, request.OperationKey, OperationJournal.TenderCheck, OperationClaim.Fingerprint(request), ct);
+        if (claimError is not null) return Result<TenderItem>.Failure(claimError, OperationClaim.KeyConflict);
+        if (replay) return Result<TenderItem>.Success(stored!);
         var sourceKey = $"tender:{tenantId}:{request.SourceId}";
         await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({sourceKey}, 0))", ct);
         if (reference is not null)
@@ -276,13 +284,14 @@ public class CheckTender_Handler : IRequestHandler<CheckTender_Command, Result<T
             $"{mode} payment {amount:0.00} ({request.SourceType} {request.SourceId}) marked {state}" +
             (reference is null ? "" : $", statement reference {reference}") + (current is null ? "." : $" (was {current.State})."), check.Id);
         await _db.SaveChangesAsync(ct);
-        if (tx is not null) await tx.CommitAsync(ct);
-
         var by = await _db.Users.AsNoTracking().Where(u => u.Id == _user.UserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return Result<TenderItem>.Success(new TenderItem
+        var item = new TenderItem
         {
             SourceType = request.SourceType, SourceId = request.SourceId, At = at, PaymentMode = mode.ToString(), Amount = amount,
             State = state.ToString(), SettlementReference = reference, Note = note, CheckedBy = by, CheckedAt = check.CheckedAt,
-        });
+        };
+        await OperationClaim.StoreAsync(_db, tenantId, request.OperationKey, item, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Result<TenderItem>.Success(item);
     }
 }

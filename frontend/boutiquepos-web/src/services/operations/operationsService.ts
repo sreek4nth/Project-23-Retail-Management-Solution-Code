@@ -14,6 +14,12 @@ export const OPERATION_TYPES: { value: string; label: string }[] = [
   { value: 'DirectPurchase', label: 'Direct purchase' },
   { value: 'SupplierCashDiscount', label: 'Supplier cash discount' },
   { value: 'SupplierCashDiscountReversal', label: 'Cash discount reversal' },
+  // W4 slice 8
+  { value: 'RecordExpense', label: 'Expense' },
+  { value: 'CloseDayBook', label: 'DayBook close' },
+  { value: 'CheckTender', label: 'UPI/card payment check' },
+  { value: 'CreateDelivery', label: 'Delivery created' },
+  { value: 'DeliveryStep', label: 'Delivery step' },
 ];
 
 export const operationsService = {

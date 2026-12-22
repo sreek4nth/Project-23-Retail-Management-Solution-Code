@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Shifts;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Common;
 using BoutiquePOS.Domain.Entities.Finance;
@@ -377,6 +378,9 @@ public class CloseDayBook_Command : IRequest<Result<DayBookReport>>
     public Guid ShopId { get; set; }
     public DateOnly BusinessDate { get; set; }
     public string? Note { get; set; }
+
+    // W4 slice 8: from the Idempotency-Key header only.
+    [System.Text.Json.Serialization.JsonIgnore] public string? OperationKey { get; set; }
 }
 
 public class CloseDayBook_Handler : IRequestHandler<CloseDayBook_Command, Result<DayBookReport>>
@@ -413,6 +417,12 @@ public class CloseDayBook_Handler : IRequestHandler<CloseDayBook_Command, Result
         var lockKey = $"daybook:{tenantId}:{request.ShopId}:{request.BusinessDate:yyyy-MM-dd}";
         await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
 
+        // W4 slice 8: the same key and request returns the first close; a second version is never made by a retry.
+        var (replay, stored, claimError) = await OperationClaim.ClaimAsync<DayBookReport>(
+            _db, tenantId, request.OperationKey, OperationJournal.DayBookClose, OperationClaim.Fingerprint(request), ct);
+        if (claimError is not null) return Result<DayBookReport>.Failure(claimError, OperationClaim.KeyConflict);
+        if (replay) return Result<DayBookReport>.Success(stored!);
+
         var book = await DayBookBuilder.BuildAsync(_db, tenantId, request.ShopId, request.BusinessDate, ct);
         if (book.OpenShifts > 0)
             return Result<DayBookReport>.Failure(
@@ -447,8 +457,9 @@ public class CloseDayBook_Handler : IRequestHandler<CloseDayBook_Command, Result
             $"Expected {close.ExpectedCash:0.00}, counted {close.CountedCash?.ToString("0.00") ?? "-"}, variance {close.Variance?.ToString("0.00") ?? "-"}.",
             close.Id);
         await _db.SaveChangesAsync(ct);
+        var result = await DayBookBuilder.BuildAsync(_db, tenantId, request.ShopId, request.BusinessDate, ct);
+        await OperationClaim.StoreAsync(_db, tenantId, request.OperationKey, result, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-
-        return Result<DayBookReport>.Success(await DayBookBuilder.BuildAsync(_db, tenantId, request.ShopId, request.BusinessDate, ct));
+        return Result<DayBookReport>.Success(result);
     }
 }
