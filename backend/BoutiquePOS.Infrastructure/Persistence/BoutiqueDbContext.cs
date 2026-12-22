@@ -170,6 +170,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
     public DbSet<SupplierCashDiscount> SupplierCashDiscounts => Set<SupplierCashDiscount>();
     public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();   // W4 slice 3
+    public DbSet<BoutiquePOS.Domain.Entities.Finance.Expense> Expenses => Set<BoutiquePOS.Domain.Entities.Finance.Expense>();   // W4 slice 4
+    public DbSet<BoutiquePOS.Domain.Entities.Finance.DayBookClose> DayBookCloses => Set<BoutiquePOS.Domain.Entities.Finance.DayBookClose>();   // W4 slice 4
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
@@ -331,6 +333,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new SupplierLedgerConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierCashDiscountConfiguration());   // W3 slice 4
         modelBuilder.ApplyConfiguration(new SupplierPaymentAllocationConfiguration());   // W4 slice 3
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.ExpenseConfiguration());        // W4 slice 4
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.DayBookCloseConfiguration());   // W4 slice 4
         // W3 slice 5: supplier documents
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());
