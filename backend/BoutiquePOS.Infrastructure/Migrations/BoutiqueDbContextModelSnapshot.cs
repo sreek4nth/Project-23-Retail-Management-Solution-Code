@@ -2748,6 +2748,215 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("notification_queue", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CustomerMobile")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeliveredByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeliveryAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("IssuingLegalEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IssuingShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LastFailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastFailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SupplyingKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("SupplyingLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SupplyingShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TaskNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "SaleId");
+
+                    b.HasIndex("TenantId", "TaskNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "IssuingShopId", "State");
+
+                    b.HasIndex("TenantId", "SupplyingShopId", "State");
+
+                    b.ToTable("delivery_tasks", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTaskEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DeliveryTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryTaskId");
+
+                    b.HasIndex("TenantId", "DeliveryTaskId", "At");
+
+                    b.ToTable("delivery_task_events", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTaskLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DeliveryTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<Guid>("SaleItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryTaskId");
+
+                    b.HasIndex("TenantId", "SaleItemId");
+
+                    b.ToTable("delivery_task_lines", (string)null);
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.InventoryLedger", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6237,6 +6446,24 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Navigation("IntegrationProvider");
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTaskEvent", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Inventory.DeliveryTask", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTaskLine", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Inventory.DeliveryTask", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DeliveryTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.InventoryLedger", b =>
                 {
                     b.HasOne("BoutiquePOS.Domain.Entities.Catalog.ProductVariant", "ProductVariant")
@@ -6872,6 +7099,11 @@ namespace BoutiquePOS.Infrastructure.Migrations
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.IntegrationSyncLog", b =>
                 {
                     b.Navigation("Errors");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.DeliveryTask", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Inventory.StockCount", b =>
