@@ -56,6 +56,14 @@ public class SupplierDocumentsController : ControllerBase
     public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         Answer(await _mediator.Send(new GetSupplierDocument_Query { DocumentId = id }, ct));
 
+    // W3 slice 8: review workspace figures for the saved draft (matching, quantities, totals, costing preview).
+    [HttpGet("{id:guid}/review")]
+    public async Task<IActionResult> Review(Guid id, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetSupplierDocumentReview_Query { DocumentId = id }, ct);
+        return result.IsSuccess ? Ok(result.Data) : NotFound(new { error = result.Error, code = result.Code });
+    }
+
     [HttpGet("{id:guid}/file")]
     public async Task<IActionResult> GetFile(Guid id, CancellationToken ct)
     {

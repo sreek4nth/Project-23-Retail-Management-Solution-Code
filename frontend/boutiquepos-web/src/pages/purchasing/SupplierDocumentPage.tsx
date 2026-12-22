@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import VariantPicker, { variantLabel } from '../../components/catalog/VariantPicker';
+import ReviewWorkspacePanel from '../../components/supplierDocuments/ReviewWorkspacePanel';
 import { supplierService } from '../../services/supplier/supplierService';
 import { parsePlace, placeValue, stockPlacesService } from '../../services/stock/stockPlacesService';
 import { STATUS_LABEL, supplierDocumentService } from '../../services/purchasing/supplierDocumentService';
 import { supplierTemplateService } from '../../services/purchasing/supplierTemplateService';
 import type { SupplierListItem } from '../../types/supplier';
 import type { StockPlace } from '../../types/stockPlaces';
-import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentDraftLine, SupplierDocumentTemplate } from '../../types/supplierDocument';
+import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentDraftLine, SupplierDocumentReview, SupplierDocumentTemplate } from '../../types/supplierDocument';
 
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
@@ -37,7 +38,12 @@ export default function SupplierDocumentPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const show = (d: SupplierDocument) => { setDoc(d); setDraft(structuredClone(d.draft)); setDirty(false); };
+  const [review, setReview] = useState<SupplierDocumentReview | null>(null);   // W3 slice 8
+
+  const show = (d: SupplierDocument) => {
+    setDoc(d); setDraft(structuredClone(d.draft)); setDirty(false);
+    supplierDocumentService.review(d.documentId).then(setReview).catch(() => setReview(null));
+  };
 
   useEffect(() => {
     let active = true;
@@ -67,8 +73,13 @@ export default function SupplierDocumentPage() {
   const input: React.CSSProperties = { width: '100%', padding: '6px 8px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', fontSize: '13px', boxSizing: 'border-box' };
   const label: React.CSSProperties = { display: 'block', fontSize: '12px', fontWeight: 500, marginBottom: '4px' };
   const box: React.CSSProperties = { background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '16px', marginBottom: '16px' };
-  const numberBox = (aria: string, value: number, set: (n: number) => void, step = '0.01') => (
-    <input aria-label={aria} type="number" step={step} disabled={!editable} value={value === 0 ? '' : value} onChange={e => set(num(e.target.value))} style={input} />
+  // W3 slice 8: values the reading was not sure of are shown with a red border and "to check" title.
+  const toCheck = (field: string) => draft.uncertainFields.some(f => f === field || f.startsWith(field + '.'));
+  const lineToCheck = (i: number, field: string) => draft.uncertainFields.some(f => f === `lines[${i}]` || f === `lines[${i}].${field}`);
+  const mark = (flag: boolean): React.CSSProperties => (flag ? { ...input, border: '2px solid var(--rs-danger)' } : input);
+  const numberBox = (aria: string, value: number, set: (n: number) => void, step = '0.01', flagged = false) => (
+    <input aria-label={aria} type="number" step={step} disabled={!editable} value={value === 0 ? '' : value} onChange={e => set(num(e.target.value))}
+           style={mark(flagged)} title={flagged ? 'To check against the file' : undefined} aria-invalid={flagged || undefined} />
   );
   const isPdf = doc.contentType === 'application/pdf';
 
@@ -142,11 +153,11 @@ export default function SupplierDocumentPage() {
               </div>
               <div>
                 <label htmlFor="sd-bill" style={label}>Supplier bill number</label>
-                <input id="sd-bill" maxLength={100} disabled={!editable} value={draft.billNumber ?? ''} onChange={e => change({ billNumber: e.target.value })} style={input} />
+                <input id="sd-bill" maxLength={100} disabled={!editable} value={draft.billNumber ?? ''} onChange={e => change({ billNumber: e.target.value })} style={mark(toCheck('billNumber'))} aria-invalid={toCheck('billNumber') || undefined} />
               </div>
               <div>
                 <label htmlFor="sd-date" style={label}>Bill date</label>
-                <input id="sd-date" type="date" disabled={!editable} value={draft.billDate ?? ''} onChange={e => change({ billDate: e.target.value || null })} style={input} />
+                <input id="sd-date" type="date" disabled={!editable} value={draft.billDate ?? ''} onChange={e => change({ billDate: e.target.value || null })} style={mark(toCheck('billDate'))} aria-invalid={toCheck('billDate') || undefined} />
               </div>
               <div>
                 <label htmlFor="sd-place" style={label}>Receive at</label>
@@ -164,7 +175,7 @@ export default function SupplierDocumentPage() {
               <tbody>
                 {draft.lines.map((l, i) => (
                   <tr key={i}>
-                    <td style={{ padding: '4px', minWidth: '120px' }}><input aria-label={`Bill text ${i + 1}`} maxLength={200} disabled={!editable} value={l.supplierItemText ?? ''} onChange={e => changeLine(i, { supplierItemText: e.target.value })} style={input} /></td>
+                    <td style={{ padding: '4px', minWidth: '120px' }}><input aria-label={`Bill text ${i + 1}`} maxLength={200} disabled={!editable} value={l.supplierItemText ?? ''} onChange={e => changeLine(i, { supplierItemText: e.target.value })} style={mark(lineToCheck(i, 'supplierItemText'))} /></td>
                     <td style={{ padding: '4px', minWidth: '180px' }}>
                       {l.productVariantId
                         ? <span>{l.productLabel ?? 'Chosen'} {editable && <button type="button" className="rms-button" onClick={() => changeLine(i, { productVariantId: null, productLabel: null })}>Change</button>}</span>
@@ -172,12 +183,12 @@ export default function SupplierDocumentPage() {
                           ? <VariantPicker selectedLabel="" onSelect={v => changeLine(i, { productVariantId: v.productVariantId, productLabel: variantLabel(v) })} onClear={() => undefined} />
                           : <em>Not matched</em>}
                     </td>
-                    <td style={{ padding: '4px', width: '64px' }}>{numberBox(`Quantity ${i + 1}`, l.quantity, n => changeLine(i, { quantity: n }), '1')}</td>
-                    <td style={{ padding: '4px', width: '56px' }}>{numberBox(`Free ${i + 1}`, l.freeQuantity, n => changeLine(i, { freeQuantity: n }), '1')}</td>
-                    <td style={{ padding: '4px', width: '84px' }}>{numberBox(`Cost ${i + 1}`, l.unitCost, n => changeLine(i, { unitCost: n }))}</td>
-                    <td style={{ padding: '4px', width: '72px' }}>{numberBox(`Discount ${i + 1}`, l.lineDiscountAmount, n => changeLine(i, { lineDiscountAmount: n }))}</td>
-                    <td style={{ padding: '4px', width: '60px' }}>{numberBox(`GST ${i + 1}`, l.taxRate, n => changeLine(i, { taxRate: n }))}</td>
-                    <td style={{ padding: '4px', width: '80px' }}>{numberBox(`Tax ${i + 1}`, l.taxAmount, n => changeLine(i, { taxAmount: n }))}</td>
+                    <td style={{ padding: '4px', width: '64px' }}>{numberBox(`Quantity ${i + 1}`, l.quantity, n => changeLine(i, { quantity: n }), '1', lineToCheck(i, 'quantity'))}</td>
+                    <td style={{ padding: '4px', width: '56px' }}>{numberBox(`Free ${i + 1}`, l.freeQuantity, n => changeLine(i, { freeQuantity: n }), '1', lineToCheck(i, 'freeQuantity'))}</td>
+                    <td style={{ padding: '4px', width: '84px' }}>{numberBox(`Cost ${i + 1}`, l.unitCost, n => changeLine(i, { unitCost: n }), undefined, lineToCheck(i, 'unitCost'))}</td>
+                    <td style={{ padding: '4px', width: '72px' }}>{numberBox(`Discount ${i + 1}`, l.lineDiscountAmount, n => changeLine(i, { lineDiscountAmount: n }), undefined, lineToCheck(i, 'lineDiscountAmount'))}</td>
+                    <td style={{ padding: '4px', width: '60px' }}>{numberBox(`GST ${i + 1}`, l.taxRate, n => changeLine(i, { taxRate: n }), undefined, lineToCheck(i, 'taxRate'))}</td>
+                    <td style={{ padding: '4px', width: '80px' }}>{numberBox(`Tax ${i + 1}`, l.taxAmount, n => changeLine(i, { taxAmount: n }), undefined, lineToCheck(i, 'taxAmount'))}</td>
                     <td style={{ padding: '4px' }}>{editable && <button type="button" className="rms-button" onClick={() => change({ lines: draft.lines.filter((_, j) => j !== i) })}>Remove</button>}</td>
                   </tr>
                 ))}
@@ -191,7 +202,15 @@ export default function SupplierDocumentPage() {
               <div><label style={label}>Other charges ₹</label>{numberBox('Other charges', draft.otherChargesAmount, n => change({ otherChargesAmount: n }))}</div>
               <div><label style={label}>Rounding ₹ (±1)</label>{numberBox('Rounding', draft.roundingAmount, n => change({ roundingAmount: n }))}</div>
             </div>
-            <p style={{ textAlign: 'right', fontSize: '14px' }} data-testid="sd-total">Bill total <strong>{money(draftTotal(draft))}</strong> (must match the paper)</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
+              <label htmlFor="sd-printed" style={{ ...label, margin: 0 }}>Total printed on the bill ₹</label>
+              <input id="sd-printed" type="number" step="0.01" disabled={!editable} value={draft.printedTotal ?? ''}
+                     onChange={e => change({ printedTotal: e.target.value.trim() === '' ? null : Number(e.target.value) })}
+                     style={{ ...mark(toCheck('total')), width: '120px' }} />
+            </div>
+            <p style={{ textAlign: 'right', fontSize: '14px' }} data-testid="sd-total">Bill total <strong>{money(draftTotal(draft))}</strong>
+              {draft.printedTotal != null && Math.round(draft.printedTotal * 100) !== Math.round(draftTotal(draft) * 100)
+                ? <span style={{ color: 'var(--rs-danger)' }}> – not the printed total</span> : ' (must match the paper)'}</p>
 
             {draft.uncertainFields.length > 0 && (
               <div style={{ fontSize: '12px', marginBottom: '8px' }}>
@@ -225,6 +244,11 @@ export default function SupplierDocumentPage() {
             )}
             {dirty && <p style={{ fontSize: '12px' }}>Unsaved changes. Save the draft; any approval must then be given again.</p>}
           </div>
+
+          {review && (
+            <ReviewWorkspacePanel review={review} unsavedChanges={dirty} canPick={editable && !busy}
+                                  onPick={(i, id, label) => changeLine(i, { productVariantId: id, productLabel: label })} />
+          )}
 
           {editable && (
             <div style={box}>

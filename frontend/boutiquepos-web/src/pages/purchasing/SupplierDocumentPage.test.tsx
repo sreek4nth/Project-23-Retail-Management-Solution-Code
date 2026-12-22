@@ -9,7 +9,7 @@ import type { SupplierDocument } from '../../types/supplierDocument';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const get = vi.fn(), saveDraft = vi.fn(), approve = vi.fn(), post = vi.fn(), reject = vi.fn();
+const get = vi.fn(), saveDraft = vi.fn(), approve = vi.fn(), post = vi.fn(), reject = vi.fn(), review = vi.fn();
 vi.mock('../../services/purchasing/supplierDocumentService', async (orig) => {
   const real = await orig<typeof import('../../services/purchasing/supplierDocumentService')>();
   return {
@@ -17,6 +17,7 @@ vi.mock('../../services/purchasing/supplierDocumentService', async (orig) => {
     supplierDocumentService: {
       get: (...a: unknown[]) => get(...a), saveDraft: (...a: unknown[]) => saveDraft(...a), approve: (...a: unknown[]) => approve(...a),
       post: (...a: unknown[]) => post(...a), reject: (...a: unknown[]) => reject(...a), file: () => Promise.reject(new Error('no file in test')),
+      review: (...a: unknown[]) => review(...a),
     },
   };
 });
@@ -52,7 +53,7 @@ const doc = (over: Partial<SupplierDocument> = {}): SupplierDocument => ({
 
 let root: Root;
 let box: HTMLDivElement;
-beforeEach(() => { [get, saveDraft, approve, post, reject].forEach(f => f.mockReset()); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box); });
+beforeEach(() => { [get, saveDraft, approve, post, reject, review].forEach(f => f.mockReset()); review.mockRejectedValue(new Error('no review')); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box); });
 afterEach(() => { act(() => root.unmount()); box.remove(); });
 
 async function render() {
@@ -120,6 +121,27 @@ describe('SupplierDocumentPage', () => {
     expect(box.querySelector('[data-testid="sd-unsure"]')?.textContent).toContain('1O0.00');
     expect(box.textContent).toContain('Text read from the scan (OCR)');
     expect(button('Read into draft')).toBeDefined();
+  });
+
+  it('shows the review workspace and lets the person pick a suggested item (W3 slice 8)', async () => {
+    get.mockResolvedValue(doc({ draft: { ...doc().draft, printedTotal: 1500, uncertainFields: ['lines[0].unitCost'],
+      lines: [{ ...doc().draft.lines[0], productVariantId: null, productLabel: null }] } }));
+    review.mockResolvedValue({ documentId: 'd1', draftVersion: 3, status: 'ReviewRequired', matchedLines: 0, notMatchedLines: 1, valuesToCheck: 1,
+      linesTotal: 1180, billDiscountAmount: 0, charges: 0, roundingAmount: 0, serverTotal: 1180, printedTotal: 1500, difference: 320,
+      costingPolicy: 'charges_allocation=not_set', costingStatus: 'Preview (not saved): Not allocated: costing rule not set', costingIsPreview: true, problems: [],
+      lines: [{ index: 0, supplierItemText: 'EMULSION WHITE 4LTR', match: 'NotMatched', paidQuantity: 10, freeQuantity: 0, unitCost: 100, lineDiscountAmount: 0,
+        taxAmount: 180, lineTotal: 1180, suggestions: [{ productVariantId: 'v9', label: 'Demo emulsion 4L — EMU-4L' }] }] });
+    await render();
+    const ws = box.querySelector('[data-testid="review-workspace"]')!;
+    expect(ws.querySelector('[data-testid="review-chips"]')?.textContent).toContain('1 not matched');
+    expect(ws.querySelector('[data-testid="review-totals"]')?.textContent).toContain('320.00 – does not agree');
+    expect(ws.querySelector('[data-testid="review-costing"]')?.textContent).toContain('Preview (not saved)');
+    expect((box.querySelector('input[aria-label="Cost 1"]') as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
+    expect(box.querySelector('[data-testid="sd-total"]')?.textContent).toContain('not the printed total');
+    await act(async () => { button('Use Demo emulsion 4L')!.click(); });
+    expect(box.textContent).toContain('Demo emulsion 4L — EMU-4L');
+    expect(box.textContent).toContain('You have unsaved changes');
+    expect(saveDraft).not.toHaveBeenCalled();   // picking only changes the draft on screen; the person saves it
   });
 
   it('a posted document is read-only and links to the bill', async () => {

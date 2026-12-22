@@ -62,10 +62,21 @@ export default function SupplierDocumentsPage() {
         </select>
       </div>
 
+      {/* W3 slice 8: review queue counts (all documents). "Needs review" is listed oldest first. */}
+      {list?.statusCounts && (
+        <div data-testid="sd-counts" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+          {(Object.keys(STATUS_LABEL) as SupplierDocumentStatus[]).map(st => (
+            <button key={st} type="button" className="rms-button" onClick={() => setStatus(st)}
+                    style={{ fontWeight: status === st ? 600 : 400 }}>
+              {STATUS_LABEL[st]}: {list.statusCounts?.[st] ?? 0}
+            </button>
+          ))}
+        </div>
+      )}
       {list && list.items.length === 0 && <p>No documents.</p>}
       {list && list.items.length > 0 && (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-          <thead><tr>{['Taken in', 'File', 'Bill number', 'Status', 'How read'].map(h => <th key={h} style={{ ...cell, textAlign: 'left' }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Taken in', 'File', 'Bill number', 'Status', 'How read', 'Lines', 'Not matched', 'To check'].map(h => <th key={h} style={{ ...cell, textAlign: 'left' }}>{h}</th>)}</tr></thead>
           <tbody>
             {list.items.map(d => (
               <tr key={d.documentId}>
@@ -74,6 +85,9 @@ export default function SupplierDocumentsPage() {
                 <td style={cell}>{d.billNumber || '—'}</td>
                 <td style={cell}>{STATUS_LABEL[d.status] ?? d.status}</td>
                 <td style={cell}>{d.extractionMethod === 'Manual' ? 'Typed by hand' : d.extractionMethod}</td>
+                <td style={cell}>{d.lineCount ?? '—'}</td>
+                <td style={{ ...cell, color: (d.notMatchedCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.notMatchedCount ?? '—'}</td>
+                <td style={{ ...cell, color: (d.toCheckCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.toCheckCount ?? '—'}</td>
               </tr>
             ))}
           </tbody>

@@ -1,7 +1,7 @@
 // W3 slice 5: supplier documents. Taking in, saving and approving change no stock or money.
 // Posting is fixed per document on the server, so a retry (or a second click) cannot post twice.
 import apiClient from '../../api/apiClient';
-import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentList, SupplierDocumentStatus } from '../../types/supplierDocument';
+import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentList, SupplierDocumentReview, SupplierDocumentStatus } from '../../types/supplierDocument';
 
 export const supplierDocumentService = {
   list: async (status?: SupplierDocumentStatus, page = 1): Promise<SupplierDocumentList> =>
@@ -14,6 +14,9 @@ export const supplierDocumentService = {
   },
 
   get: async (id: string): Promise<SupplierDocument> => (await apiClient.get<SupplierDocument>(`/supplier-documents/${id}`)).data,
+
+  // W3 slice 8: review workspace figures for the saved draft (changes nothing).
+  review: async (id: string): Promise<SupplierDocumentReview> => (await apiClient.get<SupplierDocumentReview>(`/supplier-documents/${id}/review`)).data,
 
   file: async (id: string): Promise<Blob> => (await apiClient.get<Blob>(`/supplier-documents/${id}/file`, { responseType: 'blob' })).data,
 

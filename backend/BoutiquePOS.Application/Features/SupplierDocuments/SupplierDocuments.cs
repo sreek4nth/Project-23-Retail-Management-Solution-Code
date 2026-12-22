@@ -65,6 +65,8 @@ public class SupplierDocumentDraft
     public decimal FreightAmount { get; set; }
     public decimal OtherChargesAmount { get; set; }
     public decimal RoundingAmount { get; set; }
+    /// <summary>W3 slice 8: the total printed on the supplier's bill (read or typed); must agree with the server total.</summary>
+    public decimal? PrintedTotal { get; set; }
     public string? Remarks { get; set; }
     public List<SupplierDocumentDraftLine> Lines { get; set; } = new();
     /// <summary>Fields the reading step was not sure about (for example "lines[2].unitCost"); shown to the reviewer.</summary>
@@ -182,6 +184,11 @@ internal static class SupplierDocumentRules
             DurationMs = durationMs, DraftVersion = doc.DraftVersion, UserId = userId, OccurredAt = NextLogTime(),
         });
 
+    /// <summary>Bill total of a draft, as the server works it out (the same parts as a posted bill).</summary>
+    public static decimal DraftTotal(SupplierDocumentDraft d) =>
+        d.Lines.Sum(l => Math.Round(l.Quantity * l.UnitCost, 2, MidpointRounding.AwayFromZero) - l.LineDiscountAmount + l.TaxAmount)
+        - d.BillDiscountAmount + d.FreightAmount + d.OtherChargesAmount + d.RoundingAmount;
+
     /// <summary>What must be fixed before the draft can be approved (empty = ready).</summary>
     public static async Task<List<string>> ProblemsAsync(IAppDbContext db, Guid tenantId, SupplierDocumentDraft d, CancellationToken ct)
     {
@@ -202,6 +209,8 @@ internal static class SupplierDocumentRules
         }
         var variantIds = d.Lines.Where(l => l.ProductVariantId.HasValue).Select(l => l.ProductVariantId!.Value).ToList();
         if (variantIds.Count != variantIds.Distinct().Count()) problems.Add("An item is on the draft more than once.");
+        if (d.PrintedTotal is decimal printed && printed != DraftTotal(d))
+            problems.Add($"The bill total printed ({printed:0.00}) is not the total of the draft ({DraftTotal(d):0.00}). Correct the lines or the printed total.");
         if (d.UncertainFields.Count > 0) problems.Add($"Check the uncertain fields first ({string.Join(", ", d.UncertainFields.Take(5))}).");
         if (d.SupplierId is Guid sid && !string.IsNullOrWhiteSpace(d.BillNumber))
         {
@@ -361,11 +370,17 @@ public class SupplierDocumentListItem
     public int DraftVersion { get; set; }
     public string? BillNumber { get; set; }
     public DateTime CreatedAt { get; set; }
+    // W3 slice 8: review queue figures from the saved draft
+    public int LineCount { get; set; }
+    public int NotMatchedCount { get; set; }
+    public int ToCheckCount { get; set; }
 }
 
 public class ListSupplierDocuments_Response
 {
     public List<SupplierDocumentListItem> Items { get; set; } = new();
+    /// <summary>W3 slice 8: how many documents are in each status (all, not only this page).</summary>
+    public Dictionary<string, int> StatusCounts { get; set; } = new();
     public int TotalCount { get; set; }
     public int Page { get; set; }
     public int PageSize { get; set; }
@@ -384,16 +399,26 @@ public class ListSupplierDocuments_Handler : IRequestHandler<ListSupplierDocumen
         var query = _db.SupplierDocuments.AsNoTracking().Where(d => d.TenantId == _tenant.TenantId);
         if (q.Status is SupplierDocumentStatus status) query = query.Where(d => d.Status == status);
         var total = await query.CountAsync(ct);
-        var rows = await query.OrderByDescending(d => d.CreatedAt).Skip((page - 1) * size).Take(size)
+        // W3 slice 8: the review queue ("Needs review") is worked oldest first; other lists newest first.
+        var ordered = q.Status == SupplierDocumentStatus.ReviewRequired ? query.OrderBy(d => d.CreatedAt) : query.OrderByDescending(d => d.CreatedAt);
+        var rows = await ordered.Skip((page - 1) * size).Take(size)
             .Select(d => new { d.Id, d.FileName, d.Status, d.ExtractionMethod, d.DraftVersion, d.DraftJson, d.CreatedAt })
             .ToListAsync(ct);
         return Result<ListSupplierDocuments_Response>.Success(new ListSupplierDocuments_Response
         {
-            Items = rows.Select(r => new SupplierDocumentListItem
+            Items = rows.Select(r =>
             {
-                DocumentId = r.Id, FileName = r.FileName, Status = r.Status.ToString(), ExtractionMethod = r.ExtractionMethod,
-                DraftVersion = r.DraftVersion, BillNumber = SupplierDocumentRules.ReadDraft(r.DraftJson).BillNumber, CreatedAt = r.CreatedAt,
+                var d = SupplierDocumentRules.ReadDraft(r.DraftJson);
+                return new SupplierDocumentListItem
+                {
+                    DocumentId = r.Id, FileName = r.FileName, Status = r.Status.ToString(), ExtractionMethod = r.ExtractionMethod,
+                    DraftVersion = r.DraftVersion, BillNumber = d.BillNumber, CreatedAt = r.CreatedAt,
+                    LineCount = d.Lines.Count, NotMatchedCount = d.Lines.Count(l => l.ProductVariantId is null), ToCheckCount = d.UncertainFields.Count,
+                };
             }).ToList(),
+            StatusCounts = (await _db.SupplierDocuments.AsNoTracking().Where(x => x.TenantId == _tenant.TenantId)
+                    .GroupBy(x => x.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct))
+                .ToDictionary(x => x.Key.ToString(), x => x.Count),
             TotalCount = total, Page = page, PageSize = size,
         });
     }
@@ -448,7 +473,7 @@ public class SaveSupplierDocumentDraft_Handler : IRequestHandler<SaveSupplierDoc
             || d.UncertainFields.Count > 200 || d.UncertainFields.Any(f => f.Length > 100))
             return Fail("A text field is too long.", SupplierDocumentErrors.Invalid);
         if (d.Lines.Any(l => l.Quantity < 0 || l.FreeQuantity < 0 || l.UnitCost < 0m || l.LineDiscountAmount < 0m || l.TaxRate < 0m || l.TaxRate > 100m || l.TaxAmount < 0m)
-            || d.BillDiscountAmount < 0m || d.FreightAmount < 0m || d.OtherChargesAmount < 0m || d.RoundingAmount < -1m || d.RoundingAmount > 1m)
+            || d.BillDiscountAmount < 0m || d.FreightAmount < 0m || d.OtherChargesAmount < 0m || d.RoundingAmount < -1m || d.RoundingAmount > 1m || d.PrintedTotal < 0m)
             return Fail("Amounts and quantities cannot be below zero (rounding between -1.00 and 1.00).", SupplierDocumentErrors.Invalid);
         if (d.ReceivingKind.HasValue != d.ReceivingLocationId.HasValue)
             return Fail("Choose both the kind and the place receiving the goods, or neither.", SupplierDocumentErrors.Invalid);
