@@ -160,10 +160,8 @@ public class W4_EntityBooks_Tests
         var options = Options();
         var s = await SeedAsync(options, "w4-books-pay");
         await using var db = new BoutiqueDbContext(options, s.Tenant);
-        db.SupplierLedgers.AddRange(
-            new SupplierLedger { TenantId = s.Tenant.TenantId, SupplierId = s.SupplierId, MovementType = SupplierLedgerMovementType.BillPosted, ReferenceId = Guid.NewGuid(), AmountDelta = 1000m, Reason = "Synthetic bill A", ShopId = s.ShopA, CreatedByUserId = s.Owner.UserId },
-            new SupplierLedger { TenantId = s.Tenant.TenantId, SupplierId = s.SupplierId, MovementType = SupplierLedgerMovementType.BillPosted, ReferenceId = Guid.NewGuid(), AmountDelta = 600m, Reason = "Synthetic bill B", ShopId = s.ShopB, CreatedByUserId = s.Owner.UserId });
-        await db.SaveChangesAsync();
+        await W4_TestPayables.PostedBillAsync(db, s.Tenant.TenantId, s.SupplierId, 1000m, s.Owner.UserId, s.ShopA, "SYN-A-1");
+        await W4_TestPayables.PostedBillAsync(db, s.Tenant.TenantId, s.SupplierId, 600m, s.Owner.UserId, s.ShopB, "SYN-B-1");
         db.ChangeTracker.Clear();
 
         var paid = await new RecordSupplierPayment_Handler(db, s.Tenant, s.Owner).Handle(new RecordSupplierPayment_Command

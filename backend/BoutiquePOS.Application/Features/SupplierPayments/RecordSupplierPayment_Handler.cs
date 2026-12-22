@@ -100,6 +100,58 @@ public class RecordSupplierPayment_Handler
                 return Result<RecordSupplierPayment_Response>.Failure(bookError, "shop_not_allowed");
             }
 
+            // W4 slice 3 (G-19): payments to one supplier are made one at a time; a payment may not be more than
+            // is still open on that supplier's bills in these books, and it is put against bills.
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $@"SELECT 1 FROM ""Suppliers"" WHERE ""Id"" = {request.SupplierId} AND ""TenantId"" = {tenantId} FOR UPDATE", cancellationToken);
+            var openBills = (await SupplierBillsOpen.ComputeAsync(_db, tenantId, request.SupplierId, book.LegalEntityId, cancellationToken))
+                .Where(b => b.Open > 0m).ToList();
+            var owed = openBills.Sum(b => b.Open);
+            string? refusal = null;
+            var refusalCode = SupplierPaymentErrors.BadAllocation;
+            if (request.Amount > owed)
+            {
+                refusal = owed <= 0m
+                    ? "Nothing is owed to this supplier in these books. A payment in advance needs a decision (DEC-07b)."
+                    : $"{request.Amount:0.00} is more than the {owed:0.00} owed to this supplier in these books. A payment in advance needs a decision (DEC-07b).";
+                refusalCode = SupplierPaymentErrors.Overpayment;
+            }
+            var plan = new List<(Guid BillId, decimal Amount)>();
+            var chosen = request.Allocations ?? new List<SupplierAllocationInput>();
+            if (refusal is null && chosen.Count > 0)
+            {
+                if (chosen.Select(x => x.SupplierBillId).Distinct().Count() != chosen.Count) refusal = "The same bill is chosen twice.";
+                foreach (var pick in chosen)
+                {
+                    if (refusal is not null) break;
+                    var bill = openBills.FirstOrDefault(b => b.SupplierBillId == pick.SupplierBillId);
+                    if (pick.Amount <= 0m) refusal = "Each amount paid against a bill must be more than zero.";
+                    else if (bill is null) refusal = "A chosen bill is not an open bill of this supplier in these books.";
+                    else if (pick.Amount > bill.Open) { refusal = $"{pick.Amount:0.00} is more than the {bill.Open:0.00} still open on bill {bill.BillNumber}."; refusalCode = SupplierPaymentErrors.OverAllocation; }
+                    else plan.Add((bill.SupplierBillId, pick.Amount));
+                }
+                if (refusal is null && chosen.Sum(x => x.Amount) > request.Amount)
+                {
+                    refusal = $"The amounts on bills ({chosen.Sum(x => x.Amount):0.00}) are more than the payment ({request.Amount:0.00}).";
+                    refusalCode = SupplierPaymentErrors.OverAllocation;
+                }
+            }
+            if (refusal is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                return Result<RecordSupplierPayment_Response>.Failure(refusal, refusalCode);
+            }
+            var left = request.Amount - plan.Sum(p => p.Amount);
+            foreach (var bill in openBills)
+            {
+                if (left <= 0m) break;
+                var room = bill.Open - plan.Where(p => p.BillId == bill.SupplierBillId).Sum(p => p.Amount);
+                if (room <= 0m) continue;
+                var take = Math.Min(left, room);
+                plan.Add((bill.SupplierBillId, take));
+                left -= take;
+            }
+
             var payment = new SupplierPayment
             {
                 TenantId = tenantId,
@@ -117,6 +169,9 @@ public class RecordSupplierPayment_Handler
                 CreatedAt = DateTime.UtcNow,
             };
             _db.SupplierPayments.Add(payment);
+            foreach (var (billId, amount) in plan.GroupBy(x => x.BillId).Select(g => (g.Key, g.Sum(x => x.Amount))))
+                _db.SupplierPaymentAllocations.Add(new SupplierPaymentAllocation
+                    { TenantId = tenantId, SupplierPaymentId = payment.Id, SupplierBillId = billId, Amount = amount, CreatedAt = DateTime.UtcNow });
 
             // Balance = existing sum + this payment (negative delta reduces payable).
             var existingBalance = await _db.SupplierLedgers
@@ -145,6 +200,7 @@ public class RecordSupplierPayment_Handler
                 SupplierPaymentId = payment.Id,
                 Amount = payment.Amount,
                 SupplierBalanceAfter = newBalance,
+                Allocations = plan.GroupBy(x => x.BillId).Select(g => new SupplierAllocationInput { SupplierBillId = g.Key, Amount = g.Sum(x => x.Amount) }).ToList(),
             };
 
             // Store the replayable response in the claimed row before the commit, so a
@@ -184,6 +240,9 @@ public class RecordSupplierPayment_Handler
         sb.Append("ref=").Append(Q(r.Reference?.Trim())).Append('|');
         sb.Append("rem=").Append(Q(r.Remarks?.Trim())).Append('|');
         if (r.ShopId is Guid shop) sb.Append("shop=").Append(shop.ToString("D")).Append('|');   // W4 slice 1 (absent = as before)
+        if (r.Allocations is { Count: > 0 } picks)   // W4 slice 3
+            foreach (var a in picks.OrderBy(a => a.SupplierBillId))
+                sb.Append("bill=").Append(a.SupplierBillId.ToString("D")).Append(':').Append(a.Amount.ToString("0.############", CultureInfo.InvariantCulture)).Append('|');
         // Column is varchar(64): store the SHA-256 hex, as ProcessExchange_Handler does.
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }

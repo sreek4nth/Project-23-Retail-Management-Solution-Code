@@ -4398,6 +4398,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReversedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ShiftId")
                         .HasColumnType("uuid");
 
@@ -4426,6 +4436,47 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasIndex("TenantId", "SupplierId", "PaymentDate");
 
                     b.ToTable("supplier_payments", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Purchasing.SupplierPaymentAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SupplierBillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SupplierPaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupplierBillId");
+
+                    b.HasIndex("SupplierPaymentId");
+
+                    b.HasIndex("TenantId", "SupplierBillId");
+
+                    b.HasIndex("TenantId", "SupplierPaymentId");
+
+                    b.ToTable("supplier_payment_allocations", (string)null);
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Returns.ExchangeTransaction", b =>
@@ -6264,6 +6315,21 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Purchasing.SupplierPaymentAllocation", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Purchasing.SupplierBill", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierBillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Purchasing.SupplierPayment", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Returns.ExchangeTransaction", b =>

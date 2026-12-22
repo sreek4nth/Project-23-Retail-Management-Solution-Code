@@ -52,6 +52,8 @@ public class RecordSupplierPayment_Tests
         };
         db.Suppliers.Add(supplier);
         await db.SaveChangesAsync();
+        // W4 slice 3 (G-19): a supplier can only be paid what is owed, so each test starts with a posted bill of 1000.
+        await W4_TestPayables.PostedBillAsync(db, tenantId, supplier.Id, 1000m, Guid.NewGuid());
         return supplier.Id;
     }
 
@@ -87,12 +89,11 @@ public class RecordSupplierPayment_Tests
 
         Assert.True(result.IsSuccess, result.Error);
         Assert.Equal(100m, result.Data!.Amount);
-        Assert.Equal(-100m, result.Data.SupplierBalanceAfter);
+        Assert.Equal(900m, result.Data.SupplierBalanceAfter);   // W4 slice 3: bill 1000 - payment 100
 
         var ledger = await db.SupplierLedgers.IgnoreQueryFilters()
-            .Where(l => l.TenantId == tenantId).ToListAsync();
+            .Where(l => l.TenantId == tenantId && l.MovementType == SupplierLedgerMovementType.PaymentPosted).ToListAsync();
         Assert.Single(ledger);
-        Assert.Equal(SupplierLedgerMovementType.PaymentPosted, ledger[0].MovementType);
         Assert.Equal(-100m, ledger[0].AmountDelta);
 
         await tx.RollbackAsync();
@@ -125,12 +126,12 @@ public class RecordSupplierPayment_Tests
         });
 
         Assert.True(second.IsSuccess, second.Error);
-        Assert.Equal(-150m, second.Data!.SupplierBalanceAfter);
+        Assert.Equal(850m, second.Data!.SupplierBalanceAfter);   // W4 slice 3: bill 1000 - 150
 
         var sum = await db.SupplierLedgers.IgnoreQueryFilters()
             .Where(l => l.TenantId == tenantId && l.SupplierId == supplierId)
             .SumAsync(l => l.AmountDelta);
-        Assert.Equal(-150m, sum);
+        Assert.Equal(850m, sum);
 
         await tx.RollbackAsync();
     }
@@ -226,9 +227,9 @@ public class RecordSupplierPayment_Tests
         Assert.Equal(1, await db.SupplierPayments.IgnoreQueryFilters()
             .CountAsync(p => p.TenantId == tenantId));
         Assert.Equal(1, await db.SupplierLedgers.IgnoreQueryFilters()
-            .CountAsync(l => l.TenantId == tenantId));
-        Assert.Equal(-7m, await db.SupplierLedgers.IgnoreQueryFilters()
-            .Where(l => l.TenantId == tenantId).SumAsync(l => l.AmountDelta));
+            .CountAsync(l => l.TenantId == tenantId && l.MovementType == SupplierLedgerMovementType.PaymentPosted));
+        Assert.Equal(993m, await db.SupplierLedgers.IgnoreQueryFilters()
+            .Where(l => l.TenantId == tenantId).SumAsync(l => l.AmountDelta));   // W4 slice 3: bill 1000 - 7
 
         await tx.RollbackAsync();
     }
@@ -288,7 +289,7 @@ public class RecordSupplierPayment_Tests
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Payment amount must be greater than zero.", result.Error);
-        Assert.False(await db.SupplierLedgers.IgnoreQueryFilters().AnyAsync(l => l.TenantId == tenantId));
+        Assert.False(await db.SupplierLedgers.IgnoreQueryFilters().AnyAsync(l => l.TenantId == tenantId && l.MovementType == SupplierLedgerMovementType.PaymentPosted));
         await tx.RollbackAsync();
     }
 }
