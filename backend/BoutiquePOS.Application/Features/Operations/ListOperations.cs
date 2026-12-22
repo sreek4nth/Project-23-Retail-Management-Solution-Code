@@ -40,6 +40,7 @@ public static class OperationStatusText
         OperationJournal.DirectPurchase => "Direct purchase",
         OperationJournal.CashDiscount => "Supplier cash discount",
         OperationJournal.CashDiscountReversal => "Cash discount reversal",
+        OperationJournal.SupplierDocumentPost => "Supplier document posted",
         _ => operationType,
     };
 
@@ -312,6 +313,10 @@ public class ListOperations_Handler : IRequestHandler<ListOperations_Query, Resu
                 case OperationJournal.CashDiscountReversal:
                     item.Reference = $"Cash discount {(Num("Amount") is decimal cd ? cd.ToString("0.00") : "")} on bill {Str("BillNumber")} ({Str("Status")})";
                     item.RecordKind = "supplierBill"; item.RecordId = Id("SupplierBillId");
+                    break;
+                case OperationJournal.SupplierDocumentPost:
+                    item.Reference = $"Supplier document {Str("FileName")} ({Str("Status")})";
+                    item.RecordKind = "supplierDocument"; item.RecordId = Id("DocumentId");
                     break;
                 case OperationJournal.SupplierPayment:
                     item.Reference = Num("Amount") is decimal amount ? $"Supplier payment {amount:0.00}" : "Supplier payment";

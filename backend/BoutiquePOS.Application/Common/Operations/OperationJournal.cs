@@ -22,6 +22,7 @@ public static class OperationJournal
     public const string DirectPurchase = "DirectPurchase"; // W3 slice 2
     public const string CashDiscount = "SupplierCashDiscount";                 // W3 slice 4
     public const string CashDiscountReversal = "SupplierCashDiscountReversal"; // W3 slice 4
+    public const string SupplierDocumentPost = "SupplierDocumentPost";         // W3 slice 5 (journal only)
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;

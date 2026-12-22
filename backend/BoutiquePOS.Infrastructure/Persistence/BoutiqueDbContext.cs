@@ -169,6 +169,10 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<PlaceMinimumStock> PlaceMinimumStocks => Set<PlaceMinimumStock>();
     // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
     public DbSet<SupplierCashDiscount> SupplierCashDiscounts => Set<SupplierCashDiscount>();
+    // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent> SupplierDocumentEvents => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -321,6 +325,10 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new PurchaseReturnLineItemConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierLedgerConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierCashDiscountConfiguration());   // W3 slice 4
+        // W3 slice 5: supplier documents
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentEventConfiguration());
 
         // C4 Phase D: Customer credit, store credit, collections
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerLedgerConfiguration());
