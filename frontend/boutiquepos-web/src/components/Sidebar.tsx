@@ -191,6 +191,10 @@ export default function Sidebar() {
             <NavLink to="/purchases/direct" style={({ isActive }) => getLinkStyle(isActive)}>
               🛒 Direct purchase
             </NavLink>
+            {/* W3 slice 5: supplier bills taken in as files, checked by a person */}
+            <NavLink to="/supplier-documents" style={({ isActive }) => getLinkStyle(isActive)}>
+              📄 Supplier documents
+            </NavLink>
           </>
         )}
 

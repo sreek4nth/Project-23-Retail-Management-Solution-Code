@@ -104,6 +104,11 @@ public sealed class SettingRegistry : ISettingRegistry
         new SettingDefinition("purchase.gst_in_cost", SettingType.Choice, "not_set", GroupOnly,
             "GST on purchases: recoverable (left out of stock cost) or not recoverable (added to cost) (DEC-04d).",
             Options: new[] { "not_set", "recoverable", "not_recoverable" }),
+        // W3 slice 5 (DOC-11): limits for supplier documents taken in for review.
+        new SettingDefinition("documents.max_file_mb", SettingType.Integer, "5", GroupOnly,
+            "Largest supplier document that can be taken in (MB).", Min: 1, Max: 20),
+        new SettingDefinition("documents.max_pages", SettingType.Integer, "10", GroupOnly,
+            "Most pages in a supplier PDF that can be taken in.", Min: 1, Max: 50),
         new SettingDefinition("purchase.allocation_remainder", SettingType.Choice, "not_set", GroupOnly,
             "Paise left over after sharing, and the bill rounding: added to the largest line or kept separate (DEC-04e).",
             Options: new[] { "not_set", "largest_line", "separate" }),

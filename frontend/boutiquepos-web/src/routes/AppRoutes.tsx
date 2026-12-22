@@ -88,6 +88,8 @@ import PurchaseOrderDetailPage         from '../pages/purchaseOrders/PurchaseOrd
 import PurchaseOrderReconciliationPage from '../pages/purchaseOrders/PurchaseOrderReconciliationPage';
 import GoodsReceiptFormPage            from '../pages/purchaseOrders/GoodsReceiptFormPage';
 import DirectPurchasePage              from '../pages/purchasing/DirectPurchasePage';   // W3 slice 2
+import SupplierDocumentsPage           from '../pages/purchasing/SupplierDocumentsPage'; // W3 slice 5
+import SupplierDocumentPage            from '../pages/purchasing/SupplierDocumentPage';  // W3 slice 5
 import GoodsReceiptDetailPage          from '../pages/purchaseOrders/GoodsReceiptDetailPage';
 import PostSupplierBillPage            from '../pages/suppliers/PostSupplierBillPage';
 import SupplierBillCostingPage         from '../pages/suppliers/SupplierBillCostingPage';   // W3 slice 3
@@ -209,6 +211,8 @@ export default function AppRoutes() {
           <Route path="/purchase-orders/:purchaseOrderId/edit"         element={<PurchaseOrderFormPage />} />
           <Route path="/purchase-orders/:purchaseOrderId/receive"      element={<GoodsReceiptFormPage />} />
           <Route path="/purchases/direct"                              element={<DirectPurchasePage />} />
+          <Route path="/supplier-documents"                            element={<SupplierDocumentsPage />} />
+          <Route path="/supplier-documents/:documentId"                element={<SupplierDocumentPage />} />
           <Route path="/purchase-orders/:purchaseOrderId/reconciliation" element={<PurchaseOrderReconciliationPage />} />
           <Route path="/goods-receipts/:goodsReceiptId"                element={<GoodsReceiptDetailPage />} />
           <Route path="/goods-receipts/:goodsReceiptId/post-supplier-bill" element={<PostSupplierBillPage />} />

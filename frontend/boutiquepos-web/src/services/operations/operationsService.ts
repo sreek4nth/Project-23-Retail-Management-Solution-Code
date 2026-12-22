@@ -40,5 +40,6 @@ export function recordLink(kind?: string | null, id?: string | null): string | n
   if (kind === 'return') return `/returns/${id}`;
   if (kind === 'goodsReceipt') return `/goods-receipts/${id}`;
   if (kind === 'supplierBill') return `/supplier-bills/${id}/costing`;
+  if (kind === 'supplierDocument') return `/supplier-documents/${id}`;   // W3 slice 5
   return null;
 }
