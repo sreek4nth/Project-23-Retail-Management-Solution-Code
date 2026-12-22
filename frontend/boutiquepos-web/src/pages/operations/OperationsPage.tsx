@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { getApiError } from '../../api/apiError';
 import { dayRange, operationsService, OPERATION_TYPES, recordLink } from '../../services/operations/operationsService';
 import type { OperationItem, OperationStatus } from '../../types/operations';
+import { ScrollBox } from '../../components/common/StateNotices';
 
 const STATUS_COLOR: Record<OperationStatus, string> = {
   Posted: 'var(--rs-success, #15803d)',
@@ -92,7 +93,8 @@ export default function OperationsPage() {
       {error && <div role="alert" style={{ color: 'var(--rs-danger)', marginBottom: '12px' }}>{error}</div>}
       {loading ? <p>Loading…</p> : items.length === 0 ? <p>No operations found.</p> : (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          {/* W4 slice 9a (F-07): on a narrow screen the table scrolls sideways instead of being cut off. */}
+          <ScrollBox><table className="rms-data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ textAlign: 'left' }}>
                 <th>Time</th><th>Type</th><th>Status</th><th>Result</th><th>By / where</th><th>Trace</th>
@@ -128,7 +130,7 @@ export default function OperationsPage() {
                 );
               })}
             </tbody>
-          </table>
+          </table></ScrollBox>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '12px' }}>
             <button type="button" className="rms-button" disabled={page <= 1} onClick={() => void load(page - 1)}>Previous</button>
             <span>Page {page} of {Math.max(1, Math.ceil(total / pageSize))} · {total} operations</span>

@@ -112,7 +112,7 @@ public static class TenderBook
         }).Concat(collections.Select(x => new TenderItem
         {
             SourceType = TenderSources.Collection, SourceId = x.Id, At = x.CollectedAt, PaymentMode = x.PaymentMode.ToString(),
-            Amount = x.Amount, Reference = x.ReferenceNumber, Cancelled = x.ReversedAt != null, Document = "Old due from " + x.Name,
+            Amount = x.Amount, Reference = x.ReferenceNumber, Cancelled = x.ReversedAt != null, Document = "Customer due from " + x.Name,
         })).OrderBy(i => i.At).ToList();
 
         var ids = items.Select(i => i.SourceId).ToList();

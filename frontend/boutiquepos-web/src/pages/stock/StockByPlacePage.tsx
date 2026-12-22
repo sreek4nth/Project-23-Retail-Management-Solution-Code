@@ -9,7 +9,9 @@ const qty = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 3 
 export default function StockByPlacePage() {
   const [places, setPlaces] = useState<StockPlace[]>([]);
   const [selected, setSelected] = useState('');
-  const [search, setSearch] = useState('');
+  // W4 slice 9a (F-06): a link (from the exception list) may name the place and the item.
+  const [linked] = useState(() => new URLSearchParams(window.location.search));
+  const [search, setSearch] = useState(linked.get('q') ?? '');
   const [data, setData] = useState<StockAtPlace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,10 +35,11 @@ export default function StockByPlacePage() {
     stockPlacesService.places()
       .then(({ data: list }) => {
         setPlaces(list);
-        const first = list.find((p) => p.isDefault) ?? list[0];
+        const wanted = list.find((p) => placeValue(p) === linked.get('place'));
+        const first = wanted ?? list.find((p) => p.isDefault) ?? list[0];
         if (first) {
           setSelected(placeValue(first));
-          void load(placeValue(first), 1, '');
+          void load(placeValue(first), 1, wanted ? (linked.get('q') ?? '') : '');
         }
       })
       .catch((err) => setError(getApiError(err, 'Could not load shops and godowns.').message));
@@ -91,6 +94,11 @@ export default function StockByPlacePage() {
               ))}
             </tbody>
           </table>
+          {data.items.length === 0 && (
+            <p data-testid="place-empty" style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
+              No items found{search.trim() ? ` for "${search.trim()}"` : ''} at this place. Check the name or SKU.
+            </p>
+          )}
           {data.items.some((r) => r.quantityHere < 0) && (
             <p style={{ fontSize: '12px', color: 'var(--rs-danger)' }}>
               Red: more was sold here than was moved here. Move stock to this shop with a stock transfer.

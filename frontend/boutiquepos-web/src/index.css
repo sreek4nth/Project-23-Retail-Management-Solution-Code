@@ -333,3 +333,8 @@ code {
   gap: 8px;
   margin-top: 12px;
 }
+/* W4 slice 9a (manual check F-07): data tables keep readable columns and scroll sideways on a narrow
+   screen (inside ScrollBox) instead of squeezing every column; cells get space between them. */
+.rms-data-table { min-width: 640px; }
+.rms-data-table th, .rms-data-table td { padding: 4px 12px 4px 0; vertical-align: top; }
+.rms-data-table th:last-child, .rms-data-table td:last-child { padding-right: 0; }

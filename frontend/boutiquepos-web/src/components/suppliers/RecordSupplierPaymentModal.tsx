@@ -225,7 +225,7 @@ export default function RecordSupplierPaymentModal({
             Owed in these books: <strong>₹{owed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
           </p>
         )}
-        <OpenDuesPicker dues={bills} noun={{ one: 'bill', many: 'bills' }} mode={billMode} picks={picks} onMode={setBillMode} onPicks={setPicks} />
+        <OpenDuesPicker dues={bills} noun={{ one: 'bill', many: 'bills' }} mode={billMode} picks={picks} onMode={setBillMode} onPicks={setPicks} received={amountValid ? parsedAmount : undefined} />
 
         <div>
           <label style={labelStyle}>Remarks (optional)</label>

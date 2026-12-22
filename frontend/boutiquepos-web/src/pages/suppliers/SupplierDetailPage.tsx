@@ -395,7 +395,7 @@ export default function SupplierDetailPage() {
       )}
 
       {/* W4 slice 3: payments with the bills they paid; reverse a non-cash payment once. */}
-      {supplierId && isOwnerOrManager && <SupplierPaymentsPanel supplierId={supplierId} reloadKey={lastPaymentResult?.supplierPaymentId ?? ''} />}
+      {supplierId && isOwnerOrManager && <SupplierPaymentsPanel supplierId={supplierId} reloadKey={lastPaymentResult?.supplierPaymentId ?? ''} onReversed={() => setLastPaymentResult(null)} />}
 
       {/* ── Record Payment Modal ── */}
       {showPayment && (

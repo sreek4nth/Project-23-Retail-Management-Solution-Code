@@ -72,4 +72,14 @@ describe('CollectCustomerPaymentModal dues (W4 slice 2)', () => {
     expect(recordCollection).toHaveBeenCalledTimes(1);
     expect(recordCollection.mock.calls[0][0].allocations).toEqual([{ customerLedgerId: 'd-new', amount: 300 }]);
   });
+
+  it('starts a ticked due at the money received when that is less than what is open (W4 slice 9a, F-02)', async () => {
+    await render();
+    await act(async () => { setValue(box.querySelector('[data-testid="collection-amount-input"]') as HTMLInputElement, '100'); });
+    await act(async () => { radio('Choose dues').click(); });
+    await act(async () => { (box.querySelector('input[aria-label="Pay INV/26-27/0009"]') as HTMLInputElement).click(); });
+    expect((box.querySelector('input[aria-label="Amount for INV/26-27/0009"]') as HTMLInputElement).value).toBe('100.00');
+    await submit();
+    expect(recordCollection.mock.calls[0][0].allocations).toEqual([{ customerLedgerId: 'd-new', amount: 100 }]);
+  });
 });

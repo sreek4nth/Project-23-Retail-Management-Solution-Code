@@ -12,7 +12,8 @@ import type { DayBookLine, DayBookReport, ExpenseMode } from '../../types/dayboo
 import { getApiError } from '../../api/apiError';
 import TenderChecksPanel from '../../components/daybook/TenderChecksPanel';
 
-const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// W4 slice 9a (F-08): a minus goes before the rupee sign (−₹10.00, not ₹-10.00).
+const inr = (n: number) => (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const time = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
 // The business day before the usual 04:00 cutoff is still yesterday; the server decides the real day.
@@ -48,8 +49,10 @@ function Lines({ lines, testId }: { lines: DayBookLine[]; testId: string }) {
 export default function DayBookPage() {
   const { scope, currentShop } = useShop();
   const shops = scope?.shops ?? [];
-  const [shopId, setShopId] = useState<string>(currentShop?.shopId ?? '');
-  const [date, setDate] = useState(businessToday());
+  // W4 slice 9a (F-06): a link (from the exception list) may name the shop and the business day.
+  const [linked] = useState(() => new URLSearchParams(window.location.search));
+  const [shopId, setShopId] = useState<string>(linked.get('shopId') ?? currentShop?.shopId ?? '');
+  const [date, setDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(linked.get('date') ?? '') ? linked.get('date')! : businessToday()));
   const [book, setBook] = useState<DayBookReport | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -113,7 +116,7 @@ export default function DayBookPage() {
 
   return (
     <div style={{ padding: '32px', maxWidth: '860px' }}>
-      <style>{'@media print { nav, aside, .no-print { display: none !important; } body { background: #fff; } }'}</style>
+      <style>{'@media print { nav, aside, header.rms-topbar, .no-print { display: none !important; } body { background: #fff; } }'}</style>
       <h2 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0' }}>DayBook</h2>
       <p className="no-print" style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
         One shop, one business day. Drawer cash, non-cash and credit are kept apart. A variance is shown as it is.
@@ -175,7 +178,7 @@ export default function DayBookPage() {
           {book.shifts.length > 0 && (
             <div style={box}>
               <h3 style={h3}>Shifts</h3>
-              <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+              <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
                 <thead><tr style={{ textAlign: 'left' }}><th>Cashier</th><th>Status</th><th>Float</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Reason</th><th>Notes and coins</th></tr></thead>
                 <tbody>
                   {book.shifts.map(s => (
@@ -200,7 +203,7 @@ export default function DayBookPage() {
           <div style={box}>
             <h3 style={h3}>Expenses</h3>
             {book.expenses.length === 0 ? <p style={{ fontSize: '13px' }}>No expenses.</p> : (
-              <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }} data-testid="daybook-expenses">
+              <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }} data-testid="daybook-expenses">
                 <thead><tr style={{ textAlign: 'left' }}><th>Time</th><th>Category</th><th>Description</th><th>Paid by</th><th style={{ textAlign: 'right' }}>Amount</th><th>Recorded by</th></tr></thead>
                 <tbody>
                   {book.expenses.map(x => (

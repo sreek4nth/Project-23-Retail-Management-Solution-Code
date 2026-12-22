@@ -7,7 +7,10 @@ import apiClient from '../../api/apiClient';
 import { getApiError } from '../../api/apiError';
 import { useShop } from '../../shop/ShopContext';
 
-export interface ExceptionItem { kind: string; shop: string; reference: string; detail: string; amount: number | null; at: string; link: string }
+export interface ExceptionItem { kind: string; shop: string; reference: string; detail: string; amount: number | null; at: string; businessDate?: string; link: string }
+
+// W4 slice 9a (F-06): the shop's business day (it changes at 04:00, not midnight), as dd/mm/yyyy.
+const day = (i: ExceptionItem) => i.businessDate ? i.businessDate.split('-').reverse().join('/') : new Date(i.at).toLocaleDateString('en-IN');
 
 export const exceptionsService = {
   list: async (shopId?: string): Promise<ExceptionItem[]> =>
@@ -58,12 +61,12 @@ export default function ExceptionListPage() {
       {items && items.length > 0 && (
         <>
           <p style={{ fontSize: '13px' }} data-testid="exception-counts">{kinds.map(k => `${k}: ${items.filter(i => i.kind === k).length}`).join(' · ')}</p>
-          <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead><tr style={{ textAlign: 'left' }}><th>When</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th style={{ textAlign: 'right' }}>Amount / qty</th><th /></tr></thead>
+          <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+            <thead><tr style={{ textAlign: 'left' }}><th>Business day</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th style={{ textAlign: 'right' }}>Amount / qty</th><th /></tr></thead>
             <tbody>
               {items.map((i, n) => (
                 <tr key={n} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
-                  <td>{new Date(i.at).toLocaleDateString('en-IN')}</td>
+                  <td>{day(i)}</td>
                   <td>{i.kind}</td><td>{i.shop}</td><td>{i.reference}</td><td>{i.detail}</td>
                   <td style={{ textAlign: 'right' }}>{i.amount === null ? '' : i.amount.toLocaleString('en-IN', { maximumFractionDigits: 3 })}</td>
                   <td><Link to={i.link}>Open</Link></td>

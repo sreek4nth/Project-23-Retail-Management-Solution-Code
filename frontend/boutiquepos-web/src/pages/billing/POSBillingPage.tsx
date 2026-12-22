@@ -8,6 +8,7 @@ import InvoiceView from '../../components/billing/InvoiceView';
 import { CustomerSearchWidget } from '../../components/customers/CustomerSearchWidget';
 import { calculateSale } from '../../services/billing/saleCalculator';
 import { getReconciliationError, getCreditSaleError } from '../../services/billing/paymentValidator';
+import { checkCreditSale } from '../../services/billing/creditSaleCheck';
 import { creditLimitService } from '../../services/customer/creditLimitService';
 import type { CreditCheckResult } from '../../types/creditLimit';
 import { useAuth } from '../../auth/useAuth';
@@ -277,16 +278,10 @@ export default function POSBillingPage() {
 
   // C4 final run, G-02: in credit mode the payment check is the credit-sale rule,
   // plus customer/limit checks against the latest read of the customer's credit.
+  // W4 slice 9a (manual check, F-01): credit above the available credit is not a screen error (see creditSaleCheck).
   const tenderedTotal = Math.round(paymentSplits.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-  const creditPortion = Math.round((calc.grandTotal - tenderedTotal) * 100) / 100;
-  const creditError: string | null = !sellOnCredit ? null
-    : !selectedCustomer ? 'Select a customer for a credit sale.'
-    : !creditInfo ? 'Checking the customer\'s credit...'
-    : !creditInfo.creditEnabled ? 'This customer has no approved credit limit. Set one on the customer page first.'
-    : getCreditSaleError(calc.grandTotal, paymentSplits)
-      ?? (creditPortion > creditInfo.availableCredit + 0.005
-          ? `Credit of ₹${creditPortion.toFixed(2)} exceeds the available credit of ₹${creditInfo.availableCredit.toFixed(2)}.`
-          : null);
+  const { error: creditError, overLimit: creditOverLimit, creditPortion } =
+    checkCreditSale(sellOnCredit, !!selectedCustomer, creditInfo, calc.grandTotal, paymentSplits);
   const reconciliationError = sellOnCredit ? creditError : getReconciliationError(calc.grandTotal, paymentSplits);
   const cartError = validateCartForCheckout(cartItems);
   const completeBlocked = cartItems.length === 0 || !!reconciliationError || !!cartError || completing || !draftIsValid || pendingOperationBlocksSale;
@@ -762,6 +757,12 @@ export default function POSBillingPage() {
           {/* Tender problems are shown by the payment panel; here only customer/limit ones. */}
           {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
             <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }} data-testid="pos-credit-error">{creditError}</p>
+          )}
+          {creditOverLimit && creditInfo && (
+            <p style={{ color: 'var(--rs-warning, #8a5a00)', fontSize: '12px', marginTop: '8px' }} data-testid="pos-credit-over-limit">
+              Credit of ₹{creditPortion.toFixed(2)} is above the available credit of ₹{creditInfo.availableCredit.toFixed(2)}.
+              When you complete the sale, a second owner or manager must approve it.
+            </p>
           )}
 
           {cartError && <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }}>{cartError}</p>}

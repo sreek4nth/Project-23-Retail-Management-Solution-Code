@@ -52,7 +52,7 @@ export default function InvoiceView({ invoice, onClose }: InvoiceViewProps) {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>BoutiquePOS</h2>
+          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>Retail Management Solution</h2>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#6b7280' }}>Tax Invoice</p>
         </div>
 
