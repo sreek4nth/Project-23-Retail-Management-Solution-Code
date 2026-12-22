@@ -169,6 +169,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<PlaceMinimumStock> PlaceMinimumStocks => Set<PlaceMinimumStock>();
     // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
     public DbSet<SupplierCashDiscount> SupplierCashDiscounts => Set<SupplierCashDiscount>();
+    public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();   // W4 slice 3
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
@@ -329,6 +330,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new PurchaseReturnLineItemConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierLedgerConfiguration());
         modelBuilder.ApplyConfiguration(new SupplierCashDiscountConfiguration());   // W3 slice 4
+        modelBuilder.ApplyConfiguration(new SupplierPaymentAllocationConfiguration());   // W4 slice 3
         // W3 slice 5: supplier documents
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());

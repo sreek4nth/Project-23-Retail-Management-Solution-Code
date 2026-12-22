@@ -262,6 +262,7 @@ public class C4_P0_6_ShiftAttribution_Tests
         };
         db.Suppliers.Add(supplier);
         await db.SaveChangesAsync();
+        await W4_TestPayables.PostedBillAsync(db, tenant.TenantId, supplier.Id, 100m, Guid.NewGuid());   // W4 slice 3 (G-19): something is owed
         var user = new TestUserContext { Role = "StoreManager" };
         var handler = new RecordSupplierPayment_Handler(db, tenant, user);
         var cmd = new RecordSupplierPayment_Command

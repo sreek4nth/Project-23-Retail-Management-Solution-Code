@@ -115,6 +115,37 @@ export interface RecordSupplierPaymentInput {
   reference?: string;
   remarks?: string;
   shopId?: string; // W4 slice 1: books of this shop when there is no open shift
+  // W4 slice 3: bills chosen on the screen (the rest oldest first). Never more than is owed (G-19).
+  allocations?: { supplierBillId: string; amount: number }[];
+}
+
+// W4 slice 3: GET /api/supplier-payments/supplier/{id}/open-bills
+export interface SupplierOpenBill {
+  supplierBillId: string;
+  billNumber: string;
+  postedAt: string;
+  amount: number;
+  open: number;
+  ageDays: number;
+}
+export interface SupplierOpenBills {
+  shopId: string | null;
+  legalEntityId: string | null;
+  totalOpen: number;
+  bills: SupplierOpenBill[];
+}
+
+// W4 slice 3: GET /api/supplier-payments/supplier/{id}
+export interface SupplierPaymentItem {
+  supplierPaymentId: string;
+  paymentDate: string;
+  amount: number;
+  paymentMode: string;
+  reference: string | null;
+  legalEntityId: string | null;
+  reversedAt: string | null;
+  reversalReason: string | null;
+  bills: { billNumber: string; amount: number; reversed: boolean }[];
 }
 
 export interface RecordSupplierPaymentResult {

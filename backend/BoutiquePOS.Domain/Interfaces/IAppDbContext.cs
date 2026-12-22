@@ -146,6 +146,7 @@ public interface IAppDbContext
     DbSet<PlaceMinimumStock> PlaceMinimumStocks { get; }
     // W3 slice 4: later cash discounts on supplier bills (NR-12, NR-17)
     DbSet<SupplierCashDiscount> SupplierCashDiscounts { get; }
+    DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations { get; }   // W4 slice 3
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments { get; }
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles { get; }

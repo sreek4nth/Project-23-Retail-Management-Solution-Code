@@ -15,6 +15,12 @@ public class RecordSupplierPayment_Command : IRequest<Result<RecordSupplierPayme
     public string? Remarks { get; set; }
     /// <summary>W4 slice 1: the shop whose books pay the supplier when there is no open shift (else the shift's shop).</summary>
     public Guid? ShopId { get; set; }
+    /// <summary>
+    /// W4 slice 3 (NR-17): the bills this payment pays, chosen on the screen; empty = oldest bill first. Any
+    /// amount not chosen is put on the remaining open bills, oldest first. A payment can never be more than is
+    /// owed in these books (G-19; advances need DEC-07b).
+    /// </summary>
+    public List<SupplierAllocationInput>? Allocations { get; set; }
 
     /// <summary>
     /// C4 final run (09 Dec 2026, G-11): optional idempotency key, taken from the
@@ -36,10 +42,30 @@ public class RecordSupplierPayment_Validator : AbstractValidator<RecordSupplierP
     }
 }
 
+public class SupplierAllocationInput
+{
+    public Guid SupplierBillId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+/// <summary>W4 slice 3: reasons a supplier payment or its reversal is refused.</summary>
+public static class SupplierPaymentErrors
+{
+    public const string Overpayment = "overpayment";
+    public const string BadAllocation = "allocation_invalid";
+    public const string OverAllocation = "over_allocation";
+    public const string AlreadyReversed = "already_reversed";
+    public const string CashNotReversible = "cash_not_reversible";
+    public const string NotFound = "not_found";
+    public const string Forbidden = "forbidden";
+}
+
 public class RecordSupplierPayment_Response
 {
     public Guid SupplierPaymentId { get; set; }
     public decimal Amount { get; set; }
     public decimal SupplierBalanceAfter { get; set; }
     public bool IsReplay { get; set; }
+    /// <summary>W4 slice 3: the bills paid and how much on each.</summary>
+    public List<SupplierAllocationInput> Allocations { get; set; } = new();
 }

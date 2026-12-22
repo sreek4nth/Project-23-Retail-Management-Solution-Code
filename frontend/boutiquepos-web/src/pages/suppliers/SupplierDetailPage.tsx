@@ -8,6 +8,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supplierService } from '../../services/supplier/supplierService';
 import { SupplierForm } from '../../components/suppliers/SupplierForm';
 import RecordSupplierPaymentModal from '../../components/suppliers/RecordSupplierPaymentModal';
+import SupplierPaymentsPanel from '../../components/suppliers/SupplierPaymentsPanel';
 import { useAuth } from '../../auth/useAuth';
 import ResolveDiscrepancyDialog from '../../components/suppliers/ResolveDiscrepancyDialog';
 import SupplierTermsPanel from '../../components/suppliers/SupplierTermsPanel';
@@ -392,6 +393,9 @@ export default function SupplierDetailPage() {
           Supplier balance after: ₹{lastPaymentResult.supplierBalanceAfter.toLocaleString('en-IN', { minimumFractionDigits: 2 })}.
         </div>
       )}
+
+      {/* W4 slice 3: payments with the bills they paid; reverse a non-cash payment once. */}
+      {supplierId && isOwnerOrManager && <SupplierPaymentsPanel supplierId={supplierId} reloadKey={lastPaymentResult?.supplierPaymentId ?? ''} />}
 
       {/* ── Record Payment Modal ── */}
       {showPayment && (

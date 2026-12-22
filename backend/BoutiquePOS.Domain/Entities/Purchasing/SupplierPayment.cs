@@ -23,5 +23,22 @@ public class SupplierPayment : TenantAwareEntity
     // out of that drawer); stamped when available otherwise. Null for pre-P0-6 rows.
     public Guid? ShiftId { get; set; }
 
+    // W4 slice 3 (NR-17; G-19): a payment is reversed once, with a reason; its bill allocations are reversed too.
+    public DateTime? ReversedAt { get; set; }
+    public Guid? ReversedByUserId { get; set; }
+    public string? ReversalReason { get; set; }
+
     public Supplier.Supplier Supplier { get; set; } = null!;
+}
+
+/// <summary>
+/// W4 slice 3 (NR-17; W4-02; G-19): which posted supplier bill a payment pays, and how much. A payment never
+/// pays more than is open on a bill; reversing the payment stamps ReversedAt here (rows are never deleted).
+/// </summary>
+public class SupplierPaymentAllocation : TenantAwareEntity
+{
+    public Guid SupplierPaymentId { get; set; }
+    public Guid SupplierBillId { get; set; }
+    public decimal Amount { get; set; }
+    public DateTime? ReversedAt { get; set; }
 }

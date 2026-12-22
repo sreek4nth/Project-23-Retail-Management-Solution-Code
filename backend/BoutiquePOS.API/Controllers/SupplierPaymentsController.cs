@@ -40,4 +40,43 @@ public class SupplierPaymentsController : ControllerBase
 
         return Ok(result.Data);
     }
+
+    // W4 slice 3: payments made to a supplier, with the bills each one paid.
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("supplier/{supplierId:guid}")]
+    public async Task<IActionResult> List(Guid supplierId)
+    {
+        var result = await _mediator.Send(new GetSupplierPayments_Query { SupplierId = supplierId });
+        return result.IsSuccess ? Ok(result.Data) : BadRequest(new { error = result.Error, code = result.Code });
+    }
+
+    // W4 slice 3: the supplier's bills still open in the books of a shop (the current shop, else the main shop).
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("supplier/{supplierId:guid}/open-bills")]
+    public async Task<IActionResult> OpenBills(Guid supplierId, [FromQuery] Guid? shopId)
+    {
+        var result = await _mediator.Send(new GetSupplierOpenBills_Query { SupplierId = supplierId, ShopId = shopId });
+        if (result.IsSuccess) return Ok(result.Data);
+        return result.Code == SupplierPaymentErrors.NotFound ? NotFound(new { error = result.Error }) : BadRequest(new { error = result.Error, code = result.Code });
+    }
+
+    // W4 slice 3 (G-19): reverse a non-cash supplier payment once, with a reason.
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpPost("{id:guid}/reverse")]
+    public async Task<IActionResult> Reverse(Guid id, [FromBody] ReverseSupplierPaymentBody body)
+    {
+        var result = await _mediator.Send(new ReverseSupplierPayment_Command { SupplierPaymentId = id, Reason = body.Reason ?? string.Empty });
+        if (result.IsSuccess) return Ok(result.Data);
+        return result.Code switch
+        {
+            SupplierPaymentErrors.NotFound => NotFound(new { error = result.Error, code = result.Code }),
+            SupplierPaymentErrors.AlreadyReversed => Conflict(new { error = result.Error, code = result.Code }),
+            _ => BadRequest(new { error = result.Error, code = result.Code }),
+        };
+    }
+
+    public sealed class ReverseSupplierPaymentBody
+    {
+        public string? Reason { get; set; }
+    }
 }

@@ -10,7 +10,7 @@
 // key is only generated the next time the modal is opened for a new attempt.
 
 import { useEffect, useState, type FormEvent } from 'react';
-import OpenDuesPicker, { picksProblem, type DuePick } from './OpenDuesPicker';
+import OpenDuesPicker, { picksProblem, type DuePick, type OpenItem } from './OpenDuesPicker';
 import type { OpenDue } from '../../types/customer';
 import { useShop } from '../../shop/ShopContext';
 import { customerService } from '../../services/customer/customerService';
@@ -56,13 +56,14 @@ export default function CollectCustomerPaymentModal({
   const { currentShop } = useShop();
   const [error, setError] = useState<string | null>(null);
   // W4 slice 2: open dues of these books, and which ones this money pays.
-  const [dues, setDues] = useState<OpenDue[]>([]);
+  const [dues, setDues] = useState<OpenItem[]>([]);
   const [dueMode, setDueMode] = useState<'oldest' | 'choose'>('oldest');
   const [picks, setPicks] = useState<DuePick>({});
   useEffect(() => {
     let alive = true;
     customerService.getOpenDues(customerId)
-      .then(r => { if (alive) setDues(r.data.filter(d => !currentShop || d.legalEntityId === currentShop.legalEntityId)); })
+      .then(r => { if (alive) setDues(r.data.filter((d: OpenDue) => !currentShop || d.legalEntityId === currentShop.legalEntityId)
+        .map((d: OpenDue) => ({ id: d.customerLedgerId, reference: d.reference, postedAt: d.postedAt, ageDays: d.ageDays, open: d.open }))); })
       .catch(() => { if (alive) setDues([]); });
     return () => { alive = false; };
   }, [customerId, currentShop?.legalEntityId]);   // eslint-disable-line react-hooks/exhaustive-deps

@@ -7,6 +7,8 @@ import type {
   SupplierSearchParams,
   RecordSupplierPaymentInput,
   RecordSupplierPaymentResult,
+  SupplierOpenBills,
+  SupplierPaymentItem,
 } from '../../types/supplier';
 
 export const supplierService = {
@@ -54,4 +56,14 @@ export const supplierService = {
       idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined);
     return response.data;
   },
+
+  // W4 slice 3 (NR-17; G-19): open bills in the current shop's books, payments made, and reversing one.
+  getOpenBills: async (supplierId: string, shopId?: string | null): Promise<SupplierOpenBills> =>
+    (await apiClient.get(`/supplier-payments/supplier/${supplierId}/open-bills`, shopId ? { params: { shopId } } : undefined)).data,
+
+  getPayments: async (supplierId: string): Promise<SupplierPaymentItem[]> =>
+    (await apiClient.get(`/supplier-payments/supplier/${supplierId}`)).data,
+
+  reversePayment: async (supplierPaymentId: string, reason: string): Promise<SupplierPaymentItem> =>
+    (await apiClient.post(`/supplier-payments/${supplierPaymentId}/reverse`, { reason })).data,
 };

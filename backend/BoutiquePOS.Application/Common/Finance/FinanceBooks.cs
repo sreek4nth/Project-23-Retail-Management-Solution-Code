@@ -176,6 +176,7 @@ public static class FinanceBooks
             else switch (row.MovementType)
             {
                 case SupplierLedgerMovementType.PaymentPosted:
+                case SupplierLedgerMovementType.PaymentReversed:
                     var pay = payments.FirstOrDefault(p => p.Id == row.ReferenceId);
                     var payShop = pay?.ShopId ?? await db.SupplierPayments.AsNoTracking().IgnoreQueryFilters()
                         .Where(p => p.TenantId == row.TenantId && p.Id == row.ReferenceId).Select(p => p.ShopId).FirstOrDefaultAsync(ct);
