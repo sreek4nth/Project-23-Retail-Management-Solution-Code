@@ -79,7 +79,16 @@ public class W3_SupplierDocuments_Tests
 
     // W3 slice 6: take-in reads the PDF text with the real local reader. These tiny synthetic "PDFs" have
     // no readable text layer, so they stay manual ("TextNotRead", then "ManualEntry").
-    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner, new BoutiquePOS.Infrastructure.Documents.PdfPigTextReader(), new NoOcr());
+    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner, new NotCalledPdfReader(), new NoOcr());
+
+    // W4-0 (GAP-W3-001): PDF processing is OFF by default, so the PDF library must not be called at all.
+    private sealed class NotCalledPdfReader : BoutiquePOS.Application.Common.Documents.IPdfTextReader
+    {
+        public Task<BoutiquePOS.Application.Common.Documents.PdfTextResult> ReadAsync(byte[] pdf, int maxPages, CancellationToken ct) =>
+            throw new InvalidOperationException("PDF processing is off by default; the PDF reader must not be called.");
+        public Task<BoutiquePOS.Application.Common.Documents.PdfImagesResult> PageImagesAsync(byte[] pdf, int maxPages, CancellationToken ct) =>
+            throw new InvalidOperationException("PDF processing is off by default; the PDF reader must not be called.");
+    }
 
     private static SupplierDocumentDraft Draft(Seeded s, string bill, Guid? variant) => new()
     {
@@ -103,6 +112,7 @@ public class W3_SupplierDocuments_Tests
         Assert.Equal(("application/pdf", 2, "bill _1_.pdf", 1), (first.Data.ContentType, first.Data.PageCount!.Value, first.Data.FileName, first.Data.DraftVersion));
         Assert.Equal(64, first.Data.Sha256.Length);
         Assert.Equal(new[] { "Received", "TextNotRead", "ManualEntry" }, first.Data.Events.Select(e => e.Event).ToArray());
+        Assert.Contains("switched off", first.Data.Events.Single(e => e.Event == "TextNotRead").Message);   // W4-0: off by default
 
         db.ChangeTracker.Clear();
         var again = await TakeIn(db, s).Handle(new TakeInSupplierDocument_Command { FileName = "other-name.pdf", Content = Pdf(2, "a") }, default);

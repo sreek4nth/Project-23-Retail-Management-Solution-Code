@@ -110,7 +110,10 @@ public sealed class SettingRegistry : ISettingRegistry
         new SettingDefinition("documents.max_pages", SettingType.Integer, "10", GroupOnly,
             "Most pages in a supplier PDF that can be taken in.", Min: 1, Max: 50),
         // W3 slice 6: switch for reading the PDF text layer on this server (PdfPig). Off = every draft is typed by hand.
-        new SettingDefinition("documents.pdf_text_reading", SettingType.Choice, "on", GroupOnly,
+        // W4-0 (W3 review, GAP-W3-001): OFF by default. PdfPig 0.1.16 has open advisories; the reviewer asked to keep
+        // PDF processing off until reachability and containment are established. With it off, no PdfPig code runs
+        // (page counting at intake is our own byte scan); manual entry still works.
+        new SettingDefinition("documents.pdf_text_reading", SettingType.Choice, "off", GroupOnly,
             "Read the text of supplier PDFs on this server to fill drafts (a person still checks every draft).",
             Options: new[] { "on", "off" }),
         // W3 slice 7: switch for reading scans and photos with OCR (Tesseract on this server). OFF by default:

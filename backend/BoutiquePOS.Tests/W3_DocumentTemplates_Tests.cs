@@ -2,6 +2,7 @@ using BoutiquePOS.Application.Common.Documents;
 using BoutiquePOS.Application.Features.SupplierDocuments;
 using BoutiquePOS.Domain.Entities;
 using BoutiquePOS.Domain.Entities.Catalog;
+using BoutiquePOS.Domain.Entities.Settings;
 using BoutiquePOS.Domain.Entities.Supplier;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -176,6 +177,8 @@ public class W3_DocumentTemplates_Tests
         var emulsionVariant = new ProductVariant { TenantId = tid, ProductId = emulsion.Id, Sku = "SEMU-4L", CostPrice = 100m, SellingPrice = 160m, IsActive = true };
         var puttyVariant = new ProductVariant { TenantId = tid, ProductId = putty.Id, Sku = "SPUT-1K", CostPrice = 40m, SellingPrice = 60m, IsActive = true };
         db.Suppliers.Add(supplier);
+        // W4-0: PDF text reading is OFF by default (GAP-W3-001); these tests switch it on to exercise the reader.
+        db.ConfigurationValues.Add(new ConfigurationValue { TenantId = tid, Key = "documents.pdf_text_reading", Level = ConfigLevel.Group, ScopeId = Guid.Empty, Value = "on", Version = 1, IsCurrent = true, ChangedByUserId = owner.UserId });
         db.Categories.Add(category);
         db.Products.AddRange(emulsion, putty);
         db.ProductVariants.AddRange(emulsionVariant, puttyVariant);
