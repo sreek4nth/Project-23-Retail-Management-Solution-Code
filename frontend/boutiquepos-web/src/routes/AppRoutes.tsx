@@ -62,6 +62,7 @@ import CustomerBalancesReportPage  from '../pages/reports/CustomerBalancesReport
 import SupplierPayablesReportPage  from '../pages/reports/SupplierPayablesReportPage';
 import InventoryValuationReportPage from '../pages/reports/InventoryValuationReportPage';
 import DailyReconciliationPage     from '../pages/reconciliation/DailyReconciliationPage';
+import DayBookPage                 from '../pages/reconciliation/DayBookPage';
 import DamagedStockPage            from '../pages/inventory/DamagedStockPage';
 
 // Phase 7 — GST, Printing, Audit
@@ -187,6 +188,7 @@ export default function AppRoutes() {
           <Route path="/reports/supplier-payables"  element={<SupplierPayablesReportPage />} />
           <Route path="/reports/inventory-valuation" element={<InventoryValuationReportPage />} />
           <Route path="/reconciliation/daily"       element={<DailyReconciliationPage />} />
+          <Route path="/daybook"                    element={<DayBookPage />} />
           <Route path="/inventory/damaged-stock"    element={<DamagedStockPage />} />
 
           {/* Phase 7 — GST & Production Readiness */}

@@ -94,4 +94,8 @@ public enum AuditAction
     SupportAccessGranted   = 117,
     SupportAccessRevoked   = 118,
     SupportAccessRefused   = 119, // a support account tried to log in with no open grant
+
+    // W4 slice 4 (NR-18) - expenses and DayBook closes (stored as int; appended, no migration).
+    ExpenseRecorded = 120,
+    DayBookClosed   = 121,
 }

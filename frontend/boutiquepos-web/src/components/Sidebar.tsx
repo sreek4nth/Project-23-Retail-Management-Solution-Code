@@ -275,6 +275,12 @@ export default function Sidebar() {
         <NavLink to="/reconciliation/daily" style={({ isActive }) => getLinkStyle(isActive)}>
           🧮 Daily Reconciliation
         </NavLink>
+        {/* W4 slice 4: the shop DayBook (owner/manager, matching the API policy). */}
+        {isOwnerOrManager && (
+          <NavLink to="/daybook" style={({ isActive }) => getLinkStyle(isActive)}>
+            📒 DayBook
+          </NavLink>
+        )}
 
         {isOwnerOrManager && (
           <>
