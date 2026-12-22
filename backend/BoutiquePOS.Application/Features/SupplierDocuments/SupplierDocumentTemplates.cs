@@ -61,7 +61,7 @@ internal static class TemplateRules
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static SupplierTemplateRules Read(string json) =>
-        JsonSerializer.Deserialize<SupplierTemplateRules>(string.IsNullOrWhiteSpace(json) ? "{}" : json, Json) ?? new SupplierTemplateRules();
+        DocumentReading.Tidy(JsonSerializer.Deserialize<SupplierTemplateRules>(string.IsNullOrWhiteSpace(json) ? "{}" : json, Json) ?? new SupplierTemplateRules());
 
     public static string Write(SupplierTemplateRules rules) => JsonSerializer.Serialize(rules, Json);
 
@@ -145,6 +145,7 @@ public class SaveTemplate_Handler : IRequestHandler<SaveTemplate_Command, Result
         static Result<TemplateItem> Fail(string m, string code) => Result<TemplateItem>.Failure(m, code);
         var name = c.Name?.Trim() ?? string.Empty;
         if (name.Length is 0 or > 100) return Fail("Give the template a name (up to 100 characters).", TemplateErrors.Invalid);
+        c.Rules = DocumentReading.Tidy(c.Rules);   // W3-10: no leading/trailing spaces in patterns
         var problems = DocumentReading.Check(c.Rules);
         if (problems.Count > 0) return Fail(string.Join(" ", problems), TemplateErrors.Invalid);
         if (!await _db.Suppliers.AsNoTracking().AnyAsync(s => s.TenantId == tenantId && s.Id == c.SupplierId, ct))
@@ -224,6 +225,7 @@ public class TryTemplate_Handler : IRequestHandler<TryTemplate_Query, Result<Tem
         var text = doc?.ExtractedText;
         if (doc is null || string.IsNullOrWhiteSpace(text))
             return Result<TemplatePreview>.Failure("This document has no text read from it (it may be a scan).", TemplateErrors.NothingToRead);
+        q.Rules = DocumentReading.Tidy(q.Rules);   // W3-10
         var preview = new TemplatePreview { RuleProblems = DocumentReading.Check(q.Rules), MatchTextFound = DocumentReading.Matches(q.Rules, text) };
         if (preview.RuleProblems.Count > 0) return Result<TemplatePreview>.Success(preview);
         var read = DocumentReading.Apply(q.Rules, text, DocumentReader.UnsureWords(doc));

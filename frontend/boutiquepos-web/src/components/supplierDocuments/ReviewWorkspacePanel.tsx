@@ -79,7 +79,7 @@ export default function ReviewWorkspacePanel({ review, unsavedChanges, canPick, 
       <table style={{ marginTop: '10px', fontSize: '13px', marginLeft: 'auto' }} data-testid="review-totals">
         <tbody>
           <tr><td style={cell}>Lines (value − line discount + tax)</td><td style={num}>{money(review.linesTotal)}</td></tr>
-          <tr><td style={cell}>Bill discount</td><td style={num}>− {money(review.billDiscountAmount)}</td></tr>
+          <tr><td style={cell}>Bill discount</td><td style={num}>{review.billDiscountAmount ? `− ${money(review.billDiscountAmount)}` : money(0)}</td></tr>
           <tr><td style={cell}>Freight and other charges</td><td style={num}>{money(review.charges)}</td></tr>
           <tr><td style={cell}>Rounding</td><td style={num}>{money(review.roundingAmount)}</td></tr>
           <tr><td style={cell}><strong>Total (server)</strong></td><td style={num}><strong>{money(review.serverTotal)}</strong></td></tr>

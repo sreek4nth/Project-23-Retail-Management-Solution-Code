@@ -31,7 +31,7 @@ export default function SupplierBillCostingPage() {
   const parts: [string, number][] = [
     ['Lines after line discounts', sheet.subTotal],
     ['GST on the bill', sheet.taxTotal],
-    ['Bill discount', -sheet.billDiscountAmount],
+    ['Bill discount', sheet.billDiscountAmount === 0 ? 0 : -sheet.billDiscountAmount],   // W3-10: no "-0.00"
     ['Freight', sheet.freightAmount],
     ['Other charges', sheet.otherChargesAmount],
     ['Rounding', sheet.roundingAmount],

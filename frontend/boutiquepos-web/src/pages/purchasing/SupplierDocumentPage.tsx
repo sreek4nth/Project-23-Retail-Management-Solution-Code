@@ -112,7 +112,10 @@ export default function SupplierDocumentPage() {
         <div style={box}>
           <p style={{ fontWeight: 600, margin: '0 0 8px 0' }}>Source file</p>
           {!fileUrl && <p>Loading file…</p>}
-          {fileUrl && isPdf && <iframe title="Source file" src={fileUrl} sandbox="" style={{ width: '100%', height: '640px', border: 'none' }} />}
+          {/* W3-10: Chrome refuses PDFs inside a sandboxed frame. The file is our own copy (checked as a PDF by its first
+              bytes when taken in), shown by the browser's PDF viewer from a local blob address. */}
+          {fileUrl && isPdf && <iframe title="Source file" src={fileUrl} style={{ width: '100%', height: '640px', border: 'none' }} />}
+          {fileUrl && <p style={{ fontSize: '12px', margin: '4px 0' }}><a href={fileUrl} target="_blank" rel="noopener noreferrer">Open the file in a new tab</a></p>}
           {fileUrl && !isPdf && <img alt="Source file" src={fileUrl} style={{ maxWidth: '100%' }} />}
           <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', wordBreak: 'break-all' }}>SHA-256 {doc.sha256}</p>
           {doc.extractedText && (

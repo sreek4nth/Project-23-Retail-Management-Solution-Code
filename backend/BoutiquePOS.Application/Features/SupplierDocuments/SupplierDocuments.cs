@@ -622,6 +622,23 @@ public class PostSupplierDocument_Handler : IRequestHandler<PostSupplierDocument
     /// <summary>The direct-purchase key is fixed per document, so any repeat returns the first posting.</summary>
     public static string PostingKey(Guid documentId) => $"doc-{documentId:N}";
 
+    /// <summary>The key the screen sends for the operations journal ("doc-post-" + document id).</summary>
+    public static string JournalKey(Guid documentId) => $"doc-post-{documentId}";
+
+    /// <summary>
+    /// W3-10 (manual check finding): the operations journal shows a posting's reference from its stored
+    /// result. Store a small result (document, file, status) under the screen's journal key, so Operation
+    /// status shows "Supplier document … (Posted)" with a link. No business data beyond that.
+    /// </summary>
+    private async Task JournalResultAsync(SupplierDocument doc, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(new { DocumentId = doc.Id, doc.FileName, Status = doc.Status.ToString(), doc.PostedSupplierBillId });
+        await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+            VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {doc.TenantId}, {JournalKey(doc.Id)}, {BoutiquePOS.Application.Common.Operations.OperationJournal.SupplierDocumentPost}, {"supplier-document-post"}, {json})
+            ON CONFLICT (""TenantId"", ""OperationKey"") DO UPDATE SET ""ResponseJson"" = EXCLUDED.""ResponseJson""", ct);
+    }
+
     public async Task<Result<SupplierDocument_Response>> Handle(PostSupplierDocument_Command c, CancellationToken ct)
     {
         var tenantId = _tenant.TenantId;
@@ -637,7 +654,11 @@ public class PostSupplierDocument_Handler : IRequestHandler<PostSupplierDocument
                 .IgnoreQueryFilters().FirstOrDefaultAsync(ct);
             if (doc is null) return Fail("Document not found.", SupplierDocumentErrors.NotFound);
             if (doc.Status == SupplierDocumentStatus.Posted)
+            {
+                await JournalResultAsync(doc, ct);
+                if (tx is not null) await tx.CommitAsync(ct);
                 return Result<SupplierDocument_Response>.Success(await SupplierDocumentRules.ToResponseAsync(_db, doc, true, ct));   // already done: same result
+            }
             if (doc.Status == SupplierDocumentStatus.Rejected) return Fail("This document was rejected.", SupplierDocumentErrors.Rejected);
             if (doc.Status != SupplierDocumentStatus.Approved || doc.ApprovedVersion != doc.DraftVersion)
                 return Fail("Only an approved, unchanged draft can be posted. Review and approve it first.", SupplierDocumentErrors.NotApproved);
@@ -673,6 +694,7 @@ public class PostSupplierDocument_Handler : IRequestHandler<PostSupplierDocument
                 SupplierDocumentRules.Log(_db, doc, "Posted", _user.UserId,
                     $"Posted as {posted.Data.PurchaseNumber}, receipt {posted.Data.ReceiptNumber}, bill {posted.Data.BillNumber}.", (int)watch.ElapsedMilliseconds);
                 await _db.SaveChangesAsync(ct);
+                await JournalResultAsync(doc, ct);
                 if (tx is not null) await tx.CommitAsync(ct);
                 return Result<SupplierDocument_Response>.Success(await SupplierDocumentRules.ToResponseAsync(_db, doc, true, ct));
             }

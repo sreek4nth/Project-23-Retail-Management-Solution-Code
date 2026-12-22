@@ -69,6 +69,28 @@ public class W3_DocumentTemplates_Tests
 
     // ── No database ──────────────────────────────────────────────────────────────────────────
 
+    // W3-10 (manual check, 22 Dec 2026): an item-line pattern pasted with spaces before "^" read no lines.
+    [Fact]
+    public async Task Spaces_around_patterns_are_removed_before_reading()
+    {
+        var read = await new PdfPigTextReader().ReadAsync(SyntheticBill("SPD/3001"), 10, default);
+        var good = Rules();
+        var pasted = Rules();
+        pasted.LinePattern = "        " + good.LinePattern + "  ";
+        pasted.BillNumberPattern = "  " + good.BillNumberPattern;
+        pasted.MatchText = " " + Gstin + " ";
+        pasted.DateFormats = new List<string> { " dd-MM-yyyy ", " " };
+        var asPasted = DocumentReading.Apply(pasted, read.Text);   // the finding, as pasted: no lines, and no crash
+        Assert.Empty(asPasted.Draft.Lines);
+        Assert.Equal(new DateOnly(2026, 12, 20), asPasted.Draft.BillDate);   // a blank date format is skipped
+
+        var tidy = DocumentReading.Tidy(pasted);
+        Assert.Equal((good.LinePattern, Gstin), (tidy.LinePattern, tidy.MatchText));
+        Assert.Equal(new[] { "dd-MM-yyyy" }, tidy.DateFormats.ToArray());
+        var lines = DocumentReading.Apply(tidy, read.Text).Draft.Lines;
+        Assert.Equal(new[] { "EMULSION WHITE 4LTR", "PUTTY 1KG" }, lines.Select(l => l.SupplierItemText).ToArray());
+    }
+
     [Fact]
     public async Task The_reader_gives_the_text_lines_top_to_bottom()
     {

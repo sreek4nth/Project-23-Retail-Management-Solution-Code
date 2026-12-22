@@ -1,3 +1,5 @@
+using BoutiquePOS.Application.Common.Operations;
+using BoutiquePOS.Application.Features.Operations;
 using BoutiquePOS.Application.Features.SupplierDocuments;
 using BoutiquePOS.Domain.Entities;
 using BoutiquePOS.Domain.Entities.Catalog;
@@ -169,6 +171,19 @@ public class W3_ReviewWorkspace_Tests
         Assert.Empty(after.Problems);
         var bill = await db.SupplierBills.AsNoTracking().SingleAsync();
         Assert.Equal(1436.00m, bill.GrandTotal);
+
+        // W3-10 (manual check): Operation status shows the posting's reference. Posting again changes nothing.
+        db.ChangeTracker.Clear();
+        Assert.True((await new PostSupplierDocument_Handler(db, s.Tenant, s.Owner, new NoAudit()).Handle(new PostSupplierDocument_Command { DocumentId = id }, default)).IsSuccess);
+        db.ChangeTracker.Clear();
+        var key = PostSupplierDocument_Handler.JournalKey(id);
+        var stored = await db.PostedOperations.AsNoTracking().SingleAsync(p => p.OperationKey == key);
+        Assert.Equal(OperationJournal.SupplierDocumentPost, stored.OperationType);
+        var item = new OperationItem { OperationKey = key, OperationType = OperationJournal.SupplierDocumentPost };
+        ListOperations_Handler.DescribeResult(item, stored.ResponseJson);
+        Assert.Matches(@"^Supplier document .+ \(Posted\)$", item.Reference);
+        Assert.Equal(("supplierDocument", (Guid?)id), (item.RecordKind, item.RecordId));
+        Assert.Equal(1, await db.SupplierBills.AsNoTracking().CountAsync());
     }
 
     [PostgreSqlC1Fact]
