@@ -1,6 +1,7 @@
 using System.Globalization;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Billing;
+using BoutiquePOS.Application.Common.Finance;
 using BoutiquePOS.Domain.Entities.Billing;
 using BoutiquePOS.Domain.Entities.Customer;
 using BoutiquePOS.Domain.Enums;
@@ -121,6 +122,8 @@ public class PostCustomerOpeningBalance_Command : IRequest<Result<CustomerOpenin
     public DateOnly AsOfDate { get; set; }
     public string? Reference { get; set; }
     public string Reason { get; set; } = string.Empty;
+    /// <summary>W4 slice 1: the shop (and so the legal entity) the old due is owed to; the main shop when empty.</summary>
+    public Guid? ShopId { get; set; }
 }
 
 public class PostCustomerOpeningBalance_Validator : AbstractValidator<PostCustomerOpeningBalance_Command>
@@ -186,6 +189,13 @@ public class PostCustomerOpeningBalance_Handler
                     "opening_balance_exists");
             }
 
+            var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, null, request.ShopId, ct);
+            if (bookError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(ct);
+                return Result<CustomerOpeningBalanceEntry>.Failure(bookError, "shop_not_allowed");
+            }
+
             var now = DateTime.UtcNow;
             var notes = $"Opening due as of {request.AsOfDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"
                       + (string.IsNullOrWhiteSpace(request.Reference) ? "" : $" | Ref: {request.Reference.Trim()}")
@@ -198,6 +208,8 @@ public class PostCustomerOpeningBalance_Handler
                 BalanceAfter = 0m, // balances derive from SUM(AmountDelta) (ADR-004)
                 State = CustomerLedgerState.Posted,
                 ReferenceType = OpeningBalanceRefs.Opening,
+                ShopId = book.ShopId,
+                LegalEntityId = book.LegalEntityId,
                 PostedAt = DateTime.SpecifyKind(request.AsOfDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc),
                 CreatedByUserId = _user.UserId,
                 Notes = notes.Length > 500 ? notes[..500] : notes,

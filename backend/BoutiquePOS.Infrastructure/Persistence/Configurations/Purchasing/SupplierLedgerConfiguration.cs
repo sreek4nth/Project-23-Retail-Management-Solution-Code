@@ -16,6 +16,7 @@ public class SupplierLedgerConfiguration : IEntityTypeConfiguration<SupplierLedg
         builder.Property(x => x.Reason).IsRequired().HasMaxLength(500);
         builder.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.OccurredAt });
+        builder.HasIndex(x => new { x.TenantId, x.LegalEntityId, x.SupplierId });   // W4 slice 1: per-entity books
     }
 }
 

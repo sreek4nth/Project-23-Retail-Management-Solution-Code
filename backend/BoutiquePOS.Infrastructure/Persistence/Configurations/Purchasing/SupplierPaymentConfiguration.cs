@@ -16,6 +16,7 @@ public class SupplierPaymentConfiguration : IEntityTypeConfiguration<SupplierPay
         builder.Property(x => x.Remarks).HasMaxLength(1000);
         builder.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.PaymentDate });
+        builder.HasIndex(x => new { x.TenantId, x.LegalEntityId });   // W4 slice 1
 
         // C4 P0-6: shift attribution.
         builder.HasIndex(x => new { x.TenantId, x.ShiftId });

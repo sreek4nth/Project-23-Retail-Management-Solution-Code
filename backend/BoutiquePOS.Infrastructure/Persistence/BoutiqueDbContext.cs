@@ -437,6 +437,11 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     {
         AutoAssignTenantId();
 
+        // W4 slice 1 (NR-16, NR-17): customer and supplier money records belong to a shop's books and its
+        // legal entity (filled from the record they come from when the handler did not set them).
+        if (Database.IsRelational())
+            await BoutiquePOS.Application.Common.Finance.FinanceBooks.AssignAsync(this, cancellationToken);
+
         // W2 slice 8a (NR-14): every sellable stock change (an added inventory ledger row) is also
         // placed at a shop or godown, in the same transaction (see StockPlacementService).
         var ledgers = Database.IsRelational()

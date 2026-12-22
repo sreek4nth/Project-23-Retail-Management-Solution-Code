@@ -1,5 +1,6 @@
 using BoutiquePOS.Application.Common.Shifts;
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Finance;
 using BoutiquePOS.Domain.Entities.Customer;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -24,6 +25,8 @@ public class RecordCollection_Command : IRequest<Result<RecordCollection_Respons
     public string? ReferenceNumber { get; set; }
     public Guid? IdempotencyKey { get; set; }
     public string? Notes { get; set; }
+    /// <summary>W4 slice 1: the shop whose books receive the money when there is no open shift (else the shift's shop).</summary>
+    public Guid? ShopId { get; set; }
 }
 
 public class RecordCollection_Response
@@ -36,6 +39,8 @@ public class RecordCollection_Response
     public int AllocationsCreated { get; set; }
     public DateTime CollectedAt { get; set; }
     public decimal CurrentExposure { get; set; }
+    public Guid? ShopId { get; set; }
+    public Guid? LegalEntityId { get; set; }
 }
 
 public class RecordCollection_Validator : AbstractValidator<RecordCollection_Command>
@@ -112,14 +117,41 @@ public class RecordCollection_Handler
 
         try
         {
-            // Load outstanding debit rows (positive AmountDelta, Posted) in FIFO order
+            // C4 P0-6: cash collected must go into the collector's open shift drawer.
+            var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
+                _db, tenantId, _user.UserId,
+                isCash: request.PaymentMode == PaymentMode.Cash,
+                cancellationToken);
+            if (shiftError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                return Result<RecordCollection_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
+            }
+
+            // W4 slice 1: the collection belongs to one shop's books (the shift's shop, else the chosen
+            // shop, else the main shop) and pays only that legal entity's dues.
+            var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, shiftId, request.ShopId, cancellationToken);
+            if (bookError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                return Result<RecordCollection_Response>.Failure(bookError, "shop_not_allowed");
+            }
+
+            // Load outstanding debit rows (positive AmountDelta, Posted) of this entity in FIFO order
             // under FOR UPDATE so concurrent allocations serialize on the same rows.
-            var debits = await _db.CustomerLedgers
-                .FromSqlRaw(
-                    "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"State\" = 0 AND \"AmountDelta\" > 0 ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
-                    tenantId, request.CustomerId)
-                .IgnoreQueryFilters()
-                .ToListAsync(cancellationToken);
+            var debits = book.LegalEntityId is Guid entityId
+                ? await _db.CustomerLedgers
+                    .FromSqlRaw(
+                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" = {2} AND \"State\" = 0 AND \"AmountDelta\" > 0 ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
+                        tenantId, request.CustomerId, entityId)
+                    .IgnoreQueryFilters()
+                    .ToListAsync(cancellationToken)
+                : await _db.CustomerLedgers
+                    .FromSqlRaw(
+                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" IS NULL AND \"State\" = 0 AND \"AmountDelta\" > 0 ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
+                        tenantId, request.CustomerId)
+                    .IgnoreQueryFilters()
+                    .ToListAsync(cancellationToken);
 
             // C4 final run, G-01: a reversed opening due is no longer owed, so it is not
             // a debit to allocate against (its compensating row already cancels it).
@@ -144,17 +176,6 @@ public class RecordCollection_Handler
                 .ToListAsync(cancellationToken);
             var appliedByLedger = allocationSums.ToDictionary(x => x.LedgerId, x => x.Applied);
 
-            // C4 P0-6: cash collected must go into the collector's open shift drawer.
-            var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(
-                _db, tenantId, _user.UserId,
-                isCash: request.PaymentMode == PaymentMode.Cash,
-                cancellationToken);
-            if (shiftError is not null)
-            {
-                if (tx is not null) await tx.RollbackAsync(cancellationToken);
-                return Result<RecordCollection_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
-            }
-
             var now = DateTime.UtcNow;
             var collection = new CustomerCollection
             {
@@ -169,6 +190,8 @@ public class RecordCollection_Handler
                 CollectedAt = now,
                 CollectedByUserId = _user.UserId,
                 IdempotencyKey = request.IdempotencyKey,
+                ShopId = book.ShopId,
+                LegalEntityId = book.LegalEntityId,
                 CreatedAt = now,
             };
             _db.CustomerCollections.Add(collection);
@@ -213,6 +236,8 @@ public class RecordCollection_Handler
                 State = CustomerLedgerState.Posted,
                 ReferenceType = "Collection",
                 ReferenceId = collection.Id,
+                ShopId = book.ShopId,
+                LegalEntityId = book.LegalEntityId,
                 PostedAt = now,
                 CreatedByUserId = _user.UserId,
                 Notes = request.Notes?.Trim(),
@@ -240,6 +265,8 @@ public class RecordCollection_Handler
                 AllocationsCreated = allocationsCreated,
                 CollectedAt = collection.CollectedAt,
                 CurrentExposure = exposure,
+                ShopId = collection.ShopId,
+                LegalEntityId = collection.LegalEntityId,
             });
         }
         catch

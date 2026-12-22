@@ -10,6 +10,10 @@ public class SupplierPayablesReportResponse
     public List<SupplierPayableRow> Rows { get; set; } = new();
     public decimal TotalPayable { get; set; }
     public decimal TotalUnbilledReceiptValue { get; set; }
+    /// <summary>W4 slice 1: the entity the report is for (null = consolidated). Unbilled receipts are not split by entity.</summary>
+    public Guid? LegalEntityId { get; set; }
+    /// <summary>W4 slice 1: payable per legal entity; their sum equals the consolidated payable.</summary>
+    public List<BoutiquePOS.Application.Features.Reports.CustomerBalances.EntityTotal> Entities { get; set; } = new();
 }
 
 public class SupplierPayableRow

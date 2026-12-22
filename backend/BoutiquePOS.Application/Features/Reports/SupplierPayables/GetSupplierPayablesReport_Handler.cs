@@ -30,8 +30,18 @@ public class GetSupplierPayablesReport_Handler
 
         var ledger = await _db.SupplierLedgers
             .Where(l => l.TenantId == tenantId)
-            .Select(l => new LedgerRow { SupplierId = l.SupplierId, Delta = l.AmountDelta, At = l.OccurredAt })
+            .Select(l => new LedgerRow { SupplierId = l.SupplierId, Delta = l.AmountDelta, At = l.OccurredAt, EntityId = l.LegalEntityId })
             .ToListAsync(cancellationToken);
+
+        // W4 slice 1: per-entity payable over all rows (each row once); then keep the chosen entity only.
+        var entityNames = await _db.LegalEntities.AsNoTracking().Where(e => e.TenantId == tenantId)
+            .ToDictionaryAsync(e => e.Id, e => e.Name, cancellationToken);
+        var entityTotals = ledger.GroupBy(l => l.EntityId)
+            .Select(g => new BoutiquePOS.Application.Features.Reports.CustomerBalances.EntityTotal
+                { LegalEntityId = g.Key, Name = g.Key is Guid id && entityNames.TryGetValue(id, out var n) ? n : "(no entity)", Total = g.Sum(x => x.Delta) })
+            .Where(t => t.Total != 0m).OrderBy(t => t.Name).ToList();
+        if (request.LegalEntityId is Guid only)
+            ledger = ledger.Where(l => l.EntityId == only).ToList();
 
         var receiptLines = await _db.GoodsReceiptLineItems
             .Where(g => g.TenantId == tenantId)
@@ -70,7 +80,8 @@ public class GetSupplierPayablesReport_Handler
         {
             var mine = ledger.Where(l => l.SupplierId == s.Id).OrderBy(l => l.At).ToList();
             var balance = mine.Sum(l => l.Delta);
-            var unbilled = receiptLines.Where(r => r.SupplierId == s.Id).Sum(r =>
+            // Unbilled receipts are not split by entity; shown only in the consolidated view.
+            var unbilled = request.LegalEntityId is not null ? 0m : receiptLines.Where(r => r.SupplierId == s.Id).Sum(r =>
             {
                 billedByLine.TryGetValue(r.LineId, out var b);
                 returnedByLine.TryGetValue(r.LineId, out var returned);
@@ -108,6 +119,8 @@ public class GetSupplierPayablesReport_Handler
             AsOfUtc = now, Rows = rows,
             TotalPayable = rows.Sum(r => r.PayableBalance),
             TotalUnbilledReceiptValue = rows.Sum(r => r.UnbilledReceiptValue),
+            LegalEntityId = request.LegalEntityId,
+            Entities = entityTotals,
         });
     }
 
@@ -116,6 +129,7 @@ public class GetSupplierPayablesReport_Handler
         public Guid SupplierId { get; set; }
         public decimal Delta { get; set; }
         public DateTime At { get; set; }
+        public Guid? EntityId { get; set; }
     }
 
     private class ReceiptRow

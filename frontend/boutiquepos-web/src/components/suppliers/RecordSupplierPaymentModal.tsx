@@ -8,6 +8,7 @@
 // NoOpenShift error code, surfaced here as the plain error message.
 
 import { useState, type FormEvent } from 'react';
+import { useShop } from '../../shop/ShopContext';
 import { supplierService } from '../../services/supplier/supplierService';
 import type { SupplierPaymentMode, RecordSupplierPaymentResult } from '../../types/supplier';
 
@@ -51,6 +52,7 @@ export default function RecordSupplierPaymentModal({
   const [reference, setReference] = useState('');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const { currentShop } = useShop();
   const [error, setError] = useState<string | null>(null);
 
   // G-11: one key per modal lifetime (one payment attempt). A retry from the same
@@ -82,6 +84,7 @@ export default function RecordSupplierPaymentModal({
         paymentMode,
         reference: reference.trim() || undefined,
         remarks: remarks.trim() || undefined,
+        shopId: currentShop?.shopId,
       }, idempotencyKey);
       onRecorded(result);
     } catch (err: any) {
@@ -127,6 +130,13 @@ export default function RecordSupplierPaymentModal({
         >
           Record Payment — {supplierName}
         </h3>
+
+        {/* W4 slice 1: the books this money goes to (the open shift's shop, else the current shop). */}
+        {currentShop && (
+          <p data-testid="books-line" style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '-4px 0 0 0' }}>
+            Books: {currentShop.legalEntityName} — {currentShop.code} {currentShop.name}
+          </p>
+        )}
 
         <div>
           <label style={labelStyle}>Amount (₹)</label>

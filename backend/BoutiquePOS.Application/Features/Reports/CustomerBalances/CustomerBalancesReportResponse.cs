@@ -10,7 +10,19 @@ public class CustomerBalancesReportResponse
     public List<CustomerBalanceRow> Rows { get; set; } = new();
     public decimal TotalPostedBalance { get; set; }
     public decimal TotalPendingAuthorized { get; set; }
+    /// <summary>W4 slice 1: the entity the report is for (null = consolidated).</summary>
+    public Guid? LegalEntityId { get; set; }
+    /// <summary>W4 slice 1: posted balance per legal entity; their sum equals the consolidated total.</summary>
+    public List<EntityTotal> Entities { get; set; } = new();
 }
+/// <summary>W4 slice 1: one legal entity's total in this report (null entity = group without shops).</summary>
+public class EntityTotal
+{
+    public Guid? LegalEntityId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Total { get; set; }
+}
+
 
 public class CustomerBalanceRow
 {

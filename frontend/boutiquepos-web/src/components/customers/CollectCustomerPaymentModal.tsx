@@ -10,6 +10,7 @@
 // key is only generated the next time the modal is opened for a new attempt.
 
 import { useState, type FormEvent } from 'react';
+import { useShop } from '../../shop/ShopContext';
 import { customerService } from '../../services/customer/customerService';
 import type { CollectionPaymentMode, RecordCollectionResult } from '../../types/customer';
 
@@ -50,6 +51,7 @@ export default function CollectCustomerPaymentModal({
   const [referenceNumber, setReferenceNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const { currentShop } = useShop();
   const [error, setError] = useState<string | null>(null);
 
   // One key per modal lifetime (per attempt), not per keystroke/render.
@@ -78,6 +80,7 @@ export default function CollectCustomerPaymentModal({
         referenceNumber: referenceNumber.trim() || undefined,
         notes: notes.trim() || undefined,
         idempotencyKey,
+        shopId: currentShop?.shopId,
       });
       onCollected(res.data);
     } catch (err: any) {
@@ -123,6 +126,13 @@ export default function CollectCustomerPaymentModal({
         >
           Collect Payment — {customerName}
         </h3>
+
+        {/* W4 slice 1: the books this money goes to (the open shift's shop, else the current shop). */}
+        {currentShop && (
+          <p data-testid="books-line" style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '-4px 0 0 0' }}>
+            Books: {currentShop.legalEntityName} — {currentShop.code} {currentShop.name}
+          </p>
+        )}
 
         <div>
           <label style={labelStyle}>Amount (₹)</label>

@@ -9,6 +9,7 @@ import { supplierPayablesReportService } from '../../services/reports/reportsSer
 import type { SupplierPayablesReport, SupplierPayableRow } from '../../types/reports';
 import { getApiError } from '../../api/apiError';
 import ExportCsvButton from '../../components/reports/ExportCsvButton';
+import EntityTotals from '../../components/reports/EntityTotals';
 
 const fmt = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
@@ -27,18 +28,22 @@ export default function SupplierPayablesReportPage() {
   const [report, setReport] = useState<SupplierPayablesReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [entityId, setEntityId] = useState<string | null>(null);   // W4 slice 1: null = consolidated
+  const [consolidated, setConsolidated] = useState<{ total: number; entities: NonNullable<typeof report>['entities'] } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setReport(await supplierPayablesReportService.getReport());
+      const data = await supplierPayablesReportService.getReport(entityId);
+      setReport(data);
+      if (!entityId) setConsolidated({ total: data.totalPayable, entities: data.entities ?? [] });
     } catch (err) {
       setError(getApiError(err, 'Failed to load supplier payables.').message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [entityId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -70,6 +75,10 @@ export default function SupplierPayablesReportPage() {
                       padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
           {error}
         </div>
+      )}
+
+      {consolidated && (
+        <EntityTotals entities={consolidated.entities ?? []} consolidated={consolidated.total} selected={entityId} onSelect={setEntityId} />
       )}
 
       {report && (

@@ -211,6 +211,15 @@ export interface CustomerBalancesReport {
   rows:                  CustomerBalanceRow[];
   totalPostedBalance:    number;
   totalPendingAuthorized: number;
+  // W4 slice 1: the entity shown (null = consolidated) and the total of each legal entity.
+  legalEntityId?:        string | null;
+  entities?:             EntityTotal[];
+}
+
+export interface EntityTotal {
+  legalEntityId: string | null;
+  name:          string;
+  total:         number;
 }
 
 export interface SupplierPayableRow {
@@ -231,6 +240,8 @@ export interface SupplierPayablesReport {
   rows:                      SupplierPayableRow[];
   totalPayable:              number;
   totalUnbilledReceiptValue: number;
+  legalEntityId?:            string | null; // W4 slice 1
+  entities?:                 EntityTotal[];
 }
 
 // C4 final run (B.12): GET /api/reports/inventory-valuation (ADR-006 D3.4).
