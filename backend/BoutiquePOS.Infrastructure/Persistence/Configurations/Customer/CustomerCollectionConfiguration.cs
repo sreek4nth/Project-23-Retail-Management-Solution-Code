@@ -27,6 +27,7 @@ public class CustomerCollectionConfiguration : IEntityTypeConfiguration<Domain.E
 
         // Query patterns: per-customer history, reversal lookups.
         builder.HasIndex(e => new { e.TenantId, e.CustomerId, e.CollectedAt });
+        builder.HasIndex(e => new { e.TenantId, e.LegalEntityId });   // W4 slice 1
         builder.HasIndex(e => new { e.TenantId, e.ReversedAt });
 
         // C4 P0-6: shift attribution.

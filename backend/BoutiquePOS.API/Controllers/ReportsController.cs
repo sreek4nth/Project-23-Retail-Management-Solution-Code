@@ -192,10 +192,10 @@ public class ReportsController : ControllerBase
 
     // Customer balances (C4 Phase F)
     [HttpGet("customer-balances")]
-    public async Task<IActionResult> GetCustomerBalancesReport([FromQuery] string format = "json", CancellationToken ct = default)
+    public async Task<IActionResult> GetCustomerBalancesReport([FromQuery] string format = "json", [FromQuery] Guid? legalEntityId = null, CancellationToken ct = default)
     {
         if (format != "json" && format != "csv") return BadRequest("format must be json or csv.");
-        var result = await _sender.Send(new GetCustomerBalancesReport_Query(), ct);
+        var result = await _sender.Send(new GetCustomerBalancesReport_Query(legalEntityId), ct);
         if (!result.IsSuccess) return BadRequest(result.Error);
         if (format == "json") return Ok(result.Data);
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -216,10 +216,10 @@ public class ReportsController : ControllerBase
 
     // Supplier payables (C4 Phase F)
     [HttpGet("supplier-payables")]
-    public async Task<IActionResult> GetSupplierPayablesReport([FromQuery] string format = "json", CancellationToken ct = default)
+    public async Task<IActionResult> GetSupplierPayablesReport([FromQuery] string format = "json", [FromQuery] Guid? legalEntityId = null, CancellationToken ct = default)
     {
         if (format != "json" && format != "csv") return BadRequest("format must be json or csv.");
-        var result = await _sender.Send(new GetSupplierPayablesReport_Query(), ct);
+        var result = await _sender.Send(new GetSupplierPayablesReport_Query(legalEntityId), ct);
         if (!result.IsSuccess) return BadRequest(result.Error);
         if (format == "json") return Ok(result.Data);
         var inv = System.Globalization.CultureInfo.InvariantCulture;

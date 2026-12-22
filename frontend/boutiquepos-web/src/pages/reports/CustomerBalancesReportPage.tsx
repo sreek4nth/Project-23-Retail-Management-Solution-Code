@@ -9,6 +9,7 @@ import { customerBalancesReportService } from '../../services/reports/reportsSer
 import type { CustomerBalancesReport, CustomerBalanceRow } from '../../types/reports';
 import { getApiError } from '../../api/apiError';
 import ExportCsvButton from '../../components/reports/ExportCsvButton';
+import EntityTotals from '../../components/reports/EntityTotals';
 
 const fmt = (n: number | null) =>
   n === null ? '—' : '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
@@ -31,18 +32,22 @@ export default function CustomerBalancesReportPage() {
   const [report, setReport] = useState<CustomerBalancesReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [entityId, setEntityId] = useState<string | null>(null);   // W4 slice 1: null = consolidated
+  const [consolidated, setConsolidated] = useState<{ total: number; entities: NonNullable<typeof report>['entities'] } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setReport(await customerBalancesReportService.getReport());
+      const data = await customerBalancesReportService.getReport(entityId);
+      setReport(data);
+      if (!entityId) setConsolidated({ total: data.totalPostedBalance, entities: data.entities ?? [] });
     } catch (err) {
       setError(getApiError(err, 'Failed to load customer balances.').message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [entityId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -74,6 +79,10 @@ export default function CustomerBalancesReportPage() {
                       padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
           {error}
         </div>
+      )}
+
+      {consolidated && (
+        <EntityTotals entities={consolidated.entities ?? []} consolidated={consolidated.total} selected={entityId} onSelect={setEntityId} />
       )}
 
       {report && (

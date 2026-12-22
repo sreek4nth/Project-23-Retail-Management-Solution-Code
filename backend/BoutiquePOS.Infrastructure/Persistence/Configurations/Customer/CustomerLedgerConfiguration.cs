@@ -28,6 +28,7 @@ public class CustomerLedgerConfiguration : IEntityTypeConfiguration<Domain.Entit
 
         // Query patterns: per-customer ledger reads and per-reference lookups.
         builder.HasIndex(e => new { e.TenantId, e.CustomerId, e.PostedAt });
+        builder.HasIndex(e => new { e.TenantId, e.LegalEntityId, e.CustomerId });   // W4 slice 1: per-entity books
         builder.HasIndex(e => new { e.ReferenceType, e.ReferenceId });
 
         builder.HasOne(e => e.Customer)

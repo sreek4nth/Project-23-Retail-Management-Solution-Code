@@ -31,8 +31,22 @@ public class GetCustomerBalancesReport_Handler
 
         var ledger = await _db.CustomerLedgers
             .Where(l => l.TenantId == tenantId && ids.Contains(l.CustomerId))
-            .Select(l => new LedgerRow { Id = l.Id, RefType = l.ReferenceType, CustomerId = l.CustomerId, State = l.State, Delta = l.AmountDelta, PostedAt = l.PostedAt })
+            .Select(l => new LedgerRow { Id = l.Id, RefType = l.ReferenceType, CustomerId = l.CustomerId, State = l.State, Delta = l.AmountDelta, PostedAt = l.PostedAt, EntityId = l.LegalEntityId })
             .ToListAsync(cancellationToken);
+
+        // W4 slice 1: per-entity totals over all rows (each row once); then keep the chosen entity only.
+        var entityNames = await _db.LegalEntities.AsNoTracking().Where(e => e.TenantId == tenantId)
+            .ToDictionaryAsync(e => e.Id, e => e.Name, cancellationToken);
+        var entityTotals = ledger.Where(l => l.State == CustomerLedgerState.Posted)
+            .GroupBy(l => l.EntityId)
+            .Select(g => new EntityTotal { LegalEntityId = g.Key, Name = g.Key is Guid id && entityNames.TryGetValue(id, out var n) ? n : "(no entity)", Total = g.Sum(x => x.Delta) })
+            .Where(t => t.Total != 0m).OrderBy(t => t.Name).ToList();
+        var customerTotals = ledger.Where(l => l.State == CustomerLedgerState.Posted).GroupBy(l => l.CustomerId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Delta));
+        var pendingTotals = ledger.Where(l => l.State == CustomerLedgerState.AuthorizedPending).GroupBy(l => l.CustomerId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Delta));
+        if (request.LegalEntityId is Guid only)
+            ledger = ledger.Where(l => l.EntityId == only).ToList();
 
         var allocs = await _db.CustomerCollectionAllocations
             .Where(a => a.TenantId == tenantId && a.ReversedAt == null)
@@ -65,7 +79,10 @@ public class GetCustomerBalancesReport_Handler
             };
             limits.TryGetValue(c.Id, out var limit);
             row.ApprovedLimit = limit;
-            row.OverLimit = limit.HasValue && (balance + pending) > limit.Value;
+            // The credit limit is per customer (all entities) until DEC-07h/DEC-01 say otherwise.
+            customerTotals.TryGetValue(c.Id, out var allPosted);
+            pendingTotals.TryGetValue(c.Id, out var allPending);
+            row.OverLimit = limit.HasValue && (allPosted + allPending) > limit.Value;
 
             // Ageing uses RECORDED allocations: open = charge - unreversed allocations.
             // A reversal stamps ReversedAt on its allocations, so the original debt
@@ -97,6 +114,8 @@ public class GetCustomerBalancesReport_Handler
             AsOfUtc = now, Rows = rows,
             TotalPostedBalance = rows.Sum(r => r.PostedBalance),
             TotalPendingAuthorized = rows.Sum(r => r.PendingAuthorized),
+            LegalEntityId = request.LegalEntityId,
+            Entities = entityTotals,
         });
     }
 
@@ -108,5 +127,6 @@ public class GetCustomerBalancesReport_Handler
         public CustomerLedgerState State { get; set; }
         public decimal Delta { get; set; }
         public DateTime PostedAt { get; set; }
+        public Guid? EntityId { get; set; }
     }
 }

@@ -13,6 +13,8 @@ public class RecordSupplierPayment_Command : IRequest<Result<RecordSupplierPayme
     public PaymentMode PaymentMode { get; set; }
     public string? Reference { get; set; }
     public string? Remarks { get; set; }
+    /// <summary>W4 slice 1: the shop whose books pay the supplier when there is no open shift (else the shift's shop).</summary>
+    public Guid? ShopId { get; set; }
 
     /// <summary>
     /// C4 final run (09 Dec 2026, G-11): optional idempotency key, taken from the

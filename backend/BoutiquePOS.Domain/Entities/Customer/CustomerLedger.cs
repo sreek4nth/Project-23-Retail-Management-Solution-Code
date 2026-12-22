@@ -14,6 +14,11 @@ namespace BoutiquePOS.Domain.Entities.Customer;
 public class CustomerLedger : TenantAwareEntity
 {
     public Guid CustomerId { get; set; }
+
+    // W4 slice 1 (NR-16, NR-17; W4-01/W4-02): the shop and legal entity whose books this row belongs to.
+    // Set on posting (see FinanceBooks); null only for a group that has no shops (single-store C4 behaviour).
+    public Guid? ShopId { get; set; }
+    public Guid? LegalEntityId { get; set; }
     public CustomerLedgerState State { get; set; } = CustomerLedgerState.Posted;
     public decimal AmountDelta { get; set; }
     public decimal BalanceAfter { get; set; }

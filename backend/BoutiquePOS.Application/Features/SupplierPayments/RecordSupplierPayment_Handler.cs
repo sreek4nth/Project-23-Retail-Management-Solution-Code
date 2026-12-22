@@ -1,5 +1,6 @@
 using BoutiquePOS.Application.Common.Shifts;
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Finance;
 using BoutiquePOS.Domain.Entities.Purchasing;
 using BoutiquePOS.Domain.Enums;
 using BoutiquePOS.Domain.Interfaces;
@@ -91,10 +92,20 @@ public class RecordSupplierPayment_Handler
                 return Result<RecordSupplierPayment_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
             }
 
+            // W4 slice 1: the payment belongs to one shop's books (shift's shop, else chosen shop, else main shop).
+            var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, shiftId, request.ShopId, cancellationToken);
+            if (bookError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                return Result<RecordSupplierPayment_Response>.Failure(bookError, "shop_not_allowed");
+            }
+
             var payment = new SupplierPayment
             {
                 TenantId = tenantId,
                 ShiftId = shiftId,
+                ShopId = book.ShopId,
+                LegalEntityId = book.LegalEntityId,
                 SupplierId = request.SupplierId,
                 PaymentDate = request.PaymentDate,
                 Amount = request.Amount,
@@ -119,6 +130,8 @@ public class RecordSupplierPayment_Handler
                 SupplierId = request.SupplierId,
                 MovementType = SupplierLedgerMovementType.PaymentPosted,
                 ReferenceId = payment.Id,
+                ShopId = book.ShopId,
+                LegalEntityId = book.LegalEntityId,
                 AmountDelta = -request.Amount,
                 BalanceAfter = newBalance,
                 Reason = $"Supplier payment of {request.Amount:0.00}",
@@ -170,6 +183,7 @@ public class RecordSupplierPayment_Handler
         sb.Append("mode=").Append((int)r.PaymentMode).Append('|');
         sb.Append("ref=").Append(Q(r.Reference?.Trim())).Append('|');
         sb.Append("rem=").Append(Q(r.Remarks?.Trim())).Append('|');
+        if (r.ShopId is Guid shop) sb.Append("shop=").Append(shop.ToString("D")).Append('|');   // W4 slice 1 (absent = as before)
         // Column is varchar(64): store the SHA-256 hex, as ProcessExchange_Handler does.
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }

@@ -1234,6 +1234,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid?>("IdempotencyKey")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("PaymentMode")
                         .HasColumnType("integer");
 
@@ -1251,6 +1254,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShopId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("TenantId")
@@ -1273,6 +1279,8 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique()
                         .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "LegalEntityId");
 
                     b.HasIndex("TenantId", "ReversedAt");
 
@@ -1344,6 +1352,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -1358,6 +1369,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("State")
                         .HasColumnType("integer");
@@ -1375,6 +1389,8 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasIndex("ReferenceType", "ReferenceId");
 
                     b.HasIndex("TenantId", "CustomerId", "PostedAt");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "CustomerId");
 
                     b.ToTable("customer_ledgers", (string)null);
                 });
@@ -4302,6 +4318,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("MovementType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -4318,6 +4337,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("ReferenceId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid");
 
@@ -4330,6 +4352,8 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("TenantId", "LegalEntityId", "SupplierId");
 
                     b.HasIndex("TenantId", "SupplierId", "OccurredAt");
 
@@ -4348,6 +4372,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("date");
@@ -4374,6 +4401,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid?>("ShiftId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid");
 
@@ -4388,6 +4418,8 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasIndex("ShiftId");
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("TenantId", "LegalEntityId");
 
                     b.HasIndex("TenantId", "ShiftId");
 

@@ -66,6 +66,7 @@ export interface RecordCollectionInput {
   // user attempt and reuse on retry of the SAME attempt (e.g. after a lost
   // HTTP response), never on a genuinely new collection.
   idempotencyKey?: string;
+  shopId?: string; // W4 slice 1: books of this shop when there is no open shift
 }
 
 export interface RecordCollectionResult {

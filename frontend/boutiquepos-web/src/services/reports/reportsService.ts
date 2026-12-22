@@ -118,16 +118,18 @@ export const taxHsnReportService = {
 
 export const customerBalancesReportService = {
   // Owner-only, point-in-time snapshot - no date range.
-  getReport: async (): Promise<CustomerBalancesReport> => {
-    const { data } = await apiClient.get<CustomerBalancesReport>('/reports/customer-balances');
+  getReport: async (legalEntityId?: string | null): Promise<CustomerBalancesReport> => {
+    const { data } = await apiClient.get<CustomerBalancesReport>('/reports/customer-balances',
+      legalEntityId ? { params: { legalEntityId } } : undefined);
     return data;
   },
 };
 
 export const supplierPayablesReportService = {
   // Owner-only, point-in-time snapshot - no date range.
-  getReport: async (): Promise<SupplierPayablesReport> => {
-    const { data } = await apiClient.get<SupplierPayablesReport>('/reports/supplier-payables');
+  getReport: async (legalEntityId?: string | null): Promise<SupplierPayablesReport> => {
+    const { data } = await apiClient.get<SupplierPayablesReport>('/reports/supplier-payables',
+      legalEntityId ? { params: { legalEntityId } } : undefined);
     return data;
   },
 };

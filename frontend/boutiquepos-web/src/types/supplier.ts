@@ -114,6 +114,7 @@ export interface RecordSupplierPaymentInput {
   paymentMode: SupplierPaymentMode;
   reference?: string;
   remarks?: string;
+  shopId?: string; // W4 slice 1: books of this shop when there is no open shift
 }
 
 export interface RecordSupplierPaymentResult {
