@@ -163,6 +163,8 @@ public class W3_Ocr_Tests
         db.Categories.Add(category);
         db.Products.AddRange(emulsion, putty);
         db.ProductVariants.AddRange(emulsionVariant, puttyVariant);
+        // W4-0: PDF processing is OFF by default (GAP-W3-001); scanned-PDF tests switch it on.
+        db.ConfigurationValues.Add(new ConfigurationValue { TenantId = tid, Key = "documents.pdf_text_reading", Level = ConfigLevel.Group, ScopeId = Guid.Empty, Value = "on", Version = 1, IsCurrent = true, ChangedByUserId = owner.UserId });
         if (ocrSetting is not null)
             db.ConfigurationValues.Add(new ConfigurationValue { TenantId = tid, Key = "documents.ocr", Level = ConfigLevel.Group, ScopeId = Guid.Empty, Value = ocrSetting, Version = 1, IsCurrent = true, ChangedByUserId = owner.UserId });
         await db.SaveChangesAsync();

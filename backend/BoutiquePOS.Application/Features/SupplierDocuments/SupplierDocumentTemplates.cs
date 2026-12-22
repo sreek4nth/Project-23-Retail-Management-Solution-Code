@@ -224,7 +224,7 @@ public class TryTemplate_Handler : IRequestHandler<TryTemplate_Query, Result<Tem
         var doc = await _db.SupplierDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Id == q.DocumentId, ct);
         var text = doc?.ExtractedText;
         if (doc is null || string.IsNullOrWhiteSpace(text))
-            return Result<TemplatePreview>.Failure("This document has no text read from it (it may be a scan).", TemplateErrors.NothingToRead);
+            return Result<TemplatePreview>.Failure("This document has no text read from it (it may be a scan, or PDF text reading is switched off in Settings).", TemplateErrors.NothingToRead);
         q.Rules = DocumentReading.Tidy(q.Rules);   // W3-10
         var preview = new TemplatePreview { RuleProblems = DocumentReading.Check(q.Rules), MatchTextFound = DocumentReading.Matches(q.Rules, text) };
         if (preview.RuleProblems.Count > 0) return Result<TemplatePreview>.Success(preview);
