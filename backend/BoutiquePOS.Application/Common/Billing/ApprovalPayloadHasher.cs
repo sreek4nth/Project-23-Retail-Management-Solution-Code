@@ -245,6 +245,21 @@ public static class ApprovalPayloadHasher
     /// refund total. Any change (extra unit, different line, different amount) produces
     /// a different hash and the token is rejected.
     /// </summary>
+    /// <summary>
+    /// W4 slice 7 (CTL-07, CTL-09; check W4-06): over-limit credit approval. Canonical form:
+    ///   "CreditLimitException|v1|customer={id}|credit={F2}|exposure={F2}|limit={F2}"
+    /// Binds the approval to this customer, this credit amount, the customer's balance after the sale and the
+    /// limit at approval; any change (another sale, a collection, a new limit) needs a new approval.
+    /// </summary>
+    public static string ComputeCreditLimitExceptionHash(Guid customerId, decimal creditAmount, decimal projectedExposure, decimal limit)
+    {
+        var text = $"{ApprovalPurpose.CreditLimitException}|v1|customer={customerId:D}" +
+                   $"|credit={creditAmount.ToString("F2", CultureInfo.InvariantCulture)}" +
+                   $"|exposure={projectedExposure.ToString("F2", CultureInfo.InvariantCulture)}" +
+                   $"|limit={limit.ToString("F2", CultureInfo.InvariantCulture)}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+    }
+
     public static string ComputeReturnLimitHash(
         Guid originalSaleId,
         IEnumerable<(Guid SaleItemId, decimal Quantity)> lines,

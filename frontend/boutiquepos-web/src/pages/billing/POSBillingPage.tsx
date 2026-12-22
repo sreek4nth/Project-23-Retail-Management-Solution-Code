@@ -16,6 +16,7 @@ import { validateCartForCheckout } from '../../services/billing/cartValidator';
 import { salesService } from '../../services/billing/salesService';
 import { scanToCart } from '../../services/billing/scannerService';
 import ManagerApprovalDialog from '../../components/billing/ManagerApprovalDialog';
+import CreditOverLimitApproval from '../../components/billing/CreditOverLimitApproval';
 import ShiftStatusBanner from '../../components/shifts/ShiftStatusBanner';
 import { CASHIER_DISCOUNT_PCT_LIMIT } from '../../services/billing/discountThreshold';
 import { effectiveUnitPrice, listUnitPrice } from '../../services/billing/priceOverride';
@@ -47,6 +48,8 @@ export default function POSBillingPage() {
   const [invoice, setInvoice] = useState<InvoicePreview | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  // W4 slice 7: over-limit credit needs a second owner/manager; the discount approval used on the try is kept.
+  const [overLimit, setOverLimit] = useState<{ managerApprovalTokenId?: string } | null>(null);
   // C4 P0-6: re-check the shift banner after the server refuses cash for no open shift.
   const [shiftCheck, setShiftCheck] = useState(0);
   // C3: shown when the server rejects the sale because the bill total changed.
@@ -558,7 +561,7 @@ export default function POSBillingPage() {
     await handleCompleteSaleApproved();
   };
 
-  const handleCompleteSaleApproved = async (managerApprovalTokenId?: string) => {
+  const handleCompleteSaleApproved = async (managerApprovalTokenId?: string, creditApprovalTokenId?: string) => {
     if (cartItems.length === 0 || reconciliationError || cartError) return;
     setCompleting(true);
     setCompleteError(null);
@@ -592,6 +595,7 @@ export default function POSBillingPage() {
         acknowledgedGrandTotal: calc.grandTotal,
         managerApprovalTokenId,
         isCreditSale: sellOnCredit,
+        creditApprovalTokenId,
       });
       const data = res.data;
 
@@ -637,7 +641,13 @@ export default function POSBillingPage() {
         setCompleteError(err?.response?.data?.error ?? 'Open your shift before taking cash.');
         return;
       }
-      if (code === 'credit_limit_exceeded' || code === 'credit_sale_forbidden') {
+      if (code === 'credit_limit_exceeded' || code === 'credit_approval_invalid') {
+        // W4 slice 7: nothing was posted; a second owner/manager may approve this exact sale above the limit.
+        setCompleteError(err?.response?.data?.error ?? 'Credit limit would be exceeded.');
+        setOverLimit({ managerApprovalTokenId });
+        return;
+      }
+      if (code === 'credit_sale_forbidden') {
         // C4 final run, G-02: definite refusals - nothing was posted.
         setCompleteError(err?.response?.data?.error ?? 'Credit sale refused.');
         if (selectedCustomer) creditLimitService.check(selectedCustomer.id, 0).then(setCreditInfo).catch(() => {});
@@ -810,6 +820,14 @@ export default function POSBillingPage() {
           cartPayload={pendingApproval.cartPayload}
           onApprove={(tokenId) => pendingApproval.proceed(tokenId)}
           onCancel={() => setPendingApproval(null)}
+        />
+      )}
+      {overLimit && selectedCustomer && (
+        <CreditOverLimitApproval
+          customerId={selectedCustomer.id}
+          creditAmount={Math.round((calc.grandTotal - tenderedTotal) * 100) / 100}
+          onApproved={(tokenId) => { const m = overLimit.managerApprovalTokenId; setOverLimit(null); void handleCompleteSaleApproved(m, tokenId); }}
+          onCancel={() => setOverLimit(null)}
         />
       )}
       {invoice && <InvoiceView invoice={invoice} onClose={() => { setInvoice(null); resetForNextSale(); }} />}

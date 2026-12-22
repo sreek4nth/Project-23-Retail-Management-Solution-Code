@@ -376,6 +376,7 @@ public class ListDeliveries_Query : IRequest<Result<List<DeliveryTaskItem>>>
 {
     public Guid? ShopId { get; set; }
     public DeliveryTaskState? State { get; set; }
+    public Guid? SaleId { get; set; }   // W4 slice 7: the deliveries of one bill (for a return)
 }
 
 public class ListDeliveries_Handler : IRequestHandler<ListDeliveries_Query, Result<List<DeliveryTaskItem>>>
@@ -402,6 +403,7 @@ public class ListDeliveries_Handler : IRequestHandler<ListDeliveries_Query, Resu
         }
         if (request.ShopId is Guid shopId) query = query.Where(t => t.IssuingShopId == shopId || t.SupplyingShopId == shopId);
         if (request.State is DeliveryTaskState state) query = query.Where(t => t.State == state);
+        if (request.SaleId is Guid saleId) query = query.Where(t => t.SaleId == saleId);
         var tasks = await query.OrderByDescending(t => t.CreatedAt).Take(200).ToListAsync(ct);
         return Result<List<DeliveryTaskItem>>.Success(await DeliveryRead.ToItemsAsync(_db, tenantId, _user, tasks, false, ct));
     }

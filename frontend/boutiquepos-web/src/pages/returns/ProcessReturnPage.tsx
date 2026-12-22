@@ -5,6 +5,7 @@
 // styles using design tokens. Removed leftover debug console.log statements.
 // All logic, routes, and data behaviour unchanged.
 
+import ReturnDeliveryChooser, { type ReturnDeliveryChoice } from '../../components/returns/ReturnDeliveryChooser';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import InvoiceSearchWidget from '../../components/returns/InvoiceSearchWidget';
@@ -25,6 +26,7 @@ export default function ProcessReturnPage() {
   const [saleData, setSaleData]         = useState<ReturnableItemsResponse | null>(preloaded ?? null);
   const [selected, setSelected]         = useState<ReturnItemInput[]>([]);
   const [returnReason, setReturnReason] = useState('');
+  const [deliveryChoice, setDeliveryChoice] = useState<ReturnDeliveryChoice>({});   // W4 slice 7
   const [notes, setNotes]               = useState('');
   const [submitting, setSubmitting]     = useState(false);
   const [error, setError]               = useState<string | null>(null);
@@ -99,6 +101,7 @@ export default function ProcessReturnPage() {
         returnReason: returnReason.trim(),
         notes: notes.trim() || undefined,
         returnApprovalTokenId,
+        ...deliveryChoice,
       });
       navigate(`/returns/${result.saleReturnId}`, { state: { justCreated: true } });
     } catch (err: unknown) {
@@ -179,6 +182,8 @@ export default function ProcessReturnPage() {
               Change invoice
             </button>
           </div>
+
+          <ReturnDeliveryChooser saleId={saleData.saleId} value={deliveryChoice} onChange={setDeliveryChoice} />
 
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px' }}>
             {/* Left: item selector */}

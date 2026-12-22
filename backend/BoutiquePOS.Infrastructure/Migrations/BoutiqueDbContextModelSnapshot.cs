@@ -5169,6 +5169,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DeliveryTaskId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -5184,6 +5187,13 @@ namespace BoutiquePOS.Infrastructure.Migrations
 
                     b.Property<DateTime>("ReturnDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReturnLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReturnLocationKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("ReturnReason")
                         .IsRequired()
@@ -5217,6 +5227,8 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.HasIndex("ReturnApprovalTokenId");
 
                     b.HasIndex("ShopId");
+
+                    b.HasIndex("TenantId", "DeliveryTaskId");
 
                     b.HasIndex("TenantId", "OriginalSaleId");
 

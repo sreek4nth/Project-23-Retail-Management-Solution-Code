@@ -3,8 +3,8 @@ import apiClient from '../../api/apiClient';
 import type { CreateDeliveryInput, DeliverableBill, DeliveryPlace, DeliveryState, DeliveryTask } from '../../types/deliveries';
 
 export const deliveriesService = {
-  list: async (state?: DeliveryState): Promise<DeliveryTask[]> =>
-    (await apiClient.get<DeliveryTask[]>('/deliveries', { params: { state } })).data,
+  list: async (state?: DeliveryState, saleId?: string): Promise<DeliveryTask[]> =>
+    (await apiClient.get<DeliveryTask[]>('/deliveries', { params: { state, saleId } })).data,
   bill: async (invoiceNumber: string): Promise<DeliverableBill> =>
     (await apiClient.get<DeliverableBill>('/deliveries/bill', { params: { invoiceNumber } })).data,
   places: async (saleId: string): Promise<DeliveryPlace[]> =>
