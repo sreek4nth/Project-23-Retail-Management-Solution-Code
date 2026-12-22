@@ -152,6 +152,8 @@ public interface IAppDbContext
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent> SupplierDocumentEvents { get; }
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentTemplate> SupplierDocumentTemplates { get; }   // W3 slice 6
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierItemAlias> SupplierItemAliases { get; }                // W3 slice 6
+    DbSet<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderSetting> ExtractionProviderSettings { get; } // W3 slice 9
+    DbSet<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderUsage> ExtractionProviderUsages { get; }     // W3 slice 9
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     DatabaseFacade Database { get; }

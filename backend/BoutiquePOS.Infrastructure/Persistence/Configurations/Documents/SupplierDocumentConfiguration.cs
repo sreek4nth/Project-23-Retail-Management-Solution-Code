@@ -77,3 +77,37 @@ public class SupplierItemAliasConfiguration : IEntityTypeConfiguration<SupplierI
         builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.SupplierItemText }).IsUnique();
     }
 }
+
+// W3 slice 9: optional provider settings (one row per business) and its usage log.
+public class ExtractionProviderSettingConfiguration : IEntityTypeConfiguration<ExtractionProviderSetting>
+{
+    public void Configure(EntityTypeBuilder<ExtractionProviderSetting> builder)
+    {
+        builder.ToTable("extraction_provider_settings");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.AdapterCode).HasMaxLength(50);
+        builder.Property(x => x.Model).HasMaxLength(100);
+        builder.Property(x => x.CredentialReference).HasMaxLength(80);
+        builder.Property(x => x.MonthlyCostLimit).HasColumnType("numeric(18,2)");
+        builder.Property(x => x.EstimatedCostPerCall).HasColumnType("numeric(18,2)");
+        builder.Property(x => x.AllowedSupplierIdsJson).IsRequired().HasColumnType("text");
+        builder.Property(x => x.LastProbeFingerprint).HasMaxLength(240);
+        builder.HasIndex(x => x.TenantId).IsUnique();
+    }
+}
+
+public class ExtractionProviderUsageConfiguration : IEntityTypeConfiguration<ExtractionProviderUsage>
+{
+    public void Configure(EntityTypeBuilder<ExtractionProviderUsage> builder)
+    {
+        builder.ToTable("extraction_provider_usage");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.AdapterCode).IsRequired().HasMaxLength(50);
+        builder.Property(x => x.Model).HasMaxLength(100);
+        builder.Property(x => x.Kind).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.Outcome).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.EstimatedCost).HasColumnType("numeric(18,2)");
+        builder.Property(x => x.Error).HasMaxLength(300);
+        builder.HasIndex(x => new { x.TenantId, x.OccurredAt });
+    }
+}

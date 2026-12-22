@@ -175,6 +175,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent> SupplierDocumentEvents => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentTemplate> SupplierDocumentTemplates => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentTemplate>();   // W3 slice 6
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierItemAlias> SupplierItemAliases => Set<BoutiquePOS.Domain.Entities.Documents.SupplierItemAlias>();                     // W3 slice 6
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderSetting> ExtractionProviderSettings => Set<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderSetting>(); // W3 slice 9
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderUsage> ExtractionProviderUsages => Set<BoutiquePOS.Domain.Entities.Documents.ExtractionProviderUsage>();       // W3 slice 9
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -333,6 +335,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentEventConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentTemplateConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierItemAliasConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.ExtractionProviderSettingConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.ExtractionProviderUsageConfiguration());
 
         // C4 Phase D: Customer credit, store credit, collections
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerLedgerConfiguration());

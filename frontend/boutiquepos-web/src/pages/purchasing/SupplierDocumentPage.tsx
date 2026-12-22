@@ -8,6 +8,7 @@ import { supplierService } from '../../services/supplier/supplierService';
 import { parsePlace, placeValue, stockPlacesService } from '../../services/stock/stockPlacesService';
 import { STATUS_LABEL, supplierDocumentService } from '../../services/purchasing/supplierDocumentService';
 import { supplierTemplateService } from '../../services/purchasing/supplierTemplateService';
+import { extractionProviderService } from '../../services/purchasing/extractionProviderService';
 import type { SupplierListItem } from '../../types/supplier';
 import type { StockPlace } from '../../types/stockPlaces';
 import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentDraftLine, SupplierDocumentReview, SupplierDocumentTemplate } from '../../types/supplierDocument';
@@ -135,6 +136,12 @@ export default function SupplierDocumentPage() {
                       onClick={() => act(() => supplierTemplateService.readDocument(doc.documentId, templateId || undefined), 'The file could not be read with a template.')}>
                 Read into draft
               </button>
+              {doc.providerEnabled && (
+                <button type="button" disabled={busy || dirty} className="rms-button"
+                        onClick={() => act(() => extractionProviderService.readDocument(doc.documentId), 'The optional provider could not read the file.')}>
+                  Read with optional provider
+                </button>
+              )}
               <span style={{ fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Makes a new draft version; any approval must be given again.</span>
             </div>
           )}

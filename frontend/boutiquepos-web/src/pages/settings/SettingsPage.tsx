@@ -1,6 +1,7 @@
 // W1 slice 4d: everyone can see settings and change their own; the owner can also set values
 // for all shops, a legal entity, a shop or a counter.
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { getApiError } from '../../api/apiError';
 import SettingCard from '../../components/settings/SettingCard';
@@ -71,6 +72,12 @@ export default function SettingsPage() {
             {/* Update this line when more screens use these values. */}
       <p className="rms-muted">Values are saved. Used so far: "Brand is required for products" (Products page) and the rate names (Rates on the Variants page).</p>
 
+      {isOwner && (
+        <p className="rms-muted">
+          {/* W3 slice 9 */}
+          <Link to="/settings/extraction-provider">Optional outside reading provider (default off) →</Link>
+        </p>
+      )}
       {isOwner && (
         <div className="rms-form">
           <label>
