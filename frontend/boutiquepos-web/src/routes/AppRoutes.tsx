@@ -91,6 +91,7 @@ import DirectPurchasePage              from '../pages/purchasing/DirectPurchaseP
 import SupplierDocumentsPage           from '../pages/purchasing/SupplierDocumentsPage'; // W3 slice 5
 import SupplierDocumentPage            from '../pages/purchasing/SupplierDocumentPage';  // W3 slice 5
 import SupplierTemplatesPage           from '../pages/purchasing/SupplierTemplatesPage'; // W3 slice 6
+import ExtractionProviderPage          from '../pages/settings/ExtractionProviderPage';  // W3 slice 9
 import GoodsReceiptDetailPage          from '../pages/purchaseOrders/GoodsReceiptDetailPage';
 import PostSupplierBillPage            from '../pages/suppliers/PostSupplierBillPage';
 import SupplierBillCostingPage         from '../pages/suppliers/SupplierBillCostingPage';   // W3 slice 3
@@ -199,6 +200,7 @@ export default function AppRoutes() {
             <Route path="/admin/support-access" element={<SupportAccessPage />} />
              {/* W1 slice 4d — Settings */}
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/extraction-provider" element={<ExtractionProviderPage />} />
 
           {/* Phase 8 — Supplier Management */}
           <Route path="/suppliers"                element={<SuppliersPage />} />

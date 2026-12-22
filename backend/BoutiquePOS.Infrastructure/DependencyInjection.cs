@@ -39,6 +39,10 @@ public static class DependencyInjection
         services.AddSingleton<BoutiquePOS.Application.Common.Documents.IPdfTextReader, BoutiquePOS.Infrastructure.Documents.PdfPigTextReader>();
         // W3 slice 7: OCR with the Tesseract program, run as a separate process (no external service).
         services.AddSingleton<BoutiquePOS.Application.Common.Documents.IOcrEngine, BoutiquePOS.Infrastructure.Documents.TesseractOcrEngine>();
+        // W3 slice 9: optional outside reading provider boundary. NO adapter (IExtractionProvider) is
+        // registered in this build, so no outside or paid call is possible; the allow list is empty by default.
+        services.AddSingleton<BoutiquePOS.Application.Common.Documents.ICredentialResolver, BoutiquePOS.Infrastructure.Documents.EnvironmentCredentialResolver>();
+        services.AddSingleton<BoutiquePOS.Application.Common.Documents.IProviderAllowList, BoutiquePOS.Infrastructure.Documents.ConfigurationProviderAllowList>();
 
         // Phase 7 ? Audit logging
 services.AddScoped<IAuditLogService, AuditLogService>();

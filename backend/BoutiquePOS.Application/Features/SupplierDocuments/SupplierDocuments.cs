@@ -106,6 +106,7 @@ public class SupplierDocument_Response
     public string? TemplateName { get; set; }
     public string? TextSource { get; set; }                     // W3 slice 7: PdfText | Ocr
     public List<string> UnsureWords { get; set; } = new();      // W3 slice 7: OCR words it was not sure of
+    public bool ProviderEnabled { get; set; }                   // W3 slice 9: the optional provider is switched on
     public List<string> Problems { get; set; } = new();
     public List<SupplierDocumentEventItem> Events { get; set; } = new();
 }
@@ -236,6 +237,7 @@ internal static class SupplierDocumentRules
         if (withEvents)
         {
             response.ExtractedText = doc.ExtractedText;
+            response.ProviderEnabled = await db.ExtractionProviderSettings.AsNoTracking().AnyAsync(s => s.TenantId == doc.TenantId && s.IsEnabled, ct);
             if (doc.TemplateId is Guid templateId)
                 response.TemplateName = await db.SupplierDocumentTemplates.AsNoTracking().Where(t => t.Id == templateId).Select(t => t.Name).FirstOrDefaultAsync(ct);
         }

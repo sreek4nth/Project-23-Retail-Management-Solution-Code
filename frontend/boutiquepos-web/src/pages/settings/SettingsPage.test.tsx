@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '../../auth/AuthContext';
 import { organizationService } from '../../services/organization/organizationService';
 import { settingsService } from '../../services/settings/settingsService';
@@ -48,7 +49,7 @@ const showAs = (role: string) =>
     const user = { userId: 'u1', email: '', fullName: '', role, token: '' };
     root.render(
       <AuthContext.Provider value={{ user, login: () => {}, logout: () => {}, isAuthenticated: true }}>
-        <SettingsPage />
+        <MemoryRouter><SettingsPage /></MemoryRouter>
       </AuthContext.Provider>,
     );
   });

@@ -62,6 +62,7 @@ export interface SupplierDocument {
   templateName?: string | null;
   textSource?: 'PdfText' | 'Ocr' | null;   // W3 slice 7
   unsureWords?: string[];
+  providerEnabled?: boolean;   // W3 slice 9
   problems: string[];
   events: SupplierDocumentEvent[];
 }
