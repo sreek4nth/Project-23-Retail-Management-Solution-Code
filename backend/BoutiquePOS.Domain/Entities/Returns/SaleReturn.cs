@@ -35,6 +35,12 @@ public class SaleReturn : TenantAwareEntity
     public Guid? ShopId { get; set; }
     public Guid? CounterId { get; set; }
 
+    // W4 slice 7 (NR-10, NR-14): where the returned goods are put back, when it is not the shop of the return
+    // (for example the shop that delivered them), and the cross-shop delivery the return belongs to. Null = as before.
+    public BoutiquePOS.Domain.Entities.Inventory.StockLocationKind? ReturnLocationKind { get; set; }
+    public Guid? ReturnLocationId { get; set; }
+    public Guid? DeliveryTaskId { get; set; }
+
     public string? Notes { get; set; }
 
     // Navigation

@@ -144,6 +144,8 @@ export interface CompleteSaleRequest {
   managerApprovalTokenId?: string;
   // C4 final run, G-02: owner/manager credit sale (no tender for the credit portion).
   isCreditSale?: boolean;
+  // W4 slice 7: a second owner/manager's approval for a credit sale above the customer's limit.
+  creditApprovalTokenId?: string;
 }
 
 export interface CompleteSaleItemResponse {

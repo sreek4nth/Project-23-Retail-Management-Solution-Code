@@ -37,7 +37,10 @@ public static class ReturnPostingService
         IReadOnlyDictionary<Guid, SaleReturnDisposition>? Dispositions = null,
         // W2 slice 2a (GAP-W1-021): from the processing user's shift.
         Guid? ShopId = null,
-        Guid? CounterId = null);
+        Guid? CounterId = null,
+        // W4 slice 7: where the goods go back (null = the return's shop, as before) and the delivery it belongs to.
+        BoutiquePOS.Application.Common.Inventory.StockPlace? ReturnPlace = null,
+        Guid? DeliveryTaskId = null);
 
     public sealed record Output(
         SaleReturn SaleReturn,
@@ -70,7 +73,10 @@ public static class ReturnPostingService
             Notes                 = input.Notes?.Trim(),
             ReturnApprovalTokenId = approvalToken?.Id,
             ShopId                = input.ShopId,
-            CounterId             = input.CounterId
+            CounterId             = input.CounterId,
+            ReturnLocationKind    = input.ReturnPlace?.Kind,
+            ReturnLocationId      = input.ReturnPlace?.LocationId,
+            DeliveryTaskId        = input.DeliveryTaskId,
         };
 
         // 5b. C4 P0-5: consume the token atomically (single use). The conditional

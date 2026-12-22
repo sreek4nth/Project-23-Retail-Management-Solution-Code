@@ -20,8 +20,8 @@ public class DeliveriesController : ControllerBase
     public DeliveriesController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] Guid? shopId, [FromQuery] DeliveryTaskState? state)
-        => Reply(await _mediator.Send(new ListDeliveries_Query { ShopId = shopId, State = state }));
+    public async Task<IActionResult> List([FromQuery] Guid? shopId, [FromQuery] DeliveryTaskState? state, [FromQuery] Guid? saleId)
+        => Reply(await _mediator.Send(new ListDeliveries_Query { ShopId = shopId, State = state, SaleId = saleId }));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id) => Reply(await _mediator.Send(new GetDelivery_Query { DeliveryTaskId = id }));

@@ -1,0 +1,64 @@
+// W4 slice 7 (OPS-08, CTL-06, CTL-09; W4-06): inventory and payment problems that need a person, for the shops
+// the owner or manager can see. Read only: each line opens the screen where the problem is fixed.
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import apiClient from '../../api/apiClient';
+import { getApiError } from '../../api/apiError';
+import { useShop } from '../../shop/ShopContext';
+
+export interface ExceptionItem { kind: string; shop: string; reference: string; detail: string; amount: number | null; at: string; link: string }
+
+export const exceptionsService = {
+  list: async (shopId?: string): Promise<ExceptionItem[]> =>
+    (await apiClient.get<ExceptionItem[]>('/exceptions', { params: { shopId } })).data,
+};
+
+export default function ExceptionListPage() {
+  const { scope } = useShop();
+  const [shopId, setShopId] = useState('');
+  const [items, setItems] = useState<ExceptionItem[] | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setError('');
+    try { setItems(await exceptionsService.list(shopId || undefined)); }
+    catch (err) { setItems([]); setError(getApiError(err, 'Could not load the exception list.').message); }
+  }, [shopId]);
+  useEffect(() => { void load(); }, [load]);
+
+  const kinds = items ? Array.from(new Set(items.map(i => i.kind))) : [];
+  return (
+    <div style={{ padding: '32px', maxWidth: '980px' }}>
+      <h2 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0' }}>Exceptions</h2>
+      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+        Stock and payment problems that need someone: payment exceptions, deliveries not done, stock below zero, counts to approve, refunds not settled and customers over their credit limit.
+      </p>
+      <label style={{ fontSize: '13px' }}>Shop{' '}
+        <select aria-label="Shop" value={shopId} onChange={e => setShopId(e.target.value)}>
+          <option value="">All my shops</option>
+          {(scope?.shops ?? []).map(s => <option key={s.shopId} value={s.shopId}>{s.code} · {s.name}</option>)}
+        </select>
+      </label>
+      {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
+      {items && items.length === 0 && !error && <p style={{ fontSize: '13px' }} data-testid="no-exceptions">Nothing needs attention.</p>}
+      {items && items.length > 0 && (
+        <>
+          <p style={{ fontSize: '13px' }} data-testid="exception-counts">{kinds.map(k => `${k}: ${items.filter(i => i.kind === k).length}`).join(' · ')}</p>
+          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+            <thead><tr style={{ textAlign: 'left' }}><th>When</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th style={{ textAlign: 'right' }}>Amount / qty</th><th /></tr></thead>
+            <tbody>
+              {items.map((i, n) => (
+                <tr key={n} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                  <td>{new Date(i.at).toLocaleDateString('en-IN')}</td>
+                  <td>{i.kind}</td><td>{i.shop}</td><td>{i.reference}</td><td>{i.detail}</td>
+                  <td style={{ textAlign: 'right' }}>{i.amount === null ? '' : i.amount.toLocaleString('en-IN', { maximumFractionDigits: 3 })}</td>
+                  <td><Link to={i.link}>Open</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}

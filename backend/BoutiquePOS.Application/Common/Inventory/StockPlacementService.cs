@@ -163,6 +163,12 @@ public static class StockPlacementService
                 break;
             case MovementType.SaleReturn:
             case MovementType.Exchange:
+                // W4 slice 7: a return may put the goods back at a chosen place (for example the shop that delivered them).
+                var back = await db.SaleReturns.AsNoTracking().IgnoreQueryFilters()
+                    .Where(r => r.TenantId == tenantId && r.Id == ledger.ReferenceId && r.ReturnLocationId != null)
+                    .Select(r => new { r.ReturnLocationKind, r.ReturnLocationId }).FirstOrDefaultAsync(ct);
+                if (back is { ReturnLocationKind: StockLocationKind backKind, ReturnLocationId: Guid backId })
+                    return await FindPlaceAsync(db, tenantId, backKind, backId, ct) ?? fallback;
                 shopId = await db.SaleReturns.AsNoTracking().IgnoreQueryFilters()
                              .Where(r => r.TenantId == tenantId && r.Id == ledger.ReferenceId).Select(r => r.ShopId).FirstOrDefaultAsync(ct)
                          ?? await SaleShopAsync(db, tenantId, ledger.ReferenceId, ct);

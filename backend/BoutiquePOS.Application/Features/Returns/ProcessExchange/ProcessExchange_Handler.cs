@@ -289,6 +289,13 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
         var quote = quoteResult.Data!;
         var returnValue = quote.TotalRefundable; // R
 
+        // W4 slice 7: goods still waiting on a pending cross-shop delivery cannot be exchanged either.
+        var (_, deliveryError, deliveryCode) = await BoutiquePOS.Application.Features.Deliveries.DeliveryReturnRules.CheckAsync(
+            _context, tenantId, _currentUserContext, sale.Id, sale.ShopId,
+            quote.Lines.Select(l => (l.SaleItemId, l.ReturnQuantity)).ToList(), null, null, null, cancellationToken);
+        if (deliveryError is not null)
+            return Result<ProcessExchange_Response>.Failure(deliveryError, deliveryCode!);
+
         // 5. C4 P0-5 (exactly ProcessReturn_Handler's cashier return-limit check,
         //    applied to the exchange's return leg). Managers/owners are not limited.
         ApprovalToken? returnApprovalToken = null;

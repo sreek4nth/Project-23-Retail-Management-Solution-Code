@@ -12,6 +12,9 @@ public class SaleReturnConfiguration : IEntityTypeConfiguration<SaleReturn>
 
         entity.Property(e => e.ReturnReason).IsRequired().HasMaxLength(500);
         entity.Property(e => e.Notes).HasMaxLength(1000);
+        // W4 slice 7: place the goods go back to, and the delivery the return belongs to.
+        entity.Property(e => e.ReturnLocationKind).HasConversion<string>().HasMaxLength(20);
+        entity.HasIndex(e => new { e.TenantId, e.DeliveryTaskId });
         entity.Property(e => e.TotalRefundableAmount).HasColumnType("numeric(18,2)");
         entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
 

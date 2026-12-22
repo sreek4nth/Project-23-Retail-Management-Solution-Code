@@ -29,6 +29,12 @@ export const creditLimitService = {
       { approvalTokenId: token.approvalTokenId, approvedAmount })).data;
   },
 
+  // W4 slice 7 (CTL-07, CTL-09): a second owner/manager approves a credit sale above the limit. The token is bound
+  // on the server to this user, customer, credit amount, balance after the sale and limit (60 seconds, once).
+  approveOverLimit: async (customerId: string, creditAmount: number, managerEmail: string, pin: string) =>
+    (await apiClient.post('/credit-sales/approval-token', { customerId, creditAmount, managerEmail, pin })).data as
+      { approvalTokenId: string; managerName: string; balanceAfterSale: number; limit: number },
+
   reject: async (approvalId: string, reason: string) =>
     (await apiClient.post(`/credit-limits/${approvalId}/reject`, { reason })).data,
 };

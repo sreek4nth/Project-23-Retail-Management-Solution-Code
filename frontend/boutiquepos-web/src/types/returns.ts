@@ -55,6 +55,10 @@ export interface ProcessReturnRequest {
   notes?: string;
   /** C4: manager token when a cashier's refund exceeds the return limit. */
   returnApprovalTokenId?: string;
+  /** W4 slice 7: the cross-shop delivery this return belongs to, and where the goods go back. */
+  deliveryTaskId?: string;
+  returnLocationKind?: 'Shop' | 'Godown';
+  returnLocationId?: string;
 }
 
 export interface ProcessReturnItemResponse {

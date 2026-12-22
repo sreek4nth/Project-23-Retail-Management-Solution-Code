@@ -285,6 +285,12 @@ export default function Sidebar() {
             📒 DayBook
           </NavLink>
         )}
+        {/* W4 slice 7: inventory and payment exception list (owner/manager, as the API) */}
+        {isOwnerOrManager && (
+          <NavLink to="/exceptions" style={({ isActive }) => getLinkStyle(isActive)}>
+            🚩 Exceptions
+          </NavLink>
+        )}
 
         {isOwnerOrManager && (
           <>

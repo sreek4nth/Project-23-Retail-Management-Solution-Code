@@ -504,6 +504,16 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
                     return Result<CompleteSale_Response>.Failure(
                         "CreditLimitException token is missing, expired, wrong purpose, or already consumed.");
 
+                // W4 slice 7 (CTL-07, CTL-09): the approval is for this user, this customer, this credit amount,
+                // this balance and this limit only. Before W4 any unexpired token of this purpose was accepted.
+                if (token.CashierUserId != _currentUserContext.UserId
+                    || !string.Equals(token.ApprovedPayloadHash,
+                           ApprovalPayloadHasher.ComputeCreditLimitExceptionHash(customerIdForCheck, creditPortion, projectedExposure, approvedLimit.Value),
+                           StringComparison.OrdinalIgnoreCase))
+                    return Result<CompleteSale_Response>.Failure(
+                        "The over-limit approval does not match this sale (person, customer, credit amount, balance or limit changed). Ask for approval again.",
+                        "credit_approval_invalid");
+
                 token.ConsumedAt = DateTime.UtcNow;
                 creditApprovalTokenId = tokenId;
             }

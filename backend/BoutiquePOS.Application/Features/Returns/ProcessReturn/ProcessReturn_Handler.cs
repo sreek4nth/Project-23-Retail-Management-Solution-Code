@@ -47,6 +47,12 @@ public class ProcessReturn_Command : IRequest<Result<ProcessReturn_Response>>
     /// </summary>
     public Guid? ReturnApprovalTokenId { get; set; }
 
+    // W4 slice 7 (NR-10, NR-14): optional. The cross-shop delivery this return belongs to, and the shop or godown
+    // where the goods go back (default: the delivery's supplying place, else the shop of the return).
+    public Guid? DeliveryTaskId { get; set; }
+    public StockLocationKind? ReturnLocationKind { get; set; }
+    public Guid? ReturnLocationId { get; set; }
+
     /// <summary>
     /// W2 slice 2b (GAP-W2-003): idempotency key, from the Idempotency-Key header only (same
     /// convention as sales and exchanges). Same key + same request replays the stored result
@@ -269,6 +275,15 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         var quote = quoteResult.Data!;
         var totalRefundable = quote.TotalRefundable;
 
+        // 4a. W4 slice 7: goods on a pending cross-shop delivery cannot be returned; a return may belong to a
+        //     delivered delivery and may put the goods back at a chosen place of the same legal entity.
+        var (deliveryReturn, deliveryError, deliveryCode) = await BoutiquePOS.Application.Features.Deliveries.DeliveryReturnRules.CheckAsync(
+            _context, tenantId, _currentUserContext, sale.Id, sale.ShopId,
+            quote.Lines.Select(l => (l.SaleItemId, l.ReturnQuantity)).ToList(),
+            request.ReturnLocationKind, request.ReturnLocationId, request.DeliveryTaskId, cancellationToken);
+        if (deliveryError is not null)
+            return Result<ProcessReturn_Response>.Failure(deliveryError, deliveryCode!);
+
         // 4b. C4 P0-5: server-enforced cashier return limit (approved policy:
         //     cashier <= ShopConfiguration.CashierReturnApprovalLimit, default 1000.00;
         //     above it a 60-second single-use manager token bound to this exact sale,
@@ -318,7 +333,9 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
                 ApprovalToken: approvalToken,
                 Dispositions: dispositions,
                 ShopId: postingScope!.ShopId,
-                CounterId: postingScope.CounterId),
+                CounterId: postingScope.CounterId,
+                ReturnPlace: deliveryReturn!.Place,
+                DeliveryTaskId: deliveryReturn.DeliveryTaskId),
             cancellationToken);
 
         if (!postResult.IsSuccess)
@@ -381,6 +398,10 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
         sb.Append("reason=").Append(Q(r.ReturnReason)).Append('|');
         sb.Append("notes=").Append(Q(r.Notes)).Append('|');
         sb.Append("token=").Append(r.ReturnApprovalTokenId?.ToString("D") ?? "null");
+        // W4 slice 7: only when used, so a replay of an older request still matches.
+        if (r.DeliveryTaskId is not null || r.ReturnLocationId is not null)
+            sb.Append("|delivery=").Append(r.DeliveryTaskId?.ToString("D") ?? "null")
+              .Append("|place=").Append(r.ReturnLocationKind?.ToString() ?? "null").Append(':').Append(r.ReturnLocationId?.ToString("D") ?? "null");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
