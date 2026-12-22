@@ -27,6 +27,26 @@ public class RecordCollection_Command : IRequest<Result<RecordCollection_Respons
     public string? Notes { get; set; }
     /// <summary>W4 slice 1: the shop whose books receive the money when there is no open shift (else the shift's shop).</summary>
     public Guid? ShopId { get; set; }
+    /// <summary>
+    /// W4 slice 2 (NR-16): the dues this money pays, chosen on the screen. Empty = oldest first (C4 rule,
+    /// DEC-07c). When given, each amount must be more than zero and at most what is still open on that due,
+    /// and together at most the amount received; anything left over is kept unapplied (never spread).
+    /// </summary>
+    public List<CollectionAllocationInput>? Allocations { get; set; }
+}
+
+public class CollectionAllocationInput
+{
+    public Guid CustomerLedgerId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+/// <summary>W4 slice 2: reasons a collection is refused (stable codes for the screen and tests).</summary>
+public static class CollectionErrors
+{
+    public const string DuplicateReference = "duplicate_reference";
+    public const string BadAllocation = "allocation_invalid";
+    public const string OverAllocation = "over_allocation";
 }
 
 public class RecordCollection_Response
@@ -128,6 +148,24 @@ public class RecordCollection_Handler
                 return Result<RecordCollection_Response>.Failure(shiftError, ShiftGuard.NoOpenShiftCode);
             }
 
+            // W4 slice 2 (W4-02): a UPI or card reference can be used for one collection only. The advisory lock
+            // makes two requests with the same reference wait for each other, so only the first is accepted.
+            var reference = request.ReferenceNumber?.Trim();
+            if (request.PaymentMode != PaymentMode.Cash && !string.IsNullOrEmpty(reference))
+            {
+                var lockKey = $"collection-ref|{tenantId:N}|{(int)request.PaymentMode}|{reference.ToUpperInvariant()}";
+                await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
+                var used = await _db.CustomerCollections.AsNoTracking()
+                    .AnyAsync(c => c.TenantId == tenantId && c.PaymentMode == request.PaymentMode && c.ReversedAt == null
+                                   && c.ReferenceNumber != null && c.ReferenceNumber.ToUpper() == reference.ToUpper(), cancellationToken);
+                if (used)
+                {
+                    if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                    return Result<RecordCollection_Response>.Failure(
+                        $"Reference {reference} was already used for another {request.PaymentMode} collection.", CollectionErrors.DuplicateReference);
+                }
+            }
+
             // W4 slice 1: the collection belongs to one shop's books (the shift's shop, else the chosen
             // shop, else the main shop) and pays only that legal entity's dues.
             var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, shiftId, request.ShopId, cancellationToken);
@@ -142,13 +180,13 @@ public class RecordCollection_Handler
             var debits = book.LegalEntityId is Guid entityId
                 ? await _db.CustomerLedgers
                     .FromSqlRaw(
-                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" = {2} AND \"State\" = 0 AND \"AmountDelta\" > 0 ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
+                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" = {2} AND \"State\" = 0 AND \"AmountDelta\" > 0 AND \"ReferenceType\" <> 'CollectionReversal' ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
                         tenantId, request.CustomerId, entityId)
                     .IgnoreQueryFilters()
                     .ToListAsync(cancellationToken)
                 : await _db.CustomerLedgers
                     .FromSqlRaw(
-                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" IS NULL AND \"State\" = 0 AND \"AmountDelta\" > 0 ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
+                        "SELECT * FROM customer_ledgers WHERE \"TenantId\" = {0} AND \"CustomerId\" = {1} AND \"LegalEntityId\" IS NULL AND \"State\" = 0 AND \"AmountDelta\" > 0 AND \"ReferenceType\" <> 'CollectionReversal' ORDER BY \"PostedAt\" ASC, \"Id\" ASC FOR UPDATE",
                         tenantId, request.CustomerId)
                     .IgnoreQueryFilters()
                     .ToListAsync(cancellationToken);
@@ -194,21 +232,56 @@ public class RecordCollection_Handler
                 LegalEntityId = book.LegalEntityId,
                 CreatedAt = now,
             };
-            _db.CustomerCollections.Add(collection);
 
             decimal remaining = request.Amount;
             int allocationsCreated = 0;
 
-            foreach (var debit in debits)
+            // W4 slice 2: the dues chosen on the screen, else oldest first. A chosen due must be an open due of
+            // this customer in this entity (a reversal row is never a due, G-20).
+            var plan = new List<(CustomerLedger Debit, decimal Amount)>();
+            decimal Open(CustomerLedger d) => d.AmountDelta - (appliedByLedger.TryGetValue(d.Id, out var a) ? a : 0m);
+            if (request.Allocations is { Count: > 0 } chosen)
             {
-                if (remaining <= 0m) break;
+                string? problem = null;
+                var code = CollectionErrors.BadAllocation;
+                if (chosen.Select(x => x.CustomerLedgerId).Distinct().Count() != chosen.Count) problem = "The same due is chosen twice.";
+                foreach (var pick in chosen)
+                {
+                    if (problem is not null) break;
+                    var debit = debits.FirstOrDefault(d => d.Id == pick.CustomerLedgerId);
+                    if (pick.Amount <= 0m) problem = "Each amount paid against a due must be more than zero.";
+                    else if (debit is null) problem = "A chosen due is not an open due of this customer in these books.";
+                    else if (pick.Amount > Open(debit)) { problem = $"{pick.Amount:0.00} is more than the {Open(debit):0.00} still open on that due."; code = CollectionErrors.OverAllocation; }
+                    else plan.Add((debit, pick.Amount));
+                }
+                if (problem is null && chosen.Sum(x => x.Amount) > request.Amount)
+                {
+                    problem = $"The amounts paid against dues ({chosen.Sum(x => x.Amount):0.00}) are more than the money received ({request.Amount:0.00}).";
+                    code = CollectionErrors.OverAllocation;
+                }
+                if (problem is not null)
+                {
+                    if (tx is not null) await tx.RollbackAsync(cancellationToken);
+                    return Result<RecordCollection_Response>.Failure(problem, code);
+                }
+            }
+            else
+            {
+                var left = request.Amount;
+                foreach (var debit in debits)
+                {
+                    if (left <= 0m) break;
+                    var open = Open(debit);
+                    if (open <= 0m) continue;
+                    var take = Math.Min(left, open);
+                    plan.Add((debit, take));
+                    left -= take;
+                }
+            }
 
-                var alreadyApplied = appliedByLedger.TryGetValue(debit.Id, out var a) ? a : 0m;
-                var outstanding = debit.AmountDelta - alreadyApplied;
-                if (outstanding <= 0m) continue;
-
-                var apply = Math.Min(remaining, outstanding);
-
+            _db.CustomerCollections.Add(collection);   // only once the plan is valid
+            foreach (var (debit, apply) in plan)
+            {
                 _db.CustomerCollectionAllocations.Add(new CustomerCollectionAllocation
                 {
                     TenantId = tenantId,

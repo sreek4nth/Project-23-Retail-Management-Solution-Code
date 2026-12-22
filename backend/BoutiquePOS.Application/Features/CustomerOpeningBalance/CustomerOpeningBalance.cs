@@ -180,20 +180,20 @@ public class PostCustomerOpeningBalance_Handler
                 return Result<CustomerOpeningBalanceEntry>.Failure("Customer not found.");
             }
 
-            var active = await ActiveOpeningAsync(_db, tenantId, request.CustomerId, ct);
+            var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, null, request.ShopId, ct);
+            if (bookError is not null)
+            {
+                if (tx is not null) await tx.RollbackAsync(ct);
+                return Result<CustomerOpeningBalanceEntry>.Failure(bookError, "shop_not_allowed");
+            }
+
+            var active = await ActiveOpeningAsync(_db, tenantId, request.CustomerId, ct, book.LegalEntityId);
             if (active is not null)
             {
                 if (tx is not null) await tx.RollbackAsync(ct);
                 return Result<CustomerOpeningBalanceEntry>.Failure(
                     $"This customer already has an opening due of {active.AmountDelta:0.00} as of {active.PostedAt:yyyy-MM-dd}. Reverse it first to correct it.",
                     "opening_balance_exists");
-            }
-
-            var (book, bookError) = await FinanceBooks.ForPostingAsync(_db, tenantId, _user.UserId, _user.Role, null, request.ShopId, ct);
-            if (bookError is not null)
-            {
-                if (tx is not null) await tx.RollbackAsync(ct);
-                return Result<CustomerOpeningBalanceEntry>.Failure(bookError, "shop_not_allowed");
             }
 
             var now = DateTime.UtcNow;
@@ -236,10 +236,15 @@ public class PostCustomerOpeningBalance_Handler
         }
     }
 
-    internal static async Task<CustomerLedger?> ActiveOpeningAsync(IAppDbContext db, Guid tenantId, Guid customerId, CancellationToken ct)
+    /// <summary>
+    /// The customer's active (not reversed) opening due. W4 slice 2: one per legal entity, because each
+    /// shop's books are separate; with no entity given (or a group without shops), any entity counts.
+    /// </summary>
+    internal static async Task<CustomerLedger?> ActiveOpeningAsync(IAppDbContext db, Guid tenantId, Guid customerId, CancellationToken ct, Guid? legalEntityId = null)
     {
         var openings = await db.CustomerLedgers
-            .Where(l => l.TenantId == tenantId && l.CustomerId == customerId && l.ReferenceType == OpeningBalanceRefs.Opening)
+            .Where(l => l.TenantId == tenantId && l.CustomerId == customerId && l.ReferenceType == OpeningBalanceRefs.Opening
+                     && (legalEntityId == null || l.LegalEntityId == legalEntityId))
             .ToListAsync(ct);
         if (openings.Count == 0) return null;
         var ids = openings.Select(o => o.Id).ToList();

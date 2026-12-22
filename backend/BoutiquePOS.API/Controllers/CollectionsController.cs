@@ -49,6 +49,18 @@ public class CollectionsController : ControllerBase
                 : BadRequest(new { error = result.Error, code = result.Code });
         return Ok(result.Data);
     }
+    // GET /api/collections/{customerId}/open-dues
+    // W4 slice 2: the customer's open dues (oldest first) with their shop and entity, to choose what a receipt pays.
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
+    [HttpGet("{customerId:guid}/open-dues")]
+    public async Task<IActionResult> GetOpenDues(Guid customerId, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new BoutiquePOS.Application.Features.Collections.GetOpenDues.GetOpenDues_Query { CustomerId = customerId }, ct);
+        if (!result.IsSuccess)
+            return NotFound(new { error = result.Error });
+        return Ok(result.Data);
+    }
+
     // POST /api/collections/{id}/issue-reversal-token
     // Manager types email + PIN. Issues a 60-second Purpose=CollectionReversal token.
     // C4 final run, G-05 (maintainer decision 09 Dec 2026): Owner/Manager only, enforced at the API.
