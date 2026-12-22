@@ -78,6 +78,13 @@ public class SupplierDocumentsController : ControllerBase
     public async Task<IActionResult> Reject(Guid id, [FromBody] ReasonBody body, CancellationToken ct) =>
         Answer(await _mediator.Send(new RejectSupplierDocument_Command { DocumentId = id, Reason = body.Reason }, ct));
 
+    // W3 slice 6: read the PDF text with a template (or the one whose match text is in the file).
+    public sealed class ReadBody { public Guid? TemplateId { get; set; } }
+
+    [HttpPost("{id:guid}/read")]
+    public async Task<IActionResult> Read(Guid id, [FromBody] ReadBody body, CancellationToken ct) =>
+        Answer(await _mediator.Send(new ReadSupplierDocument_Command { DocumentId = id, TemplateId = body.TemplateId }, ct));
+
     [HttpPost("{id:guid}/post")]
     [RecordOperation(OperationJournal.SupplierDocumentPost)]
     public async Task<IActionResult> Post(Guid id, CancellationToken ct) =>
@@ -89,7 +96,8 @@ public class SupplierDocumentsController : ControllerBase
         var body = new { error = result.Error, code = result.Code };
         return result.Code switch
         {
-            SupplierDocumentErrors.NotFound => NotFound(body),
+            SupplierDocumentErrors.NotFound or TemplateErrors.NotFound => NotFound(body),
+            TemplateErrors.NothingToRead => UnprocessableEntity(body),
             SupplierDocumentErrors.TooLarge => StatusCode(StatusCodes.Status413PayloadTooLarge, body),
             SupplierDocumentErrors.StaleVersion or SupplierDocumentErrors.AlreadyPosted or SupplierDocumentErrors.Rejected
                 or SupplierDocumentErrors.NotApproved => Conflict(body),

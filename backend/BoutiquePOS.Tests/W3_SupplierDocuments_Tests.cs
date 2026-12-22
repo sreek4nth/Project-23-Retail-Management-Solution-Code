@@ -77,7 +77,9 @@ public class W3_SupplierDocuments_Tests
 
     private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13 };
 
-    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner);
+    // W3 slice 6: take-in reads the PDF text with the real local reader. These tiny synthetic "PDFs" have
+    // no readable text layer, so they stay manual ("TextNotRead", then "ManualEntry").
+    private static TakeInSupplierDocument_Handler TakeIn(BoutiqueDbContext db, Seeded s) => new(db, s.Tenant, s.Owner, new BoutiquePOS.Infrastructure.Documents.PdfPigTextReader());
 
     private static SupplierDocumentDraft Draft(Seeded s, string bill, Guid? variant) => new()
     {
@@ -100,7 +102,7 @@ public class W3_SupplierDocuments_Tests
         Assert.Equal("ReviewRequired", first.Data!.Status);
         Assert.Equal(("application/pdf", 2, "bill _1_.pdf", 1), (first.Data.ContentType, first.Data.PageCount!.Value, first.Data.FileName, first.Data.DraftVersion));
         Assert.Equal(64, first.Data.Sha256.Length);
-        Assert.Equal(new[] { "Received", "ManualEntry" }, first.Data.Events.Select(e => e.Event).ToArray());
+        Assert.Equal(new[] { "Received", "TextNotRead", "ManualEntry" }, first.Data.Events.Select(e => e.Event).ToArray());
 
         db.ChangeTracker.Clear();
         var again = await TakeIn(db, s).Handle(new TakeInSupplierDocument_Command { FileName = "other-name.pdf", Content = Pdf(2, "a") }, default);
@@ -202,7 +204,7 @@ public class W3_SupplierDocuments_Tests
             .Handle(new RejectSupplierDocument_Command { DocumentId = id, Reason = "late" }, default)).Code);
 
         var log = (await new GetSupplierDocument_Handler(db, s.Tenant).Handle(new GetSupplierDocument_Query { DocumentId = id }, default)).Data!.Events.Select(e => e.Event).ToList();
-        Assert.Equal(new[] { "Received", "ManualEntry", "DraftSaved", "DraftSaved", "Approved", "DraftSaved", "ApprovalCleared", "Approved", "Posted" }, log);
+        Assert.Equal(new[] { "Received", "TextNotRead", "ManualEntry", "DraftSaved", "DraftSaved", "Approved", "AliasesLearned", "DraftSaved", "ApprovalCleared", "Approved", "Posted" }, log);
     }
 
     [PostgreSqlC1Fact]

@@ -42,6 +42,7 @@ export default function SupplierDocumentsPage() {
   return (
     <div style={{ padding: '32px', maxWidth: '1000px' }}>
       <h2 style={{ fontSize: '22px', fontWeight: 600, margin: '0 0 4px 0' }}>Supplier documents</h2>
+      <p style={{ margin: '0 0 8px 0', fontSize: '13px' }}><Link to="/supplier-documents/templates">Reading templates and item matches →</Link></p>
       <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 20px 0' }}>
         Take in a supplier's bill (PDF or photo). A person checks the draft and approves it. Nothing is added to stock or the supplier balance until an approved draft is posted.
       </p>

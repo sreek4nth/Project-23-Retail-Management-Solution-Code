@@ -16,6 +16,8 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <!-- W3 slice 6: PDF text reading. Apache-2.0, managed only, no dependencies on net6+. See review repo w3/W3-6_PDF_READER_ASSESSMENT.md -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
   </ItemGroup>
 

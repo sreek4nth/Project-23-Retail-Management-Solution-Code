@@ -20,6 +20,10 @@ vi.mock('../../services/purchasing/supplierDocumentService', async (orig) => {
     },
   };
 });
+const readDocument = vi.fn();
+vi.mock('../../services/purchasing/supplierTemplateService', () => ({
+  supplierTemplateService: { list: () => Promise.resolve([]), readDocument: (...a: unknown[]) => readDocument(...a) },
+}));
 vi.mock('../../services/supplier/supplierService', () => ({
   supplierService: { getAll: () => Promise.resolve([{ supplierId: 'sup1', supplierCode: 'SUP-1', name: 'Demo Paint Distributors', isActive: true }]) },
 }));
@@ -96,6 +100,16 @@ describe('SupplierDocumentPage', () => {
     await act(async () => { button('Save draft')!.click(); });
     expect(saveDraft).toHaveBeenCalledWith('d1', 3, expect.objectContaining({ billNumber: 'SPD/502' }));
     expect(button('Approve version 4')).toBeDefined();
+  });
+
+  it('reads the PDF into a new draft version with the matching template (W3 slice 6)', async () => {
+    get.mockResolvedValue(doc({ extractedText: 'Invoice No: SPD/501' }));
+    readDocument.mockResolvedValue(doc({ draftVersion: 4, extractionMethod: 'Template', templateName: 'Demo bill', templateVersion: 2 }));
+    await render();
+    expect(box.querySelector('[data-testid="sd-text"]')?.textContent).toContain('Invoice No: SPD/501');
+    await act(async () => { button('Read into draft')!.click(); });
+    expect(readDocument).toHaveBeenCalledWith('d1', undefined);
+    expect(box.querySelector('[data-testid="sd-state"]')?.textContent).toContain('template "Demo bill" version 2');
   });
 
   it('a posted document is read-only and links to the bill', async () => {

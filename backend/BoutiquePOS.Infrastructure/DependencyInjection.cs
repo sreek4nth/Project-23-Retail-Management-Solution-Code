@@ -35,6 +35,8 @@ public static class DependencyInjection
         // Current user
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        // W3 slice 6: local PDF text reading (no external service).
+        services.AddSingleton<BoutiquePOS.Application.Common.Documents.IPdfTextReader, BoutiquePOS.Infrastructure.Documents.PdfPigTextReader>();
 
         // Phase 7 ? Audit logging
 services.AddScoped<IAuditLogService, AuditLogService>();

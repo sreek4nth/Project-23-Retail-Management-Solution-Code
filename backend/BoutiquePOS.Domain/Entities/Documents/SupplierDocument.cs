@@ -38,6 +38,10 @@ public class SupplierDocument : TenantAwareEntity
     public DateTime? PostedAt { get; set; }
     public string? RejectedReason { get; set; }
     public Guid UploadedByUserId { get; set; }
+    // W3 slice 6: text read from the PDF's text layer (bounded), and the template version that read it.
+    public string? ExtractedText { get; set; }
+    public Guid? TemplateId { get; set; }
+    public int? TemplateVersion { get; set; }
 }
 
 public class SupplierDocumentFile : TenantAwareEntity

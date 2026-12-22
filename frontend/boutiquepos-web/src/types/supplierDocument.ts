@@ -55,6 +55,10 @@ export interface SupplierDocument {
   rejectedReason?: string | null;
   createdAt: string;
   isDuplicate: boolean;
+  extractedText?: string | null;   // W3 slice 6
+  templateId?: string | null;
+  templateVersion?: number | null;
+  templateName?: string | null;
   problems: string[];
   events: SupplierDocumentEvent[];
 }
@@ -74,4 +78,49 @@ export interface SupplierDocumentList {
   totalCount: number;
   page: number;
   pageSize: number;
+}
+
+// W3 slice 6: reading templates (versioned) and supplier item aliases.
+export interface SupplierTemplateRules {
+  matchText?: string | null;
+  billNumberPattern?: string | null;
+  billDatePattern?: string | null;
+  dateFormats: string[];
+  linePattern?: string | null;
+  billDiscountPattern?: string | null;
+  freightPattern?: string | null;
+  otherChargesPattern?: string | null;
+  roundingPattern?: string | null;
+  totalPattern?: string | null;
+}
+
+export interface SupplierDocumentTemplate {
+  templateId: string;
+  familyId: string;
+  version: number;
+  isCurrent: boolean;
+  isActive: boolean;
+  supplierId: string;
+  supplierName: string;
+  name: string;
+  rules: SupplierTemplateRules;
+  createdAt: string;
+}
+
+export interface TemplatePreview {
+  draft: SupplierDocumentDraft;
+  notes: string[];
+  ruleProblems: string[];
+  printedTotal?: number | null;
+  matchTextFound: boolean;
+}
+
+export interface SupplierItemAlias {
+  aliasId: string;
+  supplierId: string;
+  supplierItemText: string;
+  productVariantId: string;
+  productLabel: string;
+  source: 'Manual' | 'Learned' | string;
+  createdAt: string;
 }
