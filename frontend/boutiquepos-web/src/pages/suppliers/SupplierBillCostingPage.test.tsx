@@ -62,5 +62,6 @@ describe('SupplierBillCostingPage (W3 slice 3)', () => {
     expect(box.querySelector('[data-testid="costing-status"]')!.textContent).toContain('Not allocated: costing rule not set');
     expect(box.querySelector('[data-testid="reconciled-total"]')).toBeNull();
     expect(box.querySelector('[data-testid="landed-unit-SEMU-4L"]')!.textContent).toBe('—');
+    expect(box.textContent).not.toContain('-0.00');   // W3-10 manual check: no minus on a zero discount
   });
 });

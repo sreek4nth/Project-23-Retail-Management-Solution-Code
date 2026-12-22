@@ -136,6 +136,7 @@ describe('SupplierDocumentPage', () => {
     expect(ws.querySelector('[data-testid="review-chips"]')?.textContent).toContain('1 not matched');
     expect(ws.querySelector('[data-testid="review-totals"]')?.textContent).toContain('320.00 – does not agree');
     expect(ws.querySelector('[data-testid="review-costing"]')?.textContent).toContain('Preview (not saved)');
+    expect(ws.textContent).not.toMatch(/[−-]\s*₹?0\.00/);   // W3-10 manual check: no minus on a zero discount
     expect((box.querySelector('input[aria-label="Cost 1"]') as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
     expect(box.querySelector('[data-testid="sd-total"]')?.textContent).toContain('not the printed total');
     await act(async () => { button('Use Demo emulsion 4L')!.click(); });

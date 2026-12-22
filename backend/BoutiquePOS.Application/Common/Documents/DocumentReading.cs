@@ -83,6 +83,22 @@ public static class DocumentReading
     private static Regex Compile(string pattern) =>
         new(pattern, RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline, PatternTimeout);
 
+    /// <summary>
+    /// W3-10 (manual check finding): spaces before or after a pattern are a copy-paste accident that makes
+    /// "^" never match. Every pattern, the match text and the date formats are trimmed before use and saving.
+    /// </summary>
+    public static SupplierTemplateRules Tidy(SupplierTemplateRules r)
+    {
+        static string? T(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        return new SupplierTemplateRules
+        {
+            MatchText = T(r.MatchText), BillNumberPattern = T(r.BillNumberPattern), BillDatePattern = T(r.BillDatePattern),
+            LinePattern = T(r.LinePattern), BillDiscountPattern = T(r.BillDiscountPattern), FreightPattern = T(r.FreightPattern),
+            OtherChargesPattern = T(r.OtherChargesPattern), RoundingPattern = T(r.RoundingPattern), TotalPattern = T(r.TotalPattern),
+            DateFormats = (r.DateFormats ?? new List<string>()).Select(f => f?.Trim() ?? string.Empty).Where(f => f.Length > 0).ToList(),
+        };
+    }
+
     /// <summary>Problems with the rules (empty = can be saved).</summary>
     public static List<string> Check(SupplierTemplateRules r)
     {
@@ -176,7 +192,16 @@ public static class DocumentReading
         var rawDate = Find(r.BillDatePattern, "billDate");
         if (rawDate is not null)
         {
-            if (DateOnly.TryParseExact(rawDate, r.DateFormats.ToArray(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) draft.BillDate = date;
+            // W3-10: a blank or broken date format marks the date "to check"; it never stops the reading.
+            var formats = (r.DateFormats ?? new List<string>()).Select(f => f?.Trim() ?? string.Empty).Where(f => f.Length > 1).ToArray();
+            DateOnly date = default;
+            var parsed = false;
+            if (formats.Length > 0)
+            {
+                try { parsed = DateOnly.TryParseExact(rawDate.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date); }
+                catch (FormatException) { notes.Add("billDate: a date format is not valid."); }
+            }
+            if (parsed) draft.BillDate = date;
             else uncertain.Add("billDate");
         }
 
