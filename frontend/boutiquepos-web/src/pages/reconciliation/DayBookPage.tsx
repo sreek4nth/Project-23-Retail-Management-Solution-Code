@@ -8,6 +8,7 @@ import { useShop } from '../../shop/ShopContext';
 import { daybookService } from '../../services/daybook/daybookService';
 import type { DayBookLine, DayBookReport, ExpenseMode } from '../../types/daybook';
 import { getApiError } from '../../api/apiError';
+import TenderChecksPanel from '../../components/daybook/TenderChecksPanel';
 
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const time = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -153,7 +154,7 @@ export default function DayBookPage() {
             <div style={box}>
               <h3 style={h3}>Shifts</h3>
               <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-                <thead><tr style={{ textAlign: 'left' }}><th>Cashier</th><th>Status</th><th>Float</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Reason</th></tr></thead>
+                <thead><tr style={{ textAlign: 'left' }}><th>Cashier</th><th>Status</th><th>Float</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Reason</th><th>Notes and coins</th></tr></thead>
                 <tbody>
                   {book.shifts.map(s => (
                     <tr key={s.shiftId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
@@ -161,12 +162,18 @@ export default function DayBookPage() {
                       <td>{inr(s.openingFloat)}</td><td>{s.expectedCash === null ? '—' : inr(s.expectedCash)}</td>
                       <td>{s.countedCash === null ? '—' : inr(s.countedCash)}</td><td>{s.variance === null ? '—' : inr(s.variance)}</td>
                       <td>{s.varianceReason ?? ''}</td>
+                      <td>{s.denominations && s.denominations.length > 0 ? s.denominations.map(d => `₹${d.value}×${d.count}`).join(' ') : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+
+          <div style={box}>
+            <h3 style={h3}>UPI and card payments</h3>
+            <TenderChecksPanel shopId={shopId} date={date} />
+          </div>
 
           <div style={box}>
             <h3 style={h3}>Expenses</h3>

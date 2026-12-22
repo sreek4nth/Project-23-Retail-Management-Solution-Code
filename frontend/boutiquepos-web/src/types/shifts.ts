@@ -33,10 +33,13 @@ export interface OpenShiftResponse {
   status: ShiftStatus;
 }
 
+export interface DenominationCount { value: number; count: number }
+
 export interface CloseShiftRequest {
   countedCash: number;
   varianceReason?: string;
   varianceApprovalTokenId?: string;
+  denominations?: DenominationCount[]; // W4 slice 5: must add up to countedCash
 }
 
 export interface CloseShiftResponse {
@@ -46,6 +49,7 @@ export interface CloseShiftResponse {
   countedCash: number;
   variance: number;
   businessDatesTouched: string;
+  denominations?: DenominationCount[] | null;
 }
 
 export interface VarianceTokenRequest {

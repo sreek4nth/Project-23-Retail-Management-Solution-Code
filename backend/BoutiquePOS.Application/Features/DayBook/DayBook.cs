@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Shifts;
 using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Common;
 using BoutiquePOS.Domain.Entities.Finance;
@@ -56,6 +57,7 @@ public class DayBookShift
     public decimal? CountedCash { get; set; }
     public decimal? Variance { get; set; }
     public string? VarianceReason { get; set; }
+    public List<DenominationCount>? Denominations { get; set; }   // W4 slice 5: note-by-note count, if entered
 }
 
 public class DayBookCloseItem
@@ -114,6 +116,9 @@ public class DayBookReport
     public List<DayBookCloseItem> Closes { get; set; } = new();
     public List<DayBookLatePosting> LatePostings { get; set; } = new();
     public List<DayBookChange> Changes { get; set; } = new();
+
+    /// <summary>W4 slice 5: UPI/card payments of the day by check state (Recorded = not checked against a statement).</summary>
+    public List<TenderStateTotal> Tenders { get; set; } = new();
 
     internal Dictionary<string, decimal> Totals() =>
         Drawer.Concat(NonCash).Concat(Credit).ToDictionary(l => l.Key, l => l.Amount);
@@ -269,6 +274,7 @@ public static class DayBookBuilder
                 CloseVersion = open ? null : c?.Version, ClosedAt = open ? null : c?.ClosedAt,
                 ExpectedCash = open ? null : c?.ExpectedCash, CountedCash = open ? null : c?.CountedCash,
                 Variance = open ? null : c?.Variance, VarianceReason = open ? null : c?.VarianceReason,
+                Denominations = open ? null : CashCount.FromJson(c?.DenominationsJson),
             });
         }
         report.OpenShifts = report.Shifts.Count(s => s.Status == "Open");
@@ -277,6 +283,8 @@ public static class DayBookBuilder
             report.CountedCash = report.Shifts.Sum(s => s.CountedCash ?? 0m);
             report.Variance = report.CountedCash - expected;
         }
+
+        report.Tenders = TenderBook.Totals(await TenderBook.ListAsync(db, tenantId, shopId, date, ct));
 
         // --- Closes of the day, newest last; late postings and changes against the latest ---
         var closes = await db.DayBookCloses.AsNoTracking()

@@ -27,7 +27,9 @@ public sealed record SettingDefinition(
     int? Max = null,
     int? MaxLength = null,
     IReadOnlyList<string>? Options = null,
-    bool IsSecret = false)
+    bool IsSecret = false,
+    string? Pattern = null,
+    string? PatternHint = null)
 {
     /// <summary>Returns the normalised value, or null with an error message when invalid.</summary>
     public (string? Value, string? Error) Normalize(string? raw)
@@ -47,6 +49,9 @@ public sealed record SettingDefinition(
                 return (i.ToString(System.Globalization.CultureInfo.InvariantCulture), null);
             case SettingType.Text:
                 if (MaxLength is { } len && text.Length > len) return (null, $"Value must be at most {len} characters.");
+                // W4 slice 5: a text setting may have a fixed form (for example a UPI ID). Empty is always allowed.
+                if (Pattern is not null && text.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(text, Pattern))
+                    return (null, PatternHint ?? "Value is not in the expected form.");
                 return (text, null);
             case SettingType.Choice:
                 var match = Options?.FirstOrDefault(o => string.Equals(o, text, StringComparison.OrdinalIgnoreCase));
@@ -73,6 +78,8 @@ public sealed class SettingRegistry : ISettingRegistry
     private static readonly IReadOnlySet<ConfigLevel> UpToCounter =
         new HashSet<ConfigLevel> { ConfigLevel.Group, ConfigLevel.LegalEntity, ConfigLevel.Shop, ConfigLevel.Counter };
             private static readonly IReadOnlySet<ConfigLevel> GroupOnly = new HashSet<ConfigLevel> { ConfigLevel.Group };
+    private static readonly IReadOnlySet<ConfigLevel> UpToShop =
+        new HashSet<ConfigLevel> { ConfigLevel.Group, ConfigLevel.LegalEntity, ConfigLevel.Shop };
 
     /// <summary>Default registry: neutral settings; rule switches default to today's behaviour.</summary>
     public static SettingRegistry Default { get; } = new(new[]
@@ -125,6 +132,20 @@ public sealed class SettingRegistry : ISettingRegistry
         new SettingDefinition("purchase.allocation_remainder", SettingType.Choice, "not_set", GroupOnly,
             "Paise left over after sharing, and the bill rounding: added to the largest line or kept separate (DEC-04e).",
             Options: new[] { "not_set", "largest_line", "separate" }),
+        // W4 slice 5 (CTL-04, CTL-06): counting the drawer note by note at shift close. "optional" keeps today's
+        // behaviour (one counted total); "required" makes the cashier enter the count of each note and coin.
+        new SettingDefinition("cash.denomination_count", SettingType.Choice, "optional", UpToShop,
+            "Cashiers enter the number of each note and coin when they close a shift.",
+            Options: new[] { "optional", "required" }),
+        // W4 slice 5 (ADM-11, CTL-03): the UPI payee shown to the customer at the counter. Empty = nothing shown
+        // (today's behaviour). Enter only the UPI ID the owner has approved for that shop's legal entity. Showing it
+        // does not verify any payment: a UPI tender recorded on a bill is the cashier's record, checked later.
+        new SettingDefinition("payments.upi_payee_vpa", SettingType.Text, "", UpToShop,
+            "UPI ID shown to customers when they pay by UPI (approved by the owner; empty = not shown).",
+            MaxLength: 100, Pattern: @"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$",
+            PatternHint: "Enter a UPI ID like shopname@bank."),
+        new SettingDefinition("payments.upi_payee_name", SettingType.Text, "", UpToShop,
+            "Payee name shown with the UPI ID.", MaxLength: 100),
     });
 
     private static SettingDefinition RateName(int slot) =>

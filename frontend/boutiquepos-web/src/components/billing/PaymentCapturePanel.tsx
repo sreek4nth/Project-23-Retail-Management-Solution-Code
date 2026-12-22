@@ -12,6 +12,9 @@ interface PaymentCapturePanelProps {
   // Set by the page when the credit portion is refused (limit / customer), so the
   // panel does not also promise "will be added to the customer's account".
   creditBlocked?: boolean;
+  // W4 slice 5 (ADM-11, CTL-03): the UPI ID the owner approved for this shop (setting payments.upi_payee_vpa).
+  // Empty = nothing shown. Showing it does not verify a payment.
+  upiPayee?: { vpa: string; name: string } | null;
 }
 
 let nextId = 1;
@@ -23,7 +26,7 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid var(--rs-neutral-300)',
 };
 
-export default function PaymentCapturePanel({ grandTotal, splits, onChange, creditMode = false, creditBlocked = false }: PaymentCapturePanelProps) {
+export default function PaymentCapturePanel({ grandTotal, splits, onChange, creditMode = false, creditBlocked = false, upiPayee = null }: PaymentCapturePanelProps) {
   const [newMode, setNewMode] = useState<PaymentMode>('Cash');
 
   const totalEntered = splits.reduce((sum, s) => sum + s.amount, 0);
@@ -188,6 +191,16 @@ export default function PaymentCapturePanel({ grandTotal, splits, onChange, cred
           </div>
         );
       })}
+
+      {upiPayee && upiPayee.vpa && splits.some((s) => s.paymentMode === 'UPI') && (
+        <div data-testid="upi-payee" style={{ marginTop: '8px', padding: '8px 10px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', fontSize: '13px' }}>
+          Pay by UPI to <strong>{upiPayee.vpa}</strong>{upiPayee.name ? ` (${upiPayee.name})` : ''}
+          <br />
+          <span style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
+            Check that the money has arrived before you finish the bill. Recording UPI here is not a bank check; it is checked later against the statement.
+          </span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
         <select

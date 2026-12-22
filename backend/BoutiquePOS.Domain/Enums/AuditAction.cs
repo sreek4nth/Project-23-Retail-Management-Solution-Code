@@ -98,4 +98,5 @@ public enum AuditAction
     // W4 slice 4 (NR-18) - expenses and DayBook closes (stored as int; appended, no migration).
     ExpenseRecorded = 120,
     DayBookClosed   = 121,
+    TenderChecked   = 122,   // W4 slice 5: a UPI/card payment marked Matched or Exception
 }

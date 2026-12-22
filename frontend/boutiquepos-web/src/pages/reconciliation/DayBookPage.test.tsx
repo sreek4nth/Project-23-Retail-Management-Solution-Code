@@ -18,6 +18,7 @@ const get = vi.fn(), close = vi.fn(), recordExpense = vi.fn();
 vi.mock('../../services/daybook/daybookService', () => ({
   daybookService: {
     get: (...a: unknown[]) => get(...a), close: (...a: unknown[]) => close(...a), recordExpense: (...a: unknown[]) => recordExpense(...a),
+    getTenders: () => Promise.resolve({ shopId: 's1', businessDate: '2026-12-22', items: [], totals: [] }),
   },
 }));
 

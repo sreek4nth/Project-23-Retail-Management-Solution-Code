@@ -44,4 +44,7 @@ public class ShiftClose : TenantAwareEntity
     public Guid ClosedByUserId { get; set; }
 
     public Guid? SupersedesCloseId { get; set; }
+
+    // W4 slice 5 (CTL-04): the note-by-note count, when the cashier entered one (JSON list of value and count).
+    public string? DenominationsJson { get; set; }
 }

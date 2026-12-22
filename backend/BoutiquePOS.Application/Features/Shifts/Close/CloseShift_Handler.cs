@@ -59,6 +59,22 @@ public class CloseShift_Handler
         if (shift.Status != ShiftStatus.Open)
             return Result<CloseShift_Response>.Failure("Shift is already closed.");
 
+        // W4 slice 5 (CTL-04): note-by-note count. Required only when the shop's setting says so (default optional).
+        List<BoutiquePOS.Application.Common.Shifts.DenominationCount>? denominations = null;
+        if (request.Denominations is { Count: > 0 })
+        {
+            var (lines, countError) = BoutiquePOS.Application.Common.Shifts.CashCount.Check(request.Denominations, request.CountedCash);
+            if (countError is not null)
+                return Result<CloseShift_Response>.Failure(countError, "denomination_mismatch");
+            denominations = lines;
+        }
+        else if (await BoutiquePOS.Application.Features.Settings.ShopSettings.ValueAsync(
+                     _db, tenantId, shift.ShopId, "cash.denomination_count", cancellationToken) == "required")
+        {
+            return Result<CloseShift_Response>.Failure(
+                "Enter the number of each note and coin you counted.", "denominations_required");
+        }
+
         var expectedCash = await _reconciliation.ComputeExpectedCashAsync(shift.Id, cancellationToken);
         var countedCash  = request.CountedCash;
         var variance     = countedCash - expectedCash;
@@ -131,6 +147,7 @@ public class CloseShift_Handler
             ClosedAt              = DateTime.UtcNow,
             ClosedByUserId        = _user.UserId,
             SupersedesCloseId     = shift.CurrentCloseId,
+            DenominationsJson     = denominations is null ? null : BoutiquePOS.Application.Common.Shifts.CashCount.ToJson(denominations),
             CreatedAt             = DateTime.UtcNow,
         };
         _db.ShiftCloses.Add(close);
@@ -174,6 +191,7 @@ public class CloseShift_Handler
             CountedCash          = close.CountedCash,
             Variance             = close.Variance,
             BusinessDatesTouched = close.BusinessDatesTouched,
+            Denominations        = denominations,
         });
     }
 }
