@@ -1,4 +1,6 @@
 using BoutiquePOS.API.Authorization;
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.DayBook;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -23,8 +25,10 @@ public class DayBookController : ControllerBase
 
     [Authorize(Policy = PolicyNames.RequireCashier)]
     [HttpPost("api/expenses")]
+    [RecordOperation(OperationJournal.Expense)] // W4 slice 8: journal only (Idempotency-Key header)
     public async Task<IActionResult> RecordExpense([FromBody] RecordExpense_Command command)
     {
+        command.OperationKey = OperationKey();
         var result = await _mediator.Send(command);
         if (result.IsSuccess) return Ok(result.Data);
         return result.Code == ExpenseErrors.Forbidden
@@ -44,8 +48,10 @@ public class DayBookController : ControllerBase
 
     [Authorize(Policy = PolicyNames.OwnerOrManager)]
     [HttpPost("api/daybook/close")]
+    [RecordOperation(OperationJournal.DayBookClose)] // W4 slice 8
     public async Task<IActionResult> Close([FromBody] CloseDayBook_Command command)
     {
+        command.OperationKey = OperationKey();
         var result = await _mediator.Send(command);
         if (result.IsSuccess) return Ok(result.Data);
         return result.Code switch
@@ -63,8 +69,10 @@ public class DayBookController : ControllerBase
 
     [Authorize(Policy = PolicyNames.OwnerOrManager)]
     [HttpPost("api/tenders/check")]
+    [RecordOperation(OperationJournal.TenderCheck)] // W4 slice 8
     public async Task<IActionResult> CheckTender([FromBody] CheckTender_Command command)
     {
+        command.OperationKey = OperationKey();
         var result = await _mediator.Send(command);
         if (result.IsSuccess) return Ok(result.Data);
         return result.Code switch
@@ -75,6 +83,9 @@ public class DayBookController : ControllerBase
             _ => BadRequest(new { error = result.Error, code = result.Code }),
         };
     }
+
+    // W4 slice 8: the operation ID comes from the Idempotency-Key header only.
+    private string? OperationKey() => Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
 
     private IActionResult Reply<T>(BoutiquePOS.Application.Common.Result<T> result)
     {

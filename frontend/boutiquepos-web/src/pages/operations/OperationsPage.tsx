@@ -25,7 +25,8 @@ export default function OperationsPage() {
   const [toDay, setToDay] = useState('');
   const [status, setStatus] = useState<OperationStatus | ''>('');
   const [type, setType] = useState('');
-  const [search, setSearch] = useState('');
+  // W4 slice 8: "Check status" links open this page with ?key=<operation ID>.
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('key') ?? '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const pageSize = 25;

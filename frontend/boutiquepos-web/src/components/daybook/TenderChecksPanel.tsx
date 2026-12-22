@@ -2,7 +2,9 @@
 // cashier recorded it; it is not a bank or provider check. An owner or manager marks each one Matched (with the
 // statement reference) or Exception (with a note). The server keeps every check and refuses a statement
 // reference that is already matched to another payment.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DeniedNotice, LoadingNotice, ScrollBox, UncertainNotice } from '../common/StateNotices';
+import { UncertainResult } from '../../services/operations/operationKey';
 import { daybookService } from '../../services/daybook/daybookService';
 import type { TenderItem, TenderList } from '../../types/daybook';
 import { getApiError } from '../../api/apiError';
@@ -17,20 +19,32 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [onlyExceptions, setOnlyExceptions] = useState(false);
+  // W4 slice 8 (UX-05): no stale list from another shop or day; denied and lost-answer states.
+  const [denied, setDenied] = useState('');
+  const [uncertainKey, setUncertainKey] = useState('');
+  const request = useRef(0);
 
   const load = useCallback(async () => {
-    setError('');
-    try { setList(await daybookService.getTenders(shopId, date)); }
-    catch (err) { setList(null); setError(getApiError(err, 'Could not load the UPI and card payments.').message); }
+    const mine = ++request.current;
+    setError(''); setDenied('');
+    try {
+      const l = await daybookService.getTenders(shopId, date);
+      if (mine === request.current) setList(l);
+    } catch (err) {
+      if (mine !== request.current) return;
+      setList(null);
+      const info = getApiError(err, 'Could not load the UPI and card payments.');
+      if (info.status === 403) setDenied(info.message); else setError(info.message);
+    }
   }, [shopId, date]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setList(null); setUncertainKey(''); void load(); }, [load]);
 
   const save = async (item: TenderItem) => {
     if (!open) return;
     const value = text.trim();
     if (open.state === 'Matched' && value.length < 3) { setError('Enter the reference from the bank or provider statement.'); return; }
     if (open.state === 'Exception' && value.length < 3) { setError('Say what is wrong with this payment.'); return; }
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setUncertainKey('');
     try {
       await daybookService.checkTender({
         sourceType: item.sourceType, sourceId: item.sourceId, state: open.state,
@@ -40,11 +54,15 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
       setOpen(null); setText('');
       await load();
       onChanged?.();
-    } catch (err) { setError(getApiError(err, 'Could not save the check.').message); }
+    } catch (err) {
+      if (err instanceof UncertainResult) setUncertainKey(err.operationKey);
+      else setError(getApiError(err, 'Could not save the check.').message);
+    }
     finally { setBusy(false); }
   };
 
-  if (!list) return error ? <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p> : null;
+  if (denied) return <DeniedNotice message={denied} />;
+  if (!list) return error ? <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p> : <LoadingNotice what="the UPI and card payments" />;
   const items = onlyExceptions ? list.items.filter(i => i.state === 'Exception') : list.items;
   return (
     <div data-testid="tender-checks">
@@ -58,8 +76,9 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
         <input type="checkbox" checked={onlyExceptions} onChange={e => setOnlyExceptions(e.target.checked)} /> Show only exceptions
       </label>
       {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
+      {uncertainKey && <UncertainNotice operationKey={uncertainKey} onCheck={() => void load()} />}
       {items.length === 0 ? <p style={{ fontSize: '13px' }}>No UPI or card payments.</p> : (
-        <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '6px' }}>
+        <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse', marginTop: '6px' }}>
           <thead><tr style={{ textAlign: 'left' }}><th>Document</th><th>Mode</th><th>Cashier ref</th><th style={{ textAlign: 'right' }}>Amount</th><th>Check</th><th className="no-print" /></tr></thead>
           <tbody>
             {items.map(item => (
@@ -73,12 +92,13 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
                 </td>
                 <td className="no-print">
                   {open?.id === item.sourceId ? (
-                    <span style={{ display: 'inline-flex', gap: '6px' }}>
-                      <input aria-label={open.state === 'Matched' ? 'Statement reference' : 'What is wrong'} value={text}
+                    <form style={{ display: 'inline-flex', gap: '6px' }} onSubmit={e => { e.preventDefault(); void save(item); }}
+                      onKeyDown={e => { if (e.key === 'Escape') { setOpen(null); setText(''); } }}>
+                      <input autoFocus aria-label={open.state === 'Matched' ? 'Statement reference' : 'What is wrong'} value={text}
                         onChange={e => setText(e.target.value)} placeholder={open.state === 'Matched' ? 'Statement ref' : 'What is wrong'} style={{ width: '140px' }} />
-                      <button type="button" disabled={busy} onClick={() => void save(item)}>Save</button>
+                      <button type="submit" disabled={busy}>Save</button>
                       <button type="button" disabled={busy} onClick={() => { setOpen(null); setText(''); }}>Cancel</button>
-                    </span>
+                    </form>
                   ) : !item.cancelled && (
                     <span style={{ display: 'inline-flex', gap: '6px' }}>
                       {item.state !== 'Matched' && <button type="button" onClick={() => { setOpen({ id: item.sourceId, state: 'Matched' }); setText(''); setError(''); }}>Matched</button>}
@@ -89,7 +109,7 @@ export default function TenderChecksPanel({ shopId, date, onChanged }: { shopId:
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></ScrollBox>
       )}
     </div>
   );

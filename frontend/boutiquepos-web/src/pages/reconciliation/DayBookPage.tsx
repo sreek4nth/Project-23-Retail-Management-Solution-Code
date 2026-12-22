@@ -3,7 +3,9 @@
 // and are never balanced away. "Close day" writes a version; anything posted after it is listed as a late
 // posting and as a change against the closed version, and closing again needs a note. Owner or manager only;
 // the server checks every rule again (shop access, open shifts, note).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DeniedNotice, LoadingNotice, ScrollBox, UncertainNotice } from '../../components/common/StateNotices';
+import { UncertainResult } from '../../services/operations/operationKey';
 import { useShop } from '../../shop/ShopContext';
 import { daybookService } from '../../services/daybook/daybookService';
 import type { DayBookLine, DayBookReport, ExpenseMode } from '../../types/daybook';
@@ -53,23 +55,40 @@ export default function DayBookPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [exp, setExp] = useState({ category: '', description: '', amount: '', mode: 'UPI' as ExpenseMode, reference: '' });
+  // W4 slice 8 (UX-05): truthful loading, no stale book from another shop or day, denied and lost-answer states.
+  const [loading, setLoading] = useState(false);
+  const [denied, setDenied] = useState('');
+  const [uncertainKey, setUncertainKey] = useState('');
+  const request = useRef(0);
+
+  const fail = (err: unknown, fallback: string) => {
+    if (err instanceof UncertainResult) { setUncertainKey(err.operationKey); return; }
+    const info = getApiError(err, fallback);
+    if (info.status === 403) setDenied(info.message); else setError(info.message);
+  };
 
   useEffect(() => { if (!shopId && currentShop) setShopId(currentShop.shopId); }, [currentShop, shopId]);
 
   const load = useCallback(async () => {
     if (!shopId) return;
-    setError('');
-    try { setBook(await daybookService.get(shopId, date)); }
-    catch (err) { setBook(null); setError(getApiError(err, 'Could not load the DayBook.').message); }
-  }, [shopId, date]);
+    const mine = ++request.current;   // an older answer (other shop or day) is ignored
+    setError(''); setDenied(''); setLoading(true);
+    try {
+      const b = await daybookService.get(shopId, date);
+      if (mine === request.current) setBook(b);
+    } catch (err) {
+      if (mine === request.current) { setBook(null); fail(err, 'Could not load the DayBook.'); }
+    } finally { if (mine === request.current) setLoading(false); }
+  }, [shopId, date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setBook(null); setUncertainKey(''); }, [shopId, date]);
   useEffect(() => { void load(); }, [load]);
 
   const closeDay = async () => {
     if (!book) return;
     if (book.closes.length > 0 && note.trim().length < 3) { setError('This day is already closed. Give a note to close it again.'); return; }
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setUncertainKey('');
     try { setBook(await daybookService.close(shopId, date, note.trim())); setNote(''); }
-    catch (err) { setError(getApiError(err, 'Could not close the day.').message); }
+    catch (err) { fail(err, 'Could not close the day.'); }
     finally { setBusy(false); }
   };
 
@@ -78,7 +97,7 @@ export default function DayBookPage() {
     const amount = Number(exp.amount);
     if (exp.category.trim().length < 2) { setError('Give a category for the expense (for example Tea or Courier).'); return; }
     if (!(amount > 0)) { setError('The expense amount must be more than zero.'); return; }
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setUncertainKey('');
     try {
       await daybookService.recordExpense({
         shopId, category: exp.category.trim(), description: exp.description.trim() || undefined, amount,
@@ -86,7 +105,7 @@ export default function DayBookPage() {
       });
       setExp({ category: '', description: '', amount: '', mode: exp.mode, reference: '' });
       await load();
-    } catch (err) { setError(getApiError(err, 'Could not record the expense.').message); }
+    } catch (err) { fail(err, 'Could not record the expense.'); }
     finally { setBusy(false); }
   };
 
@@ -114,6 +133,9 @@ export default function DayBookPage() {
       </div>
 
       {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
+      {denied && <DeniedNotice message={denied} />}
+      {uncertainKey && <UncertainNotice operationKey={uncertainKey} onCheck={() => void load()} />}
+      {loading && !book && <LoadingNotice what="the DayBook" />}
 
       {book && (
         <>
@@ -153,7 +175,7 @@ export default function DayBookPage() {
           {book.shifts.length > 0 && (
             <div style={box}>
               <h3 style={h3}>Shifts</h3>
-              <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+              <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
                 <thead><tr style={{ textAlign: 'left' }}><th>Cashier</th><th>Status</th><th>Float</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Reason</th><th>Notes and coins</th></tr></thead>
                 <tbody>
                   {book.shifts.map(s => (
@@ -166,7 +188,7 @@ export default function DayBookPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></ScrollBox>
             </div>
           )}
 
@@ -178,7 +200,7 @@ export default function DayBookPage() {
           <div style={box}>
             <h3 style={h3}>Expenses</h3>
             {book.expenses.length === 0 ? <p style={{ fontSize: '13px' }}>No expenses.</p> : (
-              <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }} data-testid="daybook-expenses">
+              <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }} data-testid="daybook-expenses">
                 <thead><tr style={{ textAlign: 'left' }}><th>Time</th><th>Category</th><th>Description</th><th>Paid by</th><th style={{ textAlign: 'right' }}>Amount</th><th>Recorded by</th></tr></thead>
                 <tbody>
                   {book.expenses.map(x => (
@@ -189,7 +211,7 @@ export default function DayBookPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></ScrollBox>
             )}
             <form className="no-print" onSubmit={addExpense} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px', alignItems: 'center' }}>
               <input aria-label="Expense category" placeholder="Category" value={exp.category} onChange={e => setExp({ ...exp, category: e.target.value })} style={{ ...input, width: '130px' }} />

@@ -1,5 +1,6 @@
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Finance;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Common.Shifts;
 using BoutiquePOS.Domain.Common;
 using BoutiquePOS.Domain.Entities.Finance;
@@ -35,6 +36,9 @@ public class RecordExpense_Command : IRequest<Result<ExpenseItem>>
     public decimal Amount { get; set; }
     public PaymentMode PaymentMode { get; set; } = PaymentMode.Cash;
     public string? Reference { get; set; }
+
+    // W4 slice 8: from the Idempotency-Key header only.
+    [System.Text.Json.Serialization.JsonIgnore] public string? OperationKey { get; set; }
 }
 
 public class ExpenseItem
@@ -91,6 +95,12 @@ public class RecordExpense_Handler : IRequestHandler<RecordExpense_Command, Resu
             ? await _db.Database.BeginTransactionAsync(ct)
             : null;
 
+        // W4 slice 8: the same key and request returns the first result; nothing is posted twice.
+        var (replay, stored, claimError) = await OperationClaim.ClaimAsync<ExpenseItem>(
+            _db, tenantId, request.OperationKey, OperationJournal.Expense, OperationClaim.Fingerprint(request), ct);
+        if (claimError is not null) return Result<ExpenseItem>.Failure(claimError, OperationClaim.KeyConflict);
+        if (replay) return Result<ExpenseItem>.Success(stored!);
+
         // Cash comes out of the recorder's own open shift (share-locked, so a shift close waits for this).
         var (shiftId, shiftError) = await ShiftGuard.ResolveForPostingAsync(_db, tenantId, _user.UserId, isCash, ct);
         if (shiftError is not null)
@@ -145,10 +155,11 @@ public class RecordExpense_Handler : IRequestHandler<RecordExpense_Command, Resu
             $"Expense {category} {request.Amount:0.00} paid by {request.PaymentMode} for shop {book.ShopId}.", expense.Id);
 
         await _db.SaveChangesAsync(ct);
-        if (tx is not null) await tx.CommitAsync(ct);
-
         var by = await _db.Users.AsNoTracking().Where(u => u.Id == _user.UserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return Result<ExpenseItem>.Success(ExpenseMap.ToItem(expense, by ?? string.Empty));
+        var item = ExpenseMap.ToItem(expense, by ?? string.Empty);
+        await OperationClaim.StoreAsync(_db, tenantId, request.OperationKey, item, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Result<ExpenseItem>.Success(item);
     }
 }
 

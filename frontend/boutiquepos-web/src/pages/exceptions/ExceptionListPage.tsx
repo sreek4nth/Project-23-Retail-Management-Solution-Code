@@ -1,6 +1,7 @@
 // W4 slice 7 (OPS-08, CTL-06, CTL-09; W4-06): inventory and payment problems that need a person, for the shops
 // the owner or manager can see. Read only: each line opens the screen where the problem is fixed.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DeniedNotice, LoadingNotice, ScrollBox } from '../../components/common/StateNotices';
 import { Link } from 'react-router-dom';
 import apiClient from '../../api/apiClient';
 import { getApiError } from '../../api/apiError';
@@ -18,13 +19,24 @@ export default function ExceptionListPage() {
   const [shopId, setShopId] = useState('');
   const [items, setItems] = useState<ExceptionItem[] | null>(null);
   const [error, setError] = useState('');
+  const [denied, setDenied] = useState('');
+  const request = useRef(0);
 
+  // W4 slice 8 (UX-05): an older answer for another shop is ignored; the list is cleared while loading.
   const load = useCallback(async () => {
-    setError('');
-    try { setItems(await exceptionsService.list(shopId || undefined)); }
-    catch (err) { setItems([]); setError(getApiError(err, 'Could not load the exception list.').message); }
+    const mine = ++request.current;
+    setError(''); setDenied('');
+    try {
+      const list = await exceptionsService.list(shopId || undefined);
+      if (mine === request.current) setItems(list);
+    } catch (err) {
+      if (mine !== request.current) return;
+      setItems([]);
+      const info = getApiError(err, 'Could not load the exception list.');
+      if (info.status === 403) setDenied(info.message); else setError(info.message);
+    }
   }, [shopId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setItems(null); void load(); }, [load]);
 
   const kinds = items ? Array.from(new Set(items.map(i => i.kind))) : [];
   return (
@@ -40,11 +52,13 @@ export default function ExceptionListPage() {
         </select>
       </label>
       {error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '13px' }}>{error}</p>}
-      {items && items.length === 0 && !error && <p style={{ fontSize: '13px' }} data-testid="no-exceptions">Nothing needs attention.</p>}
+      {denied && <DeniedNotice message={denied} />}
+      {items === null && <LoadingNotice what="the exceptions" />}
+      {items && items.length === 0 && !error && !denied && <p style={{ fontSize: '13px' }} data-testid="no-exceptions">Nothing needs attention.</p>}
       {items && items.length > 0 && (
         <>
           <p style={{ fontSize: '13px' }} data-testid="exception-counts">{kinds.map(k => `${k}: ${items.filter(i => i.kind === k).length}`).join(' · ')}</p>
-          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+          <ScrollBox><table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
             <thead><tr style={{ textAlign: 'left' }}><th>When</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th style={{ textAlign: 'right' }}>Amount / qty</th><th /></tr></thead>
             <tbody>
               {items.map((i, n) => (
@@ -56,7 +70,7 @@ export default function ExceptionListPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ScrollBox>
         </>
       )}
     </div>

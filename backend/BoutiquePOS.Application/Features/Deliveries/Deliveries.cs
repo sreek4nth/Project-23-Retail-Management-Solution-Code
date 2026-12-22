@@ -1,5 +1,6 @@
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Common.Inventory;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Features.Organization;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Entities.Organization;
@@ -263,6 +264,9 @@ public class CreateDeliveryTask_Command : IRequest<Result<DeliveryTaskItem>>
     public string? CustomerMobile { get; set; }
     public string? DeliveryAddress { get; set; }
     public string? Note { get; set; }
+
+    // W4 slice 8: from the Idempotency-Key header only.
+    [System.Text.Json.Serialization.JsonIgnore] public string? OperationKey { get; set; }
 }
 
 public class CreateDeliveryTask_Handler : IRequestHandler<CreateDeliveryTask_Command, Result<DeliveryTaskItem>>
@@ -309,6 +313,10 @@ public class CreateDeliveryTask_Handler : IRequestHandler<CreateDeliveryTask_Com
                         + "which waits for the customer's decision DEC-01, so it cannot be made yet.", DeliveryErrors.CrossEntity);
 
         await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(ct) : null;
+        var (replay, stored, claimError) = await OperationClaim.ClaimAsync<DeliveryTaskItem>(
+            _db, tenantId, request.OperationKey, OperationJournal.DeliveryCreate, OperationClaim.Fingerprint(request), ct);
+        if (claimError is not null) return Fail(claimError, OperationClaim.KeyConflict);
+        if (replay) return Result<DeliveryTaskItem>.Success(stored!);
         // One delivery change per bill at a time, so two tasks cannot both take the same remaining quantity.
         await _db.Database.ExecuteSqlInterpolatedAsync($@"SELECT 1 FROM sales WHERE ""Id"" = {sale.Id} AND ""TenantId"" = {tenantId} FOR UPDATE", ct);
 
@@ -363,9 +371,10 @@ public class CreateDeliveryTask_Handler : IRequestHandler<CreateDeliveryTask_Com
         _audit.LogInTransaction(AuditAction.DeliveryTaskChanged, "DeliveryTask",
             $"Delivery {task.TaskNumber} created for bill {task.InvoiceNumber}: {task.Lines.Count} line(s) from shop {place.ShopId}.", task.Id);
         await _db.SaveChangesAsync(ct);
+        var created = (await DeliveryRead.ToItemsAsync(_db, tenantId, _user, new List<DeliveryTask> { task }, true, ct))[0];
+        await OperationClaim.StoreAsync(_db, tenantId, request.OperationKey, created, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-
-        return Result<DeliveryTaskItem>.Success((await DeliveryRead.ToItemsAsync(_db, tenantId, _user, new List<DeliveryTask> { task }, true, ct))[0]);
+        return Result<DeliveryTaskItem>.Success(created);
     }
 }
 
@@ -448,6 +457,9 @@ public class ChangeDelivery_Command : IRequest<Result<DeliveryTaskItem>>
     public DeliveryStep Step { get; set; }
     /// <summary>Delivered: who received the goods (optional). Failed / Cancel: the reason (required).</summary>
     public string? Text { get; set; }
+
+    // W4 slice 8: from the Idempotency-Key header only.
+    [System.Text.Json.Serialization.JsonIgnore] public string? OperationKey { get; set; }
 }
 
 public class ChangeDelivery_Handler : IRequestHandler<ChangeDelivery_Command, Result<DeliveryTaskItem>>
@@ -474,6 +486,10 @@ public class ChangeDelivery_Handler : IRequestHandler<ChangeDelivery_Command, Re
             return Fail("Give the reason (at least 3 letters).", DeliveryErrors.Invalid);
 
         await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(ct) : null;
+        var (replay, stored, claimError) = await OperationClaim.ClaimAsync<DeliveryTaskItem>(
+            _db, tenantId, request.OperationKey, OperationJournal.DeliveryStep, OperationClaim.Fingerprint(request), ct);
+        if (claimError is not null) return Fail(claimError, OperationClaim.KeyConflict);
+        if (replay) return Result<DeliveryTaskItem>.Success(stored!);
         var task = await _db.DeliveryTasks
             .FromSqlInterpolated($@"SELECT * FROM delivery_tasks WHERE ""Id"" = {request.DeliveryTaskId} AND ""TenantId"" = {tenantId} FOR UPDATE")
             .IgnoreQueryFilters().FirstOrDefaultAsync(ct);
@@ -542,9 +558,10 @@ public class ChangeDelivery_Handler : IRequestHandler<ChangeDelivery_Command, Re
         _audit.LogInTransaction(AuditAction.DeliveryTaskChanged, "DeliveryTask",
             $"Delivery {task.TaskNumber} (bill {task.InvoiceNumber}): {request.Step}" + (text is null ? "." : $" - {text}."), task.Id);
         await _db.SaveChangesAsync(ct);
+        var changed = (await DeliveryRead.ToItemsAsync(_db, tenantId, _user, new List<DeliveryTask> { task }, true, ct))[0];
+        await OperationClaim.StoreAsync(_db, tenantId, request.OperationKey, changed, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-
-        return Result<DeliveryTaskItem>.Success((await DeliveryRead.ToItemsAsync(_db, tenantId, _user, new List<DeliveryTask> { task }, true, ct))[0]);
+        return Result<DeliveryTaskItem>.Success(changed);
     }
 }
 

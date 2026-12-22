@@ -1,4 +1,6 @@
 using BoutiquePOS.API.Authorization;
+using BoutiquePOS.API.Filters;
+using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Features.Deliveries;
 using BoutiquePOS.Domain.Entities.Inventory;
@@ -35,24 +37,35 @@ public class DeliveriesController : ControllerBase
         => Reply(await _mediator.Send(new GetDeliveryPlaces_Query { SaleId = saleId }));
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateDeliveryTask_Command command) => Reply(await _mediator.Send(command));
+    [RecordOperation(OperationJournal.DeliveryCreate)] // W4 slice 8: journal only
+    public async Task<IActionResult> Create([FromBody] CreateDeliveryTask_Command command)
+    {
+        command.OperationKey = OperationKey();
+        return Reply(await _mediator.Send(command));
+    }
 
     [HttpPost("{id:guid}/delivered")]
+    [RecordOperation(OperationJournal.DeliveryStep)]
     public async Task<IActionResult> Delivered(Guid id, [FromBody] DeliveryTextBody body)
-        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Delivered, Text = body.Text }));
+        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Delivered, Text = body.Text, OperationKey = OperationKey() }));
 
     [HttpPost("{id:guid}/failed")]
+    [RecordOperation(OperationJournal.DeliveryStep)]
     public async Task<IActionResult> Failed(Guid id, [FromBody] DeliveryTextBody body)
-        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Failed, Text = body.Text }));
+        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Failed, Text = body.Text, OperationKey = OperationKey() }));
 
     [HttpPost("{id:guid}/cancel")]
+    [RecordOperation(OperationJournal.DeliveryStep)]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] DeliveryTextBody body)
-        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Cancel, Text = body.Text }));
+        => Reply(await _mediator.Send(new ChangeDelivery_Command { DeliveryTaskId = id, Step = DeliveryStep.Cancel, Text = body.Text, OperationKey = OperationKey() }));
 
     public class DeliveryTextBody
     {
         public string? Text { get; set; }
     }
+
+    // W4 slice 8: the operation ID comes from the Idempotency-Key header only.
+    private string? OperationKey() => Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
 
     private IActionResult Reply<T>(Result<T> result)
     {

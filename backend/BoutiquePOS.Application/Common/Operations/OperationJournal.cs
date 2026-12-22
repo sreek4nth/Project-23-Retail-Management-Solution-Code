@@ -23,6 +23,12 @@ public static class OperationJournal
     public const string CashDiscount = "SupplierCashDiscount";                 // W3 slice 4
     public const string CashDiscountReversal = "SupplierCashDiscountReversal"; // W3 slice 4
     public const string SupplierDocumentPost = "SupplierDocumentPost";         // W3 slice 5 (journal only)
+    // W4 slice 8 (UX-05): journal only, so a lost response on these W4 screens can be checked by its operation ID.
+    public const string Expense = "RecordExpense";
+    public const string DayBookClose = "CloseDayBook";
+    public const string TenderCheck = "CheckTender";
+    public const string DeliveryCreate = "CreateDelivery";
+    public const string DeliveryStep = "DeliveryStep";
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;
