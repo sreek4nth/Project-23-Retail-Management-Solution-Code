@@ -109,6 +109,10 @@ public sealed class SettingRegistry : ISettingRegistry
             "Largest supplier document that can be taken in (MB).", Min: 1, Max: 20),
         new SettingDefinition("documents.max_pages", SettingType.Integer, "10", GroupOnly,
             "Most pages in a supplier PDF that can be taken in.", Min: 1, Max: 50),
+        // W3 slice 6: switch for reading the PDF text layer on this server (PdfPig). Off = every draft is typed by hand.
+        new SettingDefinition("documents.pdf_text_reading", SettingType.Choice, "on", GroupOnly,
+            "Read the text of supplier PDFs on this server to fill drafts (a person still checks every draft).",
+            Options: new[] { "on", "off" }),
         new SettingDefinition("purchase.allocation_remainder", SettingType.Choice, "not_set", GroupOnly,
             "Paise left over after sharing, and the bill rounding: added to the largest line or kept separate (DEC-04e).",
             Options: new[] { "not_set", "largest_line", "separate" }),

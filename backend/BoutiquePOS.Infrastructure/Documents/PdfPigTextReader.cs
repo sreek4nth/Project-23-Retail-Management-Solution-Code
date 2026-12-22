@@ -1,0 +1,83 @@
+using System.Text;
+using BoutiquePOS.Application.Common.Documents;
+using UglyToad.PdfPig;
+
+namespace BoutiquePOS.Infrastructure.Documents;
+
+// W3 slice 6 (DOC-12; check W3-03): reads the text layer of a PDF with PdfPig (Apache-2.0, managed code
+// only, no native parts, works the same on Windows and in the Linux container). Bounded:
+//   - only the first maxPages pages are read (the size and page limits are checked before this);
+//   - a time limit (ReadTimeout); after it the result is "could not read" and the draft is typed by hand;
+//   - at most DocumentReading.MaxTextLength characters are kept;
+//   - encrypted files, broken files and files with no text (scans) give a clear "could not read".
+// Nothing is sent outside the server. The file's bytes are never written to logs.
+public sealed class PdfPigTextReader : IPdfTextReader
+{
+    public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(15);
+    // At most 2 files are read at once. A read that runs past the time limit keeps its slot until it ends,
+    // so slow files cannot pile up and use all the CPU.
+    private static readonly SemaphoreSlim Slots = new(2, 2);
+
+    public async Task<PdfTextResult> ReadAsync(byte[] pdf, int maxPages, CancellationToken ct)
+    {
+        if (!await Slots.WaitAsync(ReadTimeout, ct))
+            return PdfTextResult.Failed("The reader is busy. Type the draft by hand or read the file again later.");
+        // A dedicated thread with a large stack: deeply nested PDF structures are parsed with recursion,
+        // and a stack overflow cannot be caught in .NET (it would stop the whole server).
+        var done = new TaskCompletionSource<PdfTextResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { done.TrySetResult(Read(pdf, maxPages)); }
+            catch (Exception e) { done.TrySetResult(PdfTextResult.Failed("The PDF could not be read (" + e.GetType().Name + ").")); }
+            finally { Slots.Release(); }
+        }, maxStackSize: 64 * 1024 * 1024) { IsBackground = true, Name = "pdf-text-reader" };
+        thread.Start();
+        var work = done.Task;
+        try
+        {
+            return await work.WaitAsync(ReadTimeout, ct);
+        }
+        catch (TimeoutException)
+        {
+            return PdfTextResult.Failed($"Reading took longer than {ReadTimeout.TotalSeconds:0} seconds.");
+        }
+    }
+
+    private static PdfTextResult Read(byte[] pdf, int maxPages)
+    {
+        try
+        {
+            // Only the page text is read. Forms (AcroForm) and optional-content lists are never asked for:
+            // the open PdfPig advisories (uncontrolled recursion, <= 0.1.16) are in those parts.
+            using var document = PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, MaxStackDepth = 256 });
+            var text = new StringBuilder();
+            var pages = Math.Min(document.NumberOfPages, Math.Max(1, maxPages));
+            for (var p = 1; p <= pages; p++)
+            {
+                var page = document.GetPage(p);
+                // Words on (almost) the same baseline form one line; lines top to bottom, words left to right.
+                var lines = page.GetWords()
+                    .Where(w => !string.IsNullOrWhiteSpace(w.Text))
+                    // grouped by the text baseline (not the box bottom, which letters like g and y push down)
+                    .GroupBy(w => Math.Round((w.Letters.Count > 0 ? w.Letters[0].StartBaseLine.Y : w.BoundingBox.Bottom) / 3.0))
+                    .OrderByDescending(g => g.Key)
+                    .Select(g => string.Join(" ", g.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text)));
+                foreach (var line in lines)
+                {
+                    text.Append(line).Append('\n');
+                    if (text.Length > DocumentReading.MaxTextLength) break;
+                }
+                if (text.Length > DocumentReading.MaxTextLength) break;
+            }
+            var result = text.Length > DocumentReading.MaxTextLength ? text.ToString(0, DocumentReading.MaxTextLength) : text.ToString();
+            if (result.Trim().Length == 0)
+                return new PdfTextResult { Success = false, PagesRead = pages, Error = "The PDF has no text layer (it may be a scan)." };
+            return new PdfTextResult { Success = true, Text = result, PagesRead = pages };
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // Encrypted or damaged files: no details of the file are logged.
+            return PdfTextResult.Failed("The PDF could not be read (" + e.GetType().Name + ").");
+        }
+    }
+}

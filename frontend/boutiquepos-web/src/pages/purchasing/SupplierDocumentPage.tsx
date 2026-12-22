@@ -6,9 +6,10 @@ import VariantPicker, { variantLabel } from '../../components/catalog/VariantPic
 import { supplierService } from '../../services/supplier/supplierService';
 import { parsePlace, placeValue, stockPlacesService } from '../../services/stock/stockPlacesService';
 import { STATUS_LABEL, supplierDocumentService } from '../../services/purchasing/supplierDocumentService';
+import { supplierTemplateService } from '../../services/purchasing/supplierTemplateService';
 import type { SupplierListItem } from '../../types/supplier';
 import type { StockPlace } from '../../types/stockPlaces';
-import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentDraftLine } from '../../types/supplierDocument';
+import type { SupplierDocument, SupplierDocumentDraft, SupplierDocumentDraftLine, SupplierDocumentTemplate } from '../../types/supplierDocument';
 
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
@@ -31,6 +32,8 @@ export default function SupplierDocumentPage() {
   const [places, setPlaces] = useState<StockPlace[]>([]);
   const [fileUrl, setFileUrl] = useState('');
   const [reason, setReason] = useState('');
+  const [templates, setTemplates] = useState<SupplierDocumentTemplate[]>([]);   // W3 slice 6
+  const [templateId, setTemplateId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -41,6 +44,7 @@ export default function SupplierDocumentPage() {
     supplierDocumentService.get(documentId).then(d => { if (active) show(d); }).catch(() => { if (active) setError('Document not found.'); });
     supplierService.getAll({ isActive: true }).then(l => { if (active) setSuppliers(l.filter(s => s.isActive)); }).catch(() => undefined);
     stockPlacesService.places().then(({ data }) => { if (active) setPlaces(data); }).catch(() => undefined);
+    supplierTemplateService.list().then(l => { if (active) setTemplates(l.filter(t => t.isActive)); }).catch(() => undefined);
     let url = '';
     supplierDocumentService.file(documentId).then(b => { url = URL.createObjectURL(b); if (active) setFileUrl(url); }).catch(() => undefined);
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
@@ -75,7 +79,8 @@ export default function SupplierDocumentPage() {
       <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 12px 0' }} data-testid="sd-state">
         {STATUS_LABEL[doc.status] ?? doc.status} · draft version {doc.draftVersion}
         {doc.approvedVersion ? ` · approved version ${doc.approvedVersion}` : ''} · {doc.pageCount ?? 1} page(s) · {(doc.sizeBytes / 1024).toFixed(0)} KB
-        {' · '}{doc.extractionMethod === 'Manual' ? 'typed by hand' : `read by ${doc.extractionMethod}`}
+        {' · '}{doc.extractionMethod === 'Manual' ? 'typed by hand'
+          : doc.templateVersion ? `read with template "${doc.templateName ?? ''}" version ${doc.templateVersion}` : `read by ${doc.extractionMethod}`}
       </p>
       {(search.get('duplicate') === '1' || doc.isDuplicate) && (
         <div role="status" style={{ ...box, background: 'var(--rs-warning-bg, #fff7e0)' }}>This exact file was taken in before. This is the first document; no new one was made.</div>
@@ -97,6 +102,25 @@ export default function SupplierDocumentPage() {
           {fileUrl && isPdf && <iframe title="Source file" src={fileUrl} sandbox="" style={{ width: '100%', height: '640px', border: 'none' }} />}
           {fileUrl && !isPdf && <img alt="Source file" src={fileUrl} style={{ maxWidth: '100%' }} />}
           <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', wordBreak: 'break-all' }}>SHA-256 {doc.sha256}</p>
+          {doc.extractedText && (
+            <details>
+              <summary style={{ fontSize: '12px', cursor: 'pointer' }}>Text read from the PDF</summary>
+              <pre data-testid="sd-text" style={{ fontSize: '11px', whiteSpace: 'pre-wrap', maxHeight: '300px', overflow: 'auto' }}>{doc.extractedText}</pre>
+            </details>
+          )}
+          {editable && isPdf && (
+            <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <select aria-label="Template" value={templateId} onChange={e => setTemplateId(e.target.value)} style={{ fontSize: '12px' }}>
+                <option value="">Template that matches the file</option>
+                {templates.map(t => <option key={t.templateId} value={t.templateId}>{t.supplierName}: {t.name} (v{t.version})</option>)}
+              </select>
+              <button type="button" disabled={busy || dirty} className="rms-button"
+                      onClick={() => act(() => supplierTemplateService.readDocument(doc.documentId, templateId || undefined), 'The file could not be read with a template.')}>
+                Read into draft
+              </button>
+              <span style={{ fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Makes a new draft version; any approval must be given again.</span>
+            </div>
+          )}
         </div>
 
         <div>

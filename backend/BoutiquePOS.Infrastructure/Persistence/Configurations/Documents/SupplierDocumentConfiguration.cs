@@ -18,6 +18,7 @@ public class SupplierDocumentConfiguration : IEntityTypeConfiguration<SupplierDo
         builder.Property(x => x.ExtractionMethod).IsRequired().HasMaxLength(20);
         builder.Property(x => x.DraftJson).IsRequired().HasColumnType("text");
         builder.Property(x => x.RejectedReason).HasMaxLength(300);
+        builder.Property(x => x.ExtractedText).HasColumnType("text");   // W3 slice 6
         // The same file (same bytes) is taken in once per business.
         builder.HasIndex(x => new { x.TenantId, x.Sha256 }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAt });
@@ -44,5 +45,33 @@ public class SupplierDocumentEventConfiguration : IEntityTypeConfiguration<Suppl
         builder.Property(x => x.Event).IsRequired().HasMaxLength(40);
         builder.Property(x => x.Message).HasMaxLength(500);
         builder.HasIndex(x => new { x.TenantId, x.SupplierDocumentId, x.OccurredAt });
+    }
+}
+
+// W3 slice 6: reading templates (versioned) and supplier item aliases.
+public class SupplierDocumentTemplateConfiguration : IEntityTypeConfiguration<SupplierDocumentTemplate>
+{
+    public void Configure(EntityTypeBuilder<SupplierDocumentTemplate> builder)
+    {
+        builder.ToTable("supplier_document_templates");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.RulesJson).IsRequired().HasColumnType("text");
+        builder.HasIndex(x => new { x.TenantId, x.FamilyId, x.Version }).IsUnique();
+        // One newest version per family.
+        builder.HasIndex(x => new { x.TenantId, x.FamilyId }).IsUnique().HasFilter("\"IsCurrent\"");
+        builder.HasIndex(x => new { x.TenantId, x.SupplierId });
+    }
+}
+
+public class SupplierItemAliasConfiguration : IEntityTypeConfiguration<SupplierItemAlias>
+{
+    public void Configure(EntityTypeBuilder<SupplierItemAlias> builder)
+    {
+        builder.ToTable("supplier_item_aliases");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.SupplierItemText).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Source).IsRequired().HasMaxLength(20);
+        builder.HasIndex(x => new { x.TenantId, x.SupplierId, x.SupplierItemText }).IsUnique();
     }
 }

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using BoutiquePOS.Application.Common;
+using BoutiquePOS.Application.Common.Documents;
 using BoutiquePOS.Application.Features.Purchasing;
 using BoutiquePOS.Application.Features.Settings;
 using BoutiquePOS.Domain.Entities.Documents;
@@ -97,6 +98,10 @@ public class SupplierDocument_Response
     public string? RejectedReason { get; set; }
     public DateTime CreatedAt { get; set; }
     public bool IsDuplicate { get; set; }
+    public string? ExtractedText { get; set; }      // W3 slice 6 (detail only)
+    public Guid? TemplateId { get; set; }
+    public int? TemplateVersion { get; set; }
+    public string? TemplateName { get; set; }
     public List<string> Problems { get; set; } = new();
     public List<SupplierDocumentEventItem> Events { get; set; } = new();
 }
@@ -110,12 +115,15 @@ internal static class SupplierDocumentRules
 
     public static string WriteDraft(SupplierDocumentDraft draft) => JsonSerializer.Serialize(draft, Json);
 
-    public static async Task<int> SettingAsync(IAppDbContext db, Guid tenantId, string key, CancellationToken ct)
+    public static async Task<int> SettingAsync(IAppDbContext db, Guid tenantId, string key, CancellationToken ct) =>
+        int.TryParse(await SettingTextAsync(db, tenantId, key, ct), out var n) ? n : 0;
+
+    public static async Task<string?> SettingTextAsync(IAppDbContext db, Guid tenantId, string key, CancellationToken ct)
     {
         var value = await db.ConfigurationValues.AsNoTracking()
             .Where(v => v.TenantId == tenantId && v.Key == key && v.Level == ConfigLevel.Group && v.ScopeId == Guid.Empty && v.IsCurrent)
             .Select(v => v.Value).FirstOrDefaultAsync(ct);
-        return int.TryParse(value ?? SettingRegistry.Default.Find(key)?.DefaultValue, out var n) ? n : 0;
+        return value ?? SettingRegistry.Default.Find(key)?.DefaultValue;
     }
 
     /// <summary>File kind from its first bytes: application/pdf, image/png, image/jpeg, or null.</summary>
@@ -215,6 +223,14 @@ internal static class SupplierDocumentRules
         if (doc.Status is SupplierDocumentStatus.ReviewRequired or SupplierDocumentStatus.Approved)
             response.Problems = await ProblemsAsync(db, doc.TenantId, draft, ct);
         if (withEvents)
+        {
+            response.ExtractedText = doc.ExtractedText;
+            if (doc.TemplateId is Guid templateId)
+                response.TemplateName = await db.SupplierDocumentTemplates.AsNoTracking().Where(t => t.Id == templateId).Select(t => t.Name).FirstOrDefaultAsync(ct);
+        }
+        response.TemplateId = doc.TemplateId;
+        response.TemplateVersion = doc.TemplateVersion;
+        if (withEvents)
             response.Events = await db.SupplierDocumentEvents.AsNoTracking()
                 .Where(e => e.TenantId == doc.TenantId && e.SupplierDocumentId == doc.Id)
                 .OrderBy(e => e.OccurredAt)
@@ -237,7 +253,9 @@ public class TakeInSupplierDocument_Handler : IRequestHandler<TakeInSupplierDocu
     private readonly IAppDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly ICurrentUserContext _user;
-    public TakeInSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user) { _db = db; _tenant = tenant; _user = user; }
+    private readonly IPdfTextReader _reader;
+    public TakeInSupplierDocument_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user, IPdfTextReader reader)
+    { _db = db; _tenant = tenant; _user = user; _reader = reader; }
 
     public async Task<Result<SupplierDocument_Response>> Handle(TakeInSupplierDocument_Command c, CancellationToken ct)
     {
@@ -275,7 +293,15 @@ public class TakeInSupplierDocument_Handler : IRequestHandler<TakeInSupplierDocu
         _db.SupplierDocuments.Add(doc);
         _db.SupplierDocumentFiles.Add(new SupplierDocumentFile { TenantId = tenantId, SupplierDocumentId = doc.Id, Content = c.Content, CreatedAt = now });
         SupplierDocumentRules.Log(_db, doc, "Received", _user.UserId, $"{kind}, {c.Content.LongLength} bytes, {pages} page(s)", (int)watch.ElapsedMilliseconds);
-        SupplierDocumentRules.Log(_db, doc, "ManualEntry", _user.UserId, "No reading template for this document yet: enter the draft by hand.");
+        // W3 slice 6: read the PDF text layer here (bounded) and, if exactly one active template matches,
+        // fill the draft from it. Still "Needs review": a person checks and approves it.
+        var text = await DocumentReader.EnsureTextAsync(_db, _reader, doc, _user.UserId, ct, c.Content);
+        var template = text is null ? null : await DocumentReader.FindTemplateAsync(_db, tenantId, text, ct);
+        if (template is not null && text is not null)
+            await DocumentReader.ApplyAsync(_db, doc, template, text, _user.UserId, ct);
+        else
+            SupplierDocumentRules.Log(_db, doc, "ManualEntry", _user.UserId,
+                text is null ? "No text to read (scan or image): type the draft by hand." : "No single template matches this file: type the draft by hand or choose a template.");
         try
         {
             await _db.SaveChangesAsync(ct);
@@ -485,6 +511,23 @@ public class ApproveSupplierDocument_Handler : IRequestHandler<ApproveSupplierDo
         doc.ApprovedAt = DateTime.UtcNow;
         doc.UpdatedAt = DateTime.UtcNow;
         SupplierDocumentRules.Log(_db, doc, "Approved", _user.UserId, $"Draft version {doc.DraftVersion} approved for posting.");
+
+        // W3 slice 6 (DOC-13): a person matched these bill texts to our items; remember new ones for this
+        // supplier. An existing alias is never changed here (ON CONFLICT DO NOTHING).
+        var approvedDraft = SupplierDocumentRules.ReadDraft(doc.DraftJson);
+        var learned = 0;
+        foreach (var line in approvedDraft.Lines.Where(l => l.ProductVariantId.HasValue))
+        {
+            var text = DocumentReading.NormaliseItemText(line.SupplierItemText);
+            if (text.Length == 0 || approvedDraft.SupplierId is not Guid supplierId) continue;
+            var now = DateTime.UtcNow;
+            learned += await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO supplier_item_aliases (""Id"", ""TenantId"", ""SupplierId"", ""SupplierItemText"", ""ProductVariantId"", ""Source"", ""CreatedByUserId"", ""CreatedAt"")
+                VALUES ({Guid.NewGuid()}, {doc.TenantId}, {supplierId}, {text}, {line.ProductVariantId!.Value}, {"Learned"}, {_user.UserId}, {now})
+                ON CONFLICT (""TenantId"", ""SupplierId"", ""SupplierItemText"") DO NOTHING", ct);
+        }
+        if (learned > 0)
+            SupplierDocumentRules.Log(_db, doc, "AliasesLearned", _user.UserId, $"{learned} new item match(es) remembered for this supplier.");
         await _db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return Result<SupplierDocument_Response>.Success(await SupplierDocumentRules.ToResponseAsync(_db, doc, true, ct));

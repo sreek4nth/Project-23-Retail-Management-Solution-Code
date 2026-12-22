@@ -173,6 +173,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent> SupplierDocumentEvents => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentEvent>();
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentTemplate> SupplierDocumentTemplates => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentTemplate>();   // W3 slice 6
+    public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierItemAlias> SupplierItemAliases => Set<BoutiquePOS.Domain.Entities.Documents.SupplierItemAlias>();                     // W3 slice 6
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -329,6 +331,8 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentEventConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentTemplateConfiguration());
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierItemAliasConfiguration());
 
         // C4 Phase D: Customer credit, store credit, collections
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Customer.CustomerLedgerConfiguration());
