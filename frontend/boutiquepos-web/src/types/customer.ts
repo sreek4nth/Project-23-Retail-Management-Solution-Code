@@ -67,6 +67,22 @@ export interface RecordCollectionInput {
   // HTTP response), never on a genuinely new collection.
   idempotencyKey?: string;
   shopId?: string; // W4 slice 1: books of this shop when there is no open shift
+  // W4 slice 2: dues chosen on the screen (empty = oldest first); the rest stays unapplied.
+  allocations?: { customerLedgerId: string; amount: number }[];
+}
+
+// W4 slice 2: GET /api/collections/{customerId}/open-dues
+export interface OpenDue {
+  customerLedgerId: string;
+  kind: string;
+  reference: string;
+  postedAt: string;
+  amount: number;
+  open: number;
+  shopId: string | null;
+  legalEntityId: string | null;
+  entityName: string | null;
+  ageDays: number;
 }
 
 export interface RecordCollectionResult {

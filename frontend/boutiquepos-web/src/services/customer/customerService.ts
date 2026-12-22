@@ -5,6 +5,7 @@ import type {
   CustomerPurchaseHistoryItem,
   CustomerSpendingSummary,
   RecordCollectionInput,
+  OpenDue,
   RecordCollectionResult,
   CustomerCollectionHistoryItem,
   IssueCollectionReversalTokenResult,
@@ -38,6 +39,10 @@ export const customerService = {
 
   recordCollection: (data: RecordCollectionInput): Promise<{ data: RecordCollectionResult }> =>
     apiClient.post('/collections', data),
+
+  // W4 slice 2: open dues (oldest first) with their shop and legal entity.
+  getOpenDues: (customerId: string): Promise<{ data: OpenDue[] }> =>
+    apiClient.get(`/collections/${customerId}/open-dues`),
 
   getCollections: (customerId: string): Promise<{ data: CustomerCollectionHistoryItem[] }> =>
     apiClient.get(`/collections/${customerId}`),

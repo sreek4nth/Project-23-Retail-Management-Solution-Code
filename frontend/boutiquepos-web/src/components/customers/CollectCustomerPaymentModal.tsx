@@ -9,7 +9,9 @@
 // network drops the response after the server already recorded it). A fresh
 // key is only generated the next time the modal is opened for a new attempt.
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import OpenDuesPicker, { picksProblem, type DuePick } from './OpenDuesPicker';
+import type { OpenDue } from '../../types/customer';
 import { useShop } from '../../shop/ShopContext';
 import { customerService } from '../../services/customer/customerService';
 import type { CollectionPaymentMode, RecordCollectionResult } from '../../types/customer';
@@ -53,6 +55,17 @@ export default function CollectCustomerPaymentModal({
   const [submitting, setSubmitting] = useState(false);
   const { currentShop } = useShop();
   const [error, setError] = useState<string | null>(null);
+  // W4 slice 2: open dues of these books, and which ones this money pays.
+  const [dues, setDues] = useState<OpenDue[]>([]);
+  const [dueMode, setDueMode] = useState<'oldest' | 'choose'>('oldest');
+  const [picks, setPicks] = useState<DuePick>({});
+  useEffect(() => {
+    let alive = true;
+    customerService.getOpenDues(customerId)
+      .then(r => { if (alive) setDues(r.data.filter(d => !currentShop || d.legalEntityId === currentShop.legalEntityId)); })
+      .catch(() => { if (alive) setDues([]); });
+    return () => { alive = false; };
+  }, [customerId, currentShop?.legalEntityId]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // One key per modal lifetime (per attempt), not per keystroke/render.
   const [idempotencyKey] = useState(() =>
@@ -70,6 +83,10 @@ export default function CollectCustomerPaymentModal({
       setError('Enter a valid amount greater than zero.');
       return;
     }
+    if (dueMode === 'choose') {
+      const problem = picksProblem(dues, picks, parsedAmount);
+      if (problem) { setError(problem); return; }
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -81,6 +98,9 @@ export default function CollectCustomerPaymentModal({
         notes: notes.trim() || undefined,
         idempotencyKey,
         shopId: currentShop?.shopId,
+        allocations: dueMode === 'choose'
+          ? Object.entries(picks).map(([customerLedgerId, v]) => ({ customerLedgerId, amount: Number(v) }))
+          : undefined,
       });
       onCollected(res.data);
     } catch (err: any) {
@@ -175,6 +195,8 @@ export default function CollectCustomerPaymentModal({
             style={inputStyle}
           />
         </div>
+
+        <OpenDuesPicker dues={dues} mode={dueMode} picks={picks} onMode={setDueMode} onPicks={setPicks} />
 
         <div>
           <label style={labelStyle}>Notes (optional)</label>
