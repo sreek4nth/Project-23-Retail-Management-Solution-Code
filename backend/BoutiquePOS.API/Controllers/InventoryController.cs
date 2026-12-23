@@ -63,6 +63,9 @@ public class InventoryController : ControllerBase
             },
             cancellationToken);
 
+        // W5.1-0a (GAP-W5-001): whole-business ledger only for users who see every shop.
+        if (!result.IsSuccess)
+            return result.Code == BoutiquePOS.Application.Common.LegacyReportScope.OutsideYourShops ? StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code }) : BadRequest(new { error = result.Error });
         return Ok(result.Data);
     }
 
@@ -77,6 +80,9 @@ public class InventoryController : ControllerBase
             new GetInventoryValuation_Query(),
             cancellationToken);
 
+        // W5.1-0a (GAP-W5-001): whole-business valuation at cost only for users who see every shop and cost.
+        if (!result.IsSuccess)
+            return result.Code == BoutiquePOS.Application.Common.LegacyReportScope.OutsideYourShops ? StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code }) : BadRequest(new { error = result.Error });
         return Ok(result.Data);
     }
 

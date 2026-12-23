@@ -15,11 +15,13 @@ public class GetDashboardSummary_Handler
 {
     private readonly IAppDbContext  _db;
     private readonly ITenantContext _tenant;
+    private readonly ICurrentUserContext _user;
 
-    public GetDashboardSummary_Handler(IAppDbContext db, ITenantContext tenant)
+    public GetDashboardSummary_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user)
     {
         _db     = db;
         _tenant = tenant;
+        _user   = user;
     }
 
     public async Task<Result<DashboardSummaryResponse>> Handle(
@@ -27,6 +29,11 @@ public class GetDashboardSummary_Handler
         CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
+        // W5.1-0a (GAP-W5-001): sales and returns of the user's shops only, unless the user may see every shop.
+        var scope = await LegacyReportScope.ForAsync(_db, tenantId, _user, cancellationToken);
+        var all = scope.Everything;
+        var ids = scope.ShopIds.ToList();   // a List, so EF translates Contains
+        var unassigned = scope.IncludeUnassigned;
 
         // ── IST-aware date boundaries ─────────────────────────────────────────
         var istZone    = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
@@ -49,6 +56,7 @@ public class GetDashboardSummary_Handler
             from i in _db.Invoices
             join s in _db.Sales on i.SaleId equals s.Id
             where i.TenantId == tenantId && i.InvoiceDate >= monthStart && s.VoidedAt == null
+                  && (all || (s.ShopId != null && ids.Contains(s.ShopId.Value)) || (unassigned && s.ShopId == null))
             select new { i.InvoiceDate, i.GrandTotal }
         ).ToListAsync(cancellationToken);
 
@@ -69,6 +77,10 @@ public class GetDashboardSummary_Handler
         var monthStartDt = DateTime.SpecifyKind(monthStart.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var monthReturns = await _db.SaleReturns
             .Where(r => r.TenantId == tenantId && r.ReturnDate >= monthStartDt)
+            .Where(r => all
+                        || (r.ShopId != null && ids.Contains(r.ShopId.Value))
+                        || (r.ShopId == null && r.OriginalSale.ShopId != null && ids.Contains(r.OriginalSale.ShopId.Value))
+                        || (unassigned && r.ShopId == null && r.OriginalSale.ShopId == null))
             .Select(r => new { r.TotalRefundableAmount })
             .ToListAsync(cancellationToken);
 
@@ -94,6 +106,7 @@ public class GetDashboardSummary_Handler
             MonthReturnCount = monthReturns.Count,
             MonthReturnValue = monthReturnValue,
             MonthNetSales    = monthGross - monthReturnValue,
+            LimitedToYourShops = !all,
         };
 
         return Result<DashboardSummaryResponse>.Success(response);

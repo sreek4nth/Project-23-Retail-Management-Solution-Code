@@ -32,7 +32,8 @@ public class ReconciliationController : ControllerBase
         };
 
         var result = await _mediator.Send(query, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
+        if (!result.IsSuccess)
+            return result.Code == BoutiquePOS.Application.Common.LegacyReportScope.OutsideYourShops ? StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code }) : BadRequest(new { error = result.Error });
         return Ok(result.Data);
     }
 }

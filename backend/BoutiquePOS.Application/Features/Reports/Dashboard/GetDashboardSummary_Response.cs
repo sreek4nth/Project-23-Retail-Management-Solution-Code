@@ -28,4 +28,7 @@ public class DashboardSummaryResponse
 
     // ── Net sales this month (gross − returns) ───────────────────────────────
     public decimal MonthNetSales { get; init; }
+
+    // W5.1-0a (GAP-W5-001): true when the sales and return figures cover only the user's granted shops.
+    public bool LimitedToYourShops { get; init; }
 }

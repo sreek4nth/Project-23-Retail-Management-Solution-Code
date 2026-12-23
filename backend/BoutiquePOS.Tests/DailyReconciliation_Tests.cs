@@ -605,7 +605,8 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var handler = new GetDailyReconciliation_Handler(service);
+        // W5.1-0a: the handler checks the whole-business rule; this tenant has no shops (single store), so it is allowed.
+        var handler = new GetDailyReconciliation_Handler(service, db, tenant, new TestUserContext { UserId = cashierId });
 
         // Validation failure for empty store
         var failRes = await handler.Handle(new GetDailyReconciliation_Query

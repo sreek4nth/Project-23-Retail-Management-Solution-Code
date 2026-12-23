@@ -28,11 +28,13 @@ public class Customer_GetPurchaseHistory_Handler
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public Customer_GetPurchaseHistory_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public Customer_GetPurchaseHistory_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<List<Customer_PurchaseHistory_Item>>> Handle(
@@ -48,10 +50,17 @@ public class Customer_GetPurchaseHistory_Handler
         if (!customerExists)
             return Result<List<Customer_PurchaseHistory_Item>>.Failure("Customer not found.");
 
+        // W5.1-0a (GAP-W5-001): only the bills of shops this user may see.
+        var scope = await LegacyReportScope.ForAsync(_context, tenantId, _user, cancellationToken);
+        var all = scope.Everything;
+        var ids = scope.ShopIds.ToList();
+        var unassigned = scope.IncludeUnassigned;
+
         // Load sales with invoice and payment splits for this customer
         var sales = await _context.Sales
             .Where(s => s.CustomerId == request.CustomerId && s.TenantId == tenantId
                      && s.VoidedAt == null) // C4 P0-5: voided sales are not purchases
+            .Where(s => all || (s.ShopId != null && ids.Contains(s.ShopId.Value)) || (unassigned && s.ShopId == null))
             .Include(s => s.Invoice)
             .Include(s => s.Items)
             .Include(s => s.Payment)
