@@ -23,4 +23,14 @@ public class OperationsController : ControllerBase
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Data) : BadRequest(new { error = result.Error, code = result.Code });
     }
+
+    // W5.1-3 (W5.1-03): measured server posting times per operation type (owner / manager; shop scope in the handler).
+    [HttpGet("timings")]
+    public async Task<IActionResult> Timings([FromQuery] GetOperationTimings_Query query, CancellationToken ct)
+    {
+        var result = await _mediator.Send(query, ct);
+        if (result.IsSuccess) return Ok(result.Data);
+        var body = new { error = result.Error, code = result.Code };
+        return result.Code == OperationTimingErrors.Forbidden ? StatusCode(StatusCodes.Status403Forbidden, body) : BadRequest(body);
+    }
 }

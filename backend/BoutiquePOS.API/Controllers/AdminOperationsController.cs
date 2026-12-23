@@ -40,7 +40,9 @@ public class AdminOperationsController : ControllerBase
                       ?? typeof(AdminOperationsController).Assembly.GetName().Version?.ToString() ?? "unknown";
         var result = await _mediator.Send(new ExportDiagnostics_Query { AppVersion = version, Environment = _env.EnvironmentName });
         if (!result.IsSuccess || result.Data is null) return Reply(result);
-        var json = JsonSerializer.SerializeToUtf8Bytes(result.Data, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        var json = JsonSerializer.SerializeToUtf8Bytes(result.Data, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            // W5.1-3 (GAP-W5-004 N-4): a downloaded JSON file, not HTML - keep '+' and similar characters readable.
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         return File(json, "application/json", $"diagnostics-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
     }
 

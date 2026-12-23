@@ -47,6 +47,7 @@ import CounterKeysDialog from '../../components/counter/CounterKeysDialog';
 import CounterDialog from '../../components/counter/CounterDialog';
 import { loadCounterKeys, useCounterKeys, type CounterKeyMap } from '../../services/billing/counterKeys';
 import { tenderSummary } from '../../services/billing/tenderSummary';
+import { timed } from '../../services/operations/perfLog';
 import { listCounterBills, recordCounterBill, type CounterBill } from '../../services/billing/counterBills';
 import PendingSaleNotice, { type PendingSaleKind } from '../../components/billing/PendingSaleNotice';
 import { checkPendingSale, pendingSaleText, UNCERTAIN_SALE_TEXT } from '../../services/billing/pendingSale';
@@ -439,11 +440,12 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     if (counterMode && invoiceRef.current) {
       return { ok: false, message: 'Not added: the saved bill is still shown. Press Esc for the next bill, then scan again' };
     }
-    const result = await scanToCart(
+    // W5.1-3 (POS-18): scan-to-cart time as the cashier sees it (lookup and adding the line).
+    const result = await timed('scanToCart', () => scanToCart(
       barcode,
       (b) => productSearchService.findByCode(b), // W2 slice 1: exact code only (GAP-W0-001)
       (item) => handleSelect(item)
-    );
+    ), (r) => r.ok);
     // W5.1-1 (Set 02 09: unknown barcode opens lookup without adding a line; manual search after a failure).
     // The code is put in the item search, but the focus stays in the scan box so the next scans are not typed
     // into the search; the cashier presses the search key to go there.
@@ -676,7 +678,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     setCompleting(true);
     setCompleteError(null);
     try {
-      const res = await salesService.completeSale({
+      const res = await timed('posting', () => salesService.completeSale({
         customerId: selectedCustomer?.id,
         items: cartItems.map((c) => ({
           productVariantId: c.productVariantId,
@@ -706,7 +708,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
         managerApprovalTokenId,
         isCreditSale: sellOnCredit,
         creditApprovalTokenId,
-      });
+      }));
       const data = res.data;
 
       // C2: If this cart was resumed from a draft, mark the draft as posted so it
