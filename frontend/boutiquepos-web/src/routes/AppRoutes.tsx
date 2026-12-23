@@ -6,6 +6,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from '../components/ProtectedRoute';
 import Layout from '../components/Layout';
+import { ShopProvider } from '../shop/ShopContext';
 
 // Phase 0 pages
 import LoginPage from '../pages/LoginPage';
@@ -132,6 +133,8 @@ export default function AppRoutes() {
         {/* W2 slice 9: A4 estimate and tax invoice for print / PDF (no menu chrome) */}
         <Route path="/estimates/:id/print" element={<EstimateDocumentPage />} />
         <Route path="/invoices/:saleId/document" element={<InvoiceDocumentPage />} />
+        {/* W5.1-1: full-screen counter (no menu); same bill and checks as POS Billing */}
+        <Route path="/counter" element={<ShopProvider><POSBillingPage counterMode /></ShopProvider>} />
       </Route>
 
       {/* Protected — wrapped in Layout */}
