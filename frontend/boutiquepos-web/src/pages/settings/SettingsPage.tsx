@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { getApiError } from '../../api/apiError';
 import SettingCard from '../../components/settings/SettingCard';
+import UpiQrPanel from '../../components/payments/UpiQrPanel';
 import { organizationService } from '../../services/organization/organizationService';
 import { buildOwnerScopes } from '../../services/settings/settingScopes';
 import { settingsService } from '../../services/settings/settingsService';
@@ -13,7 +14,7 @@ import type { EffectiveSetting, SettingDefinition, SettingScope } from '../../ty
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { currentShop } = useShop();
+  const { currentShop, scope: shopScope } = useShop();
   const isOwner = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin';
 
   const [definitions, setDefinitions] = useState<SettingDefinition[]>([]);
@@ -118,6 +119,9 @@ export default function SettingsPage() {
           />
         );
       })}
+
+      {/* W5 slice 0 (W4 review 5.4): the shop's bank-issued UPI QR picture, owner only. */}
+      {isOwner && shopScope && shopScope.shops.length > 0 && <UpiQrPanel shops={shopScope.shops} />}
     </div>
   );
 }

@@ -32,6 +32,8 @@ public static class DeliveryErrors
     public const string CrossEntity = "cross_entity_blocked";
     public const string NotPending = "delivery_not_pending";
     public const string TooMuch = "delivery_quantity_too_high";
+    /// <summary>W5 slice 0 (W4 review 5.2, GAP-W4-006): the supplying place does not have the goods.</summary>
+    public const string StockShort = "delivery_stock_short";
 }
 
 public class DeliveryLineItem
@@ -531,10 +533,29 @@ public class ChangeDelivery_Handler : IRequestHandler<ChangeDelivery_Command, Re
                 var defaultPlace = await StockPlacementService.DefaultPlaceAsync(_db, tenantId, ct);
                 var lines = await _db.DeliveryTaskLines.AsNoTracking().Where(l => l.DeliveryTaskId == task.Id)
                     .OrderBy(l => l.ProductVariantId).ThenBy(l => l.LineNumber).ToListAsync(ct);
+
+                // W5 slice 0 (W4 review 5.2, GAP-W4-006): the safe default refuses the delivery when the supplying
+                // place does not have enough stock. A warning or an exception line is not an authorization for
+                // negative stock; no approved exception policy exists, so nothing is moved. Both place rows of each
+                // item are locked (in one fixed order) before the check, so two deliveries cannot both pass it.
+                var supplyingName = await StockPlacementService.PlaceNameAsync(_db, tenantId, supplying, ct);
+                foreach (var need in lines.GroupBy(l => l.ProductVariantId).OrderBy(g => g.Key))
+                {
+                    await StockPlacementService.EnsurePlacedAsync(_db, tenantId, need.Key, defaultPlace!,
+                        await StockPlacementService.CompanyQuantityAsync(_db, tenantId, need.Key, ct), _user.UserId, ct);
+                    var available = await StockPlacementService.LockAndReadAsync(_db, tenantId, need.Key, supplying, issuing, ct);
+                    var wanted = need.Sum(l => l.Quantity);
+                    if (available < wanted)
+                    {
+                        var first = need.First();
+                        return Fail($"Not enough stock at {supplyingName}: {first.ProductName} ({first.Sku}) needs {wanted:0.###}, "
+                                    + $"only {Math.Max(available, 0m):0.###} there. Move stock to {supplyingName} first (stock transfer), "
+                                    + "or give the goods from another place.", DeliveryErrors.StockShort);
+                    }
+                }
+
                 foreach (var line in lines)
                 {
-                    await StockPlacementService.EnsurePlacedAsync(_db, tenantId, line.ProductVariantId, defaultPlace!,
-                        await StockPlacementService.CompanyQuantityAsync(_db, tenantId, line.ProductVariantId, ct), _user.UserId, ct);
                     // Fixed order (billing shop, then supplying place) for every line.
                     foreach (var (at, change) in new[] { (issuing, line.Quantity), (supplying, -line.Quantity) })
                     {
