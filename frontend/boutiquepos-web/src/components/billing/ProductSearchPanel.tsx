@@ -2,6 +2,7 @@
 import { productSearchService } from '../../services/billing/productSearchService';
 import type { SellableProductSearchResult } from '../../types/billing';
 import SearchLimitNote from './SearchLimitNote';
+import { timed } from '../../services/operations/perfLog';
 
 export interface ProductSearchPanelHandle {
   focus: () => void;
@@ -57,7 +58,8 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
       setLoading(true);
       setError(null);
       try {
-        const res = await productSearchService.search(searchTerm || undefined);
+        // W5.1-3 (POS-18): item lookup time as the cashier sees it.
+        const res = await timed('lookup', () => productSearchService.search(searchTerm || undefined));
         setResults(res.data);
       } catch {
         setError('Failed to search products.');

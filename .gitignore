@@ -72,3 +72,6 @@ C2_*_repomix.xml
 # keep real scripts and historical phase snapshots that live under docs/
 !docs/c4/scripts/*.sql
 !docs/**/*_repomix.xml
+
+# W5.1-3: load script results (evidence goes to the review repository)
+scripts/load/results-*.json

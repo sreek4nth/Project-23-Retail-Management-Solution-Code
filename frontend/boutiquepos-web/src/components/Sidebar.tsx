@@ -332,6 +332,10 @@ export default function Sidebar() {
           <>
             
                         <p style={sectionLabel()}>Administration</p>
+            {/* W5.1-3: unified admin centre */}
+            <NavLink to="/admin/centre" style={({ isActive }) => getLinkStyle(isActive)}>
+              🧭 Admin centre
+            </NavLink>
             <NavLink to="/admin/organization" style={({ isActive }) => getLinkStyle(isActive)}>
                             🏬 Shops &amp; Counters
             </NavLink>
