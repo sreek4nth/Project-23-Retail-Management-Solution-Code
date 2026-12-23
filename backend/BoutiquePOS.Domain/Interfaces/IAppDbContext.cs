@@ -159,6 +159,7 @@ public interface IAppDbContext
     DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionRule> CommissionRules { get; }   // W5 slice 1
     DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionEntry> CommissionEntries { get; }   // W5 slice 1
     DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionPayout> CommissionPayouts { get; }   // W5 slice 1
+    DbSet<BoutiquePOS.Domain.Entities.Bulk.BulkJob> BulkJobs { get; }   // W5 slice 4
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments { get; }
     DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles { get; }

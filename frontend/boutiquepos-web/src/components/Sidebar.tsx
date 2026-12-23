@@ -303,6 +303,12 @@ export default function Sidebar() {
             📊 Business Reports
           </NavLink>
         )}
+        {/* W5 slice 4: import / export job receipts (owner/manager, as the API) */}
+        {isOwnerOrManager && (
+          <NavLink to="/bulk-jobs" style={({ isActive }) => getLinkStyle(isActive)}>
+            📦 Import / export jobs
+          </NavLink>
+        )}
 
         {isOwnerOrManager && (
           <>

@@ -67,10 +67,46 @@ export interface ImportCommitResponse {
   skippedInvalidRows: number;
   conflictRows: number;
   rows: ImportCommitRowResult[];
+  // W5 slice 4: the bulk job receipt.
+  jobId?: string;
+  durationMs?: number;
+  rejectedRows?: number;
+}
+
+// W5 slice 4 (W5-04): bulk job receipts (GET /api/bulk-jobs).
+export interface BulkJobItem {
+  jobId: string;
+  kind: 'CatalogImport' | 'CatalogExport';
+  status: 'Completed' | 'Failed';
+  requestedBy: string;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  totalRows: number;
+  importedRows: number;
+  alreadyImportedRows: number;
+  conflictRows: number;
+  rejectedRows: number;
+  exportedRows: number;
+  fileName: string | null;
+  scopeLabel: string;
+  error: string | null;
+}
+
+export interface BulkRejection {
+  rowNumber: number;
+  sku: string | null;
+  productCode: string | null;
+  reason: string;
+}
+
+export interface BulkJobDetail extends BulkJobItem {
+  rejections: BulkRejection[];
 }
 
 export interface ImportCommitRequest {
   previewBatchId: string;
   batchHash: string;
+  fileName?: string;
   rows: ImportRowInput[];
 }

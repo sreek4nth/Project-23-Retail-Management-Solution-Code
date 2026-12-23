@@ -3,8 +3,15 @@
 // Surfaces ImportCommitOutcome.Conflict (DEF-C3-04) with per-field Notes.
 // CSV parsing lives in services/catalog/catalogImportCsv.ts (pure, testable).
 
+// W5 slice 4 (W5-04): the commit runs as a bulk job with a receipt (job number, time taken, rows not imported) and an
+// operation ID (a lost answer is "not confirmed"; pressing again returns the first receipt). The catalog can be
+// exported from here; all receipts are on the Import / export jobs page.
 import { useState, type ChangeEvent, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import { importService } from '../../services/catalog/importService';
+import { UncertainResult } from '../../services/operations/operationKey';
+import { UncertainNotice } from '../../components/common/StateNotices';
+import ExportCsvButton from '../../components/reports/ExportCsvButton';
 import { parseCsv } from '../../services/catalog/catalogImportCsv';
 import type {
   ImportRowInput,
@@ -52,6 +59,7 @@ export default function CatalogImportPage() {
   const [loading, setLoading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [pageError, setPageError] = useState('');
+  const [uncertainKey, setUncertainKey] = useState('');
 
   const reset = () => {
     setRows([]); setFileName(''); setPreview(null); setCommitted(null); setPageError('');
@@ -94,16 +102,19 @@ export default function CatalogImportPage() {
 
   const handleCommit = async () => {
     if (!preview) return;
-    setCommitting(true); setPageError('');
+    setCommitting(true); setPageError(''); setUncertainKey('');
     try {
       const res = await importService.commit({
         previewBatchId: preview.previewBatchId,
         batchHash: preview.batchHash,
+        fileName: fileName || undefined,
         rows,
       });
-      setCommitted(res.data);
+      setCommitted(res);
     } catch (err: any) {
-      setPageError(err?.response?.data?.error ?? 'Commit failed.');
+      if (err instanceof UncertainResult) setUncertainKey(err.operationKey);
+      else if (err?.response?.status === 429) setPageError(err?.response?.data?.error ?? 'Another import or export is running. Try again in a minute.');
+      else setPageError(err?.response?.data?.error ?? 'Commit failed.');
     } finally {
       setCommitting(false);
     }
@@ -127,14 +138,19 @@ export default function CatalogImportPage() {
             Upload a CSV, review the preview, then commit. Manager only.
           </p>
         </div>
-        <button onClick={reset} style={{
-          background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)',
-          color: 'var(--rs-neutral-900)', padding: '8px 16px', borderRadius: 'var(--rs-radius)',
-          fontSize: '13px', cursor: 'pointer',
-        }}>
-          Reset
-        </button>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <ExportCsvButton path="/catalog/export/master" fallbackFileName="catalog-master-export.csv" />
+          <Link to="/bulk-jobs" style={{ fontSize: '13px' }}>Import / export jobs</Link>
+          <button onClick={reset} style={{
+            background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)',
+            color: 'var(--rs-neutral-900)', padding: '8px 16px', borderRadius: 'var(--rs-radius)',
+            fontSize: '13px', cursor: 'pointer',
+          }}>
+            Reset
+          </button>
+        </div>
       </div>
+      {uncertainKey && <UncertainNotice operationKey={uncertainKey} />}
 
       {pageError && (
         <div style={{
@@ -266,6 +282,12 @@ export default function CatalogImportPage() {
                   {committed.conflictRows} conflict{committed.conflictRows === 1 ? '' : 's'}
                 </strong>.
               </div>
+              {committed.jobId && (
+                <div data-testid="job-receipt" style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginBottom: '8px' }}>
+                  Job {committed.jobId.slice(0, 8)} · {committed.durationMs ?? 0} ms · {committed.rejectedRows ?? 0} row(s) not imported
+                  {' '}(see <Link to="/bulk-jobs">Import / export jobs</Link> for the rejection log).
+                </div>
+              )}
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
