@@ -31,7 +31,7 @@ public class GetCustomerBalancesReport_Handler
 
         var ledger = await _db.CustomerLedgers
             .Where(l => l.TenantId == tenantId && ids.Contains(l.CustomerId))
-            .Select(l => new LedgerRow { Id = l.Id, RefType = l.ReferenceType, CustomerId = l.CustomerId, State = l.State, Delta = l.AmountDelta, PostedAt = l.PostedAt, EntityId = l.LegalEntityId })
+            .Select(l => new LedgerRow { Id = l.Id, RefType = l.ReferenceType, CustomerId = l.CustomerId, State = l.State, Delta = l.AmountDelta, PostedAt = l.PostedAt, EntityId = l.LegalEntityId, RefId = l.ReferenceId })
             .ToListAsync(cancellationToken);
 
         // W4 slice 1: per-entity totals over all rows (each row once); then keep the chosen entity only.
@@ -54,6 +54,11 @@ public class GetCustomerBalancesReport_Handler
             .ToListAsync(cancellationToken);
         var allocByLedger = allocs.GroupBy(a => a.CustomerLedgerId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.AppliedAmount));
+        // W5.1-0c (F-47): dues lowered by returns of goods from a bill are no longer open (so they are not aged).
+        await BoutiquePOS.Application.Features.Returns.Common.CreditReturnRule.AddLoweredToAppliedAsync(
+            _db, tenantId,
+            ledger.Where(l => l.State == CustomerLedgerState.Posted && l.Delta > 0m).Select(l => (l.Id, l.RefType, l.RefId, l.Delta)),
+            allocByLedger, cancellationToken);
 
         var approvals = await _db.CreditLimitApprovals
             .Where(a => ids.Contains(a.CustomerId) && a.State == CreditLimitApprovalState.Approved)
@@ -128,5 +133,6 @@ public class GetCustomerBalancesReport_Handler
         public decimal Delta { get; set; }
         public DateTime PostedAt { get; set; }
         public Guid? EntityId { get; set; }
+        public Guid? RefId { get; set; }
     }
 }

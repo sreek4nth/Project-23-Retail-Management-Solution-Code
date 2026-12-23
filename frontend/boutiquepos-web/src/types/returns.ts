@@ -275,6 +275,10 @@ export interface ReturnQuote {
   totalTaxable: number;
   totalGst: number;
   totalRefundable: number;
+  /** W5.1-0c (F-47): the part that lowers what the customer still owes on this bill. */
+  duesLowered?: number;
+  /** W5.1-0c (F-47): the money that can be paid back or used as exchange credit. */
+  moneyRefundable?: number;
   cashierReturnApprovalLimit: number;
   approvalRequired: boolean;
 }
