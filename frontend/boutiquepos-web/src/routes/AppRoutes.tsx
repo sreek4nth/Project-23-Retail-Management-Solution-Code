@@ -81,6 +81,7 @@ import TestPrintPage from '../pages/receipts/TestPrintPage';
 import OrganizationPage from '../pages/admin/OrganizationPage';
 import StaffAccessPage from '../pages/admin/StaffAccessPage';
 import SupportAccessPage from '../pages/admin/SupportAccessPage';
+import BackupDiagnosticsPage from '../pages/admin/BackupDiagnosticsPage';
 // W1 slice 4d — Settings
 import SettingsPage from '../pages/settings/SettingsPage';
 
@@ -215,6 +216,8 @@ export default function AppRoutes() {
           <Route path="/admin/organization" element={<OrganizationPage />} />
             <Route path="/admin/staff-access" element={<StaffAccessPage />} />
             <Route path="/admin/support-access" element={<SupportAccessPage />} />
+            {/* W5 slice 6: backup evidence and the redacted diagnostic file (owner, as the API) */}
+            <Route path="/admin/backup" element={<BackupDiagnosticsPage />} />
              {/* W1 slice 4d — Settings */}
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/extraction-provider" element={<ExtractionProviderPage />} />

@@ -339,6 +339,12 @@ export default function Sidebar() {
                 🛟 Support Access
               </NavLink>
             )}
+            {/* W5 slice 6: backup evidence and diagnostics (owner, as the API) */}
+            {isOwner && (
+              <NavLink to="/admin/backup" style={({ isActive }) => getLinkStyle(isActive)}>
+                💾 Backup &amp; Diagnostics
+              </NavLink>
+            )}
             <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
               📋 Audit Log
             </NavLink>

@@ -108,4 +108,7 @@ public enum AuditAction
     PrintTested = 129,         // W5 slice 3: a test print (no invoice)
     InvoiceShareOpened = 130,  // W5 slice 3: a user opened a share message for an invoice (not a delivery)
     BulkJobRun = 131,          // W5 slice 4: a catalog import or export job finished
+    BackupEvidenceRecorded = 132, // W5 slice 6: a backup run or restore test result entered (owner)
+    DiagnosticExported = 133,  // W5 slice 6: a redacted diagnostic file was exported
+    DiagnosticDenied = 134,    // W5 slice 6: a diagnostic export was refused (not allowed for this user)
 }
