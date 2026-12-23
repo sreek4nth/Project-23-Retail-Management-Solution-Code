@@ -183,6 +183,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionEntry> CommissionEntries => Set<BoutiquePOS.Domain.Entities.Commission.CommissionEntry>();   // W5 slice 1
     public DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionPayout> CommissionPayouts => Set<BoutiquePOS.Domain.Entities.Commission.CommissionPayout>();   // W5 slice 1
     public DbSet<BoutiquePOS.Domain.Entities.Bulk.BulkJob> BulkJobs => Set<BoutiquePOS.Domain.Entities.Bulk.BulkJob>();   // W5 slice 4
+    public DbSet<BoutiquePOS.Domain.Entities.Admin.BackupRecord> BackupRecords => Set<BoutiquePOS.Domain.Entities.Admin.BackupRecord>();   // W5 slice 6
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
@@ -354,6 +355,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.CommissionEntryConfiguration());   // W5 slice 1
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.CommissionPayoutConfiguration());   // W5 slice 1
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Bulk.BulkJobConfiguration());   // W5 slice 4
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Admin.BackupRecordConfiguration());   // W5 slice 6
         // W3 slice 5: supplier documents
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());

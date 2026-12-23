@@ -16,6 +16,13 @@ Write-Host "Backing up '$DatabaseName' to '$backupFile'..." -ForegroundColor Yel
 if ($LASTEXITCODE -eq 0) {
     $size = (Get-Item $backupFile).Length / 1KB
     Write-Host "Backup complete: $backupFile ($([math]::Round($size,1)) KB)" -ForegroundColor Green
+    # W5 slice 6: the evidence to record on Administration > Backup & diagnostics (no password is printed).
+    $bytes = (Get-Item $backupFile).Length
+    $sha = (Get-FileHash -Algorithm SHA256 -Path $backupFile).Hash.ToLowerInvariant()
+    Write-Host "Record this backup:" -ForegroundColor Cyan
+    Write-Host "  Ran at (UTC): $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm'))"
+    Write-Host "  Size (bytes): $bytes"
+    Write-Host "  SHA-256:      $sha"
 } else {
     Write-Host "ERROR: pg_dump failed with exit code $LASTEXITCODE" -ForegroundColor Red
     exit 1

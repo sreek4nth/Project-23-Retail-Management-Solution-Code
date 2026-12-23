@@ -159,6 +159,12 @@ public sealed class SettingRegistry : ISettingRegistry
         // W5 slice 4 (W5-04; ADM-17): the largest catalog import in one job. The default keeps today's limit (5000 rows).
         new SettingDefinition("bulk.max_import_rows", SettingType.Integer, "5000", GroupOnly,
             "Most rows in one catalog import.", Min: 100, Max: 5000),
+        // W5 slice 6 (W5-07; ADM-18; DEC-10 open): the backup policy the owner has approved. "not_set" (default) means no
+        // policy is claimed; the status screen then only lists the recorded evidence and never calls a backup overdue.
+        new SettingDefinition("backup.frequency", SettingType.Choice, "not_set", GroupOnly,
+            "How often a backup must be taken (approved policy).", Options: new[] { "not_set", "daily", "weekly" }),
+        new SettingDefinition("backup.retention_days", SettingType.Integer, "0", GroupOnly,
+            "How many days backups are kept (approved policy; 0 = not set).", Min: 0, Max: 3650),
     });
 
     private static SettingDefinition RateName(int slot) =>
