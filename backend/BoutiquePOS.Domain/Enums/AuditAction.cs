@@ -107,4 +107,5 @@ public enum AuditAction
     CommissionPaid = 128,      // W5 slice 1: a manual commission payout
     PrintTested = 129,         // W5 slice 3: a test print (no invoice)
     InvoiceShareOpened = 130,  // W5 slice 3: a user opened a share message for an invoice (not a delivery)
+    BulkJobRun = 131,          // W5 slice 4: a catalog import or export job finished
 }

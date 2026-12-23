@@ -12,8 +12,14 @@ namespace BoutiquePOS.Application.Features.Catalog.Export;
 // -- Query -----------------------------------------------------------------
 public class ExportMasterCsv_Query : IRequest<Result<string>>
 {
-    // No parameters. Tenant is resolved from ITenantContext inside the handler.
-    // Filtering options (isActive, categoryId, brandId) can be added later if needed.
+    // Tenant is resolved from ITenantContext inside the handler.
+    // W5 slice 4 (W5-04): the export job sets these from the user's access. The defaults keep the C3 file.
+    /// <summary>Leave cost_price empty (the user may not see cost).</summary>
+    public bool HideCost { get; set; }
+    /// <summary>Null = stock of the whole business; otherwise the stock in these shops' places only.</summary>
+    public List<Guid>? StockShopIds { get; set; }
+    /// <summary>Set by the handler: the number of item rows written.</summary>
+    public int RowCount { get; set; }
 }
 
 // -- Handler ---------------------------------------------------------------
@@ -106,10 +112,24 @@ public class ExportMasterCsv_Handler : IRequestHandler<ExportMasterCsv_Query, Re
                 .ToDictionary(g => g.Key, g => string.Join(";", g.Select(b => b.Barcode).OrderBy(x => x))),
                 cancellationToken);
 
-        var stockByVariant = await _context.InventoryStocks
-            .Where(s => s.TenantId == tenantId && variantIds.Contains(s.ProductVariantId))
-            .Select(s => new { s.ProductVariantId, s.QuantityOnHand })
-            .ToDictionaryAsync(x => x.ProductVariantId, x => x.QuantityOnHand, cancellationToken);
+        Dictionary<Guid, decimal> stockByVariant;
+        if (request.StockShopIds is null)
+        {
+            stockByVariant = await _context.InventoryStocks
+                .Where(s => s.TenantId == tenantId && variantIds.Contains(s.ProductVariantId))
+                .Select(s => new { s.ProductVariantId, s.QuantityOnHand })
+                .ToDictionaryAsync(x => x.ProductVariantId, x => x.QuantityOnHand, cancellationToken);
+        }
+        else
+        {
+            // W5 slice 4: only the stock in the places of the shops this user may see.
+            var shopIds = request.StockShopIds;
+            stockByVariant = await _context.LocationStocks
+                .Where(s => s.TenantId == tenantId && shopIds.Contains(s.ShopId))
+                .GroupBy(s => s.ProductVariantId)
+                .Select(g => new { ProductVariantId = g.Key, Quantity = g.Sum(x => x.QuantityOnHand) })
+                .ToDictionaryAsync(x => x.ProductVariantId, x => x.Quantity, cancellationToken);
+        }
 
         // Build the row set.
         var csvRows = new List<IEnumerable<string?>>(variantRows.Count + 1)
@@ -137,7 +157,7 @@ public class ExportMasterCsv_Handler : IRequestHandler<ExportMasterCsv_Query, Re
                 r.Sku,
                 r.Size,
                 r.Color,
-                FormatDecimal(r.CostPrice),
+                request.HideCost ? null : FormatDecimal(r.CostPrice),
                 FormatDecimal(r.SellingPrice),
                 r.Mrp.HasValue ? FormatDecimal(r.Mrp.Value) : null,
                 barcodeCell,
@@ -145,6 +165,7 @@ public class ExportMasterCsv_Handler : IRequestHandler<ExportMasterCsv_Query, Re
             });
         }
 
+        request.RowCount = variantRows.Count;
         var csv = CsvEscaper.EscapeCsv(csvRows);
         return Result<string>.Success(csv);
     }

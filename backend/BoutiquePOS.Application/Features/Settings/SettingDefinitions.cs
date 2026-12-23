@@ -156,6 +156,9 @@ public sealed class SettingRegistry : ISettingRegistry
             "Paper width of the thermal printer.", Options: new[] { "80mm", "58mm" }),
         new SettingDefinition("print.reprint_reason_required", SettingType.Boolean, "false", UpToShop,
             "A reason must be typed before a copy of an invoice is printed again."),
+        // W5 slice 4 (W5-04; ADM-17): the largest catalog import in one job. The default keeps today's limit (5000 rows).
+        new SettingDefinition("bulk.max_import_rows", SettingType.Integer, "5000", GroupOnly,
+            "Most rows in one catalog import.", Min: 100, Max: 5000),
     });
 
     private static SettingDefinition RateName(int slot) =>
