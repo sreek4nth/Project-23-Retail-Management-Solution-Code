@@ -38,6 +38,16 @@ import type {
 import type { Customer } from '../../types/customer';
 
 import ScannerInput from '../../components/billing/ScannerInput';
+import { useNavigate } from 'react-router-dom';
+import PayableBar from '../../components/counter/PayableBar';
+import ShortcutBar from '../../components/counter/ShortcutBar';
+import CounterTenderDialog from '../../components/counter/CounterTenderDialog';
+import PreviousBillsDialog from '../../components/counter/PreviousBillsDialog';
+import CounterKeysDialog from '../../components/counter/CounterKeysDialog';
+import CounterDialog from '../../components/counter/CounterDialog';
+import { loadCounterKeys, useCounterKeys, type CounterKeyMap } from '../../services/billing/counterKeys';
+import { tenderSummary } from '../../services/billing/tenderSummary';
+import { listCounterBills, recordCounterBill, type CounterBill } from '../../services/billing/counterBills';
 import PendingSaleNotice, { type PendingSaleKind } from '../../components/billing/PendingSaleNotice';
 import { checkPendingSale, pendingSaleText, UNCERTAIN_SALE_TEXT } from '../../services/billing/pendingSale';
 import type { ScannerInputHandle, ScanResult } from '../../components/billing/ScannerInput';
@@ -47,7 +57,7 @@ import { productSearchService } from '../../services/billing/productSearchServic
 import type { VariantUnit } from '../../types/units';
 import { clearEstimateHandoff, openLines, peekEstimate, toCartItem } from '../../services/estimates/estimateToBill';
 
-export default function POSBillingPage() {
+export default function POSBillingPage({ counterMode = false }: { counterMode?: boolean } = {}) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   // W5.1-0b (F-69): the cart lines as they will be after the scans already made (updated at once by each scan,
   // and set again from the state after every render).
@@ -104,6 +114,16 @@ export default function POSBillingPage() {
   // C3 DEC-05: refs for F2 (search focus) and F4 (scanner focus).
   const scannerRef = useRef<ScannerInputHandle>(null);
   const searchPanelRef = useRef<ProductSearchPanelHandle>(null);
+  // W5.1-1: full-screen counter (route /counter). Same bill, same checks; only the layout and the keys differ.
+  const navigate = useNavigate();
+  const customerBoxRef = useRef<HTMLDivElement>(null);
+  const [counterKeys, setCounterKeys] = useState<CounterKeyMap>(() => loadCounterKeys());
+  const [tenderOpen, setTenderOpen] = useState(false);
+  const [previousOpen, setPreviousOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [counterBills, setCounterBills] = useState<CounterBill[]>(() => listCounterBills());
+  const [counterNote, setCounterNote] = useState<string | null>(null);
 
   // C3 DEC-06: manager approval gate for discounts over 10%.
   // Set when a threshold check fails; the dialog captures approval before the
@@ -414,11 +434,24 @@ export default function POSBillingPage() {
 
   // C3 DEC-05: scanner fast-path. Called by ScannerInput on Enter.
   const handleScan = async (barcode: string): Promise<ScanResult> => {
-    return scanToCart(
+    // W5.1-1: at the counter a scan while the saved bill is still shown is not added (and not lost silently):
+    // the cashier closes the saved bill first.
+    if (counterMode && invoiceRef.current) {
+      return { ok: false, message: 'Not added: the saved bill is still shown. Press Esc for the next bill, then scan again' };
+    }
+    const result = await scanToCart(
       barcode,
       (b) => productSearchService.findByCode(b), // W2 slice 1: exact code only (GAP-W0-001)
       (item) => handleSelect(item)
     );
+    // W5.1-1 (Set 02 09: unknown barcode opens lookup without adding a line; manual search after a failure).
+    // The code is put in the item search, but the focus stays in the scan box so the next scans are not typed
+    // into the search; the cashier presses the search key to go there.
+    if (counterMode && !result.ok && /No product matches|More than one product|Lookup failed/.test(result.message ?? '')) {
+      searchPanelRef.current?.show(barcode.trim());
+      return { ...result, message: `${result.message} - press ${counterKeys.search} to look it up` };
+    }
+    return result;
   };
 
   // C3 DEC-05: keyboard shortcut map. F2 -> search, F4 -> scanner, F9 -> complete.
@@ -432,14 +465,44 @@ export default function POSBillingPage() {
     },
     Escape: () => {
       if (draftPickerOpen) { setDraftPickerOpen(false); return; }
-      if (invoice) { setInvoice(null); resetForNextSale(); return; }
+      if (invoice) { setInvoice(null); resetForNextSale(); if (counterMode) backToScan(); return; }
     },
     "Ctrl+Backspace": () => {
       setCartItems([]);
     },
   };
 
-  useKeyboardShortcuts(shortcuts);
+  // W5.1-1: at the counter only Esc stays with the page keys; the other keys are the counter's own (below).
+  useKeyboardShortcuts(counterMode ? { Escape: shortcuts.Escape } : shortcuts);
+
+  const counterDialogOpen = tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
+    || !!pendingApproval || !!overLimit || !!invoice;
+  const backToScan = () => window.setTimeout(() => scannerRef.current?.focus(), 0);
+  useCounterKeys(counterKeys, {
+    help: () => setKeysOpen(true),
+    search: () => searchPanelRef.current?.focus(),
+    previousBills: () => { setCounterBills(listCounterBills()); setPreviousOpen(true); },
+    scan: () => scannerRef.current?.focus(),
+    hold: () => { if (cartItems.length > 0 && !holding && !completing) void handleHoldDraft(); },
+    recall: () => { if (!resuming) void handleResumeDraft(); },
+    tender: () => { if (cartItems.length > 0) setTenderOpen(true); },
+    complete: () => { if (!completeBlocked) handleCompleteSale(); },
+    customer: () => customerBoxRef.current?.querySelector<HTMLInputElement>('input')?.focus(),
+    clearBill: () => { if (cartItems.length > 0) setConfirmClearOpen(true); },
+  }, counterMode && !counterDialogOpen);
+
+  // W5.1-1: the saved-bill window at the counter: P prints, Enter starts the next bill (Esc too, above).
+  useEffect(() => {
+    if (!counterMode || !invoice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'p' || e.key === 'P') { e.preventDefault(); window.open(`/receipts/${invoice.saleId}/print`, '_blank'); }
+      else if (e.key === 'Enter') { e.preventDefault(); setInvoice(null); resetForNextSale(); backToScan(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counterMode, invoice]);
 
   const handleHoldDraft = async () => {
     if (cartItems.length === 0) return;
@@ -690,6 +753,11 @@ export default function POSBillingPage() {
         creditAmount: sellOnCredit ? Math.round((data.grandTotal - tenderedTotal) * 100) / 100 : undefined,
       });
       setSellOnCredit(false);
+      // W5.1-1 (POS-13): keep it in this counter's list of previous bills (this browser session only).
+      if (data.saleId && data.invoiceNumber) {
+        recordCounterBill({ saleId: data.saleId, invoiceNumber: data.invoiceNumber, grandTotal: data.grandTotal, at: new Date().toISOString() });
+        setCounterBills(listCounterBills());
+      }
     } catch (err: any) {
       const status = err?.response?.status;
       const isCertainFailure = status && status < 500;
@@ -739,9 +807,127 @@ export default function POSBillingPage() {
     }
   };
 
-  return (
-    <div style={{ padding: '24px' }}>
-      <ShiftStatusBanner refreshKey={shiftCheck} />
+  // W5.1-1 (POS-01..06, POS-12..17; check W5.1-01): the full-screen counter. It uses the same bill state,
+  // handlers and server checks as the page; only the layout and the keys are its own.
+  const renderCounter = () => {
+    const summary = tenderSummary(calc.grandTotal, paymentSplits, sellOnCredit);
+    const quantity = cartItems.reduce((s, c) => s + c.quantity, 0);
+    const k = counterKeys;
+    const closeAndScan = (close: () => void) => () => { close(); backToScan(); };
+    return (
+      <div data-testid="counter" style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', gap: '8px', padding: '8px 12px', background: 'var(--rs-neutral-100, #f3f4f6)', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
+          <strong style={{ fontSize: '15px' }}>Counter</strong>
+          <span data-testid="counter-place">
+            {payeeShop ? <>{payeeShop.legalEntityName} · <strong>{payeeShop.name}</strong></> : 'All shops'}
+          </span>
+          <span>Cashier <strong>{user?.fullName ?? ''}</strong></span>
+          <span style={{ flex: 1 }} />
+          <button type="button" onClick={() => { if (billOpen) { setCounterNote('Hold or clear the open bill before leaving the counter.'); return; } navigate('/billing/pos'); }}
+            style={{ padding: '4px 10px', fontSize: '12px' }}>Leave counter</button>
+        </div>
+        <div style={{ fontSize: '12px' }}><ShiftStatusBanner refreshKey={shiftCheck} /></div>
+        {topNotices}
+        {counterNote && (
+          <p role="alert" data-testid="counter-note" style={{ margin: 0, fontSize: '12px', color: 'var(--rs-danger)' }}>
+            {counterNote} <button type="button" onClick={() => setCounterNote(null)} style={{ fontSize: '11px' }}>OK</button>
+          </p>
+        )}
+        <PayableBar summary={summary} lines={cartItems.length} quantity={quantity} creditMode={sellOnCredit} />
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+          <div data-counter-keys style={{ flex: 3, background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '6px 10px' }}>
+            <ScannerInput ref={scannerRef} onScan={handleScan} />
+          </div>
+          <div ref={customerBoxRef} data-counter-keys style={{ flex: 4, fontSize: '12px' }}>{customerBar}</div>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: '8px' }}>
+          <div data-testid="counter-grid" style={{ flex: 3, minWidth: 0, overflowY: 'auto', background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '6px 8px', fontSize: '12px' }}>
+            <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
+            <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
+            <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
+          </div>
+          <div data-counter-keys style={{ flex: 2, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '6px 8px' }}>
+            <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
+              if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
+              const added = handleSelect(item); backToScan(); return added;
+            }} />
+          </div>
+        </div>
+        <div style={{ fontSize: '12px' }}>
+          {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
+            <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }} data-testid="pos-credit-error">{creditError}</p>
+          )}
+          {creditOverLimit && creditInfo && (
+            <p style={{ color: 'var(--rs-warning, #8a5a00)', margin: '2px 0' }} data-testid="pos-credit-over-limit">
+              Credit of ₹{creditPortion.toFixed(2)} is above the available credit of ₹{creditInfo.availableCredit.toFixed(2)}. A second owner or manager must approve it when you complete the sale.
+            </p>
+          )}
+          {cartError && <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>{cartError}</p>}
+          {draftWarnings.length > 0 && (
+            <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>Draft warnings - review before completing: {draftWarnings.join(' · ')}</p>
+          )}
+          {completeError && <p role="alert" style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>{completeError}</p>}
+          {reconciliationError && cartItems.length > 0 && !tenderOpen && (
+            <p style={{ color: 'var(--rs-neutral-600)', margin: '2px 0' }}>Payment: {reconciliationError} Press {k.tender}.</p>
+          )}
+        </div>
+        <ShortcutBar keys={k} available={{
+          tender: cartItems.length > 0, complete: !completeBlocked, hold: cartItems.length > 0 && !holding && !completing,
+          clearBill: cartItems.length > 0, recall: !resuming,
+        }} />
+        {sharedDialogs}
+        {tenderOpen && (
+          <CounterTenderDialog
+            payable={calc.grandTotal} lines={cartItems.length} quantity={quantity}
+            splits={paymentSplits} onChange={setPaymentSplits}
+            creditMode={sellOnCredit} creditBlocked={!!creditError} upiPayee={upiPayee}
+            canComplete={!completeBlocked} completing={completing} completeKey={k.complete}
+            onComplete={() => { setTenderOpen(false); handleCompleteSale(); }}
+            onClose={closeAndScan(() => setTenderOpen(false))}
+            error={completeError}
+          />
+        )}
+        {previousOpen && (
+          <PreviousBillsDialog
+            bills={counterBills}
+            billOpen={billOpen}
+            onReprint={(id) => window.open(`/receipts/${id}/print`, '_blank')}
+            onReturn={(id) => navigate('/returns/process', { state: { saleId: id } })}
+            onOpenInvoice={(id) => navigate(`/invoices/${id}`)}
+            onFindInvoice={async (number) => {
+              try {
+                const res = await apiClient.get('/returns/by-invoice-number/items', { params: { invoiceNumber: number } });
+                const id = res.data?.saleId;
+                if (!id) return 'Bill not found. Check the invoice number.';
+                navigate('/returns/process', { state: { saleId: id } });
+                return null;
+              } catch {
+                return 'Bill not found, or it belongs to a shop you cannot see. Check the invoice number.';
+              }
+            }}
+            onClose={closeAndScan(() => setPreviousOpen(false))}
+          />
+        )}
+        {keysOpen && (
+          <CounterKeysDialog keys={counterKeys} onSaved={setCounterKeys} onClose={closeAndScan(() => setKeysOpen(false))} />
+        )}
+        {confirmClearOpen && (
+          <CounterDialog title="Clear this bill?" width="420px" testId="counter-clear-dialog" onClose={closeAndScan(() => setConfirmClearOpen(false))}>
+            <p style={{ fontSize: '13px' }}>The items are removed from the screen only. Nothing was saved for this bill, so no stock, payment or invoice changes.</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" onClick={closeAndScan(() => setConfirmClearOpen(false))}>No, keep it (Esc)</button>
+              <button type="button" data-autofocus data-testid="counter-clear-yes"
+                onClick={closeAndScan(() => { setConfirmClearOpen(false); setCartItems([]); setPaymentSplits([]); })}>Yes, clear (Enter)</button>
+            </div>
+          </CounterDialog>
+        )}
+      </div>
+    );
+  };
+
+  // W5.1-1: parts shown by both this page and the full-screen counter (same state, same checks).
+  const topNotices = (
+    <>
       {estimateNote && (
         <p role="status" data-testid="pos-estimate-note" style={{ fontSize: '13px', margin: '8px 0' }}>{estimateNote}</p>
       )}
@@ -770,13 +956,11 @@ export default function POSBillingPage() {
           onDismiss={dismissPendingOperation}
         />
       )}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h2 style={{ color: 'var(--rs-neutral-900)' }}>POS Billing</h2>
-        <button onClick={handleResumeDraft} disabled={resuming} style={{ padding: '8px 16px', background: 'var(--rs-primary-tint)', color: 'var(--rs-primary)', border: '1px solid var(--rs-primary)', borderRadius: 'var(--rs-radius)', cursor: 'pointer', fontWeight: 600 }}>
-          {resuming ? 'Resuming...' : 'Resume Last Draft'}
-        </button>
-      </div>
+    </>
+  );
 
+  const customerBar = (
+    <>
       <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
         <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>Customer</span>
         {selectedCustomer ? (
@@ -816,6 +1000,72 @@ export default function POSBillingPage() {
           </div>
         ) : null}
       </div>
+    </>
+  );
+
+  const sharedDialogs = (
+    <>
+      {draftPickerOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px', width: '560px', maxHeight: '70vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, color: 'var(--rs-neutral-900)' }}>Resume a Draft</h3>
+              <button onClick={() => setDraftPickerOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--rs-neutral-600)' }}>X</button>
+            </div>
+            {availableDrafts.length === 0 ? (
+              <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>No drafts available.</p>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {availableDrafts.map((d: any, i: number) => (
+                  <li key={d.id} style={{ padding: '10px 12px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{d.referenceNote || '(no note)'}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Last saved: {new Date(d.lastModifiedAt).toLocaleString()} · Revision {d.revision}</div>
+                    </div>
+                    <button autoFocus={i === 0} onClick={() => handlePickDraft(d)} disabled={resuming} style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-primary)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: resuming ? 'not-allowed' : 'pointer' }}>
+                      {resuming ? 'Loading...' : 'Resume'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+      {pendingApproval && (
+        <ManagerApprovalDialog
+          reason={pendingApproval.reason}
+          cartPayload={pendingApproval.cartPayload}
+          onApprove={(tokenId) => pendingApproval.proceed(tokenId)}
+          onCancel={() => setPendingApproval(null)}
+        />
+      )}
+      {overLimit && selectedCustomer && (
+        <CreditOverLimitApproval
+          customerId={selectedCustomer.id}
+          creditAmount={Math.round((calc.grandTotal - tenderedTotal) * 100) / 100}
+          onApproved={(tokenId) => { const m = overLimit.managerApprovalTokenId; setOverLimit(null); void handleCompleteSaleApproved(m, tokenId); }}
+          onCancel={() => setOverLimit(null)}
+        />
+      )}
+      {invoice && <InvoiceView invoice={invoice} onClose={() => { setInvoice(null); resetForNextSale(); }} />}
+    </>
+  );
+
+  if (counterMode) return renderCounter();
+
+  return (
+    <div style={{ padding: '24px' }}>
+      <ShiftStatusBanner refreshKey={shiftCheck} />
+      {topNotices}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <h2 style={{ color: 'var(--rs-neutral-900)' }}>POS Billing</h2>
+        <button onClick={handleResumeDraft} disabled={resuming} style={{ padding: '8px 16px', background: 'var(--rs-primary-tint)', color: 'var(--rs-primary)', border: '1px solid var(--rs-primary)', borderRadius: 'var(--rs-radius)', cursor: 'pointer', fontWeight: 600 }}>
+          {resuming ? 'Resuming...' : 'Resume Last Draft'}
+        </button>
+      </div>
+
+      {customerBar}
 
       {/* C3 DEC-05: scanner fast-path - always focusable, Enter submits */}
       <div style={{ marginBottom: '16px' }}>
@@ -865,50 +1115,7 @@ export default function POSBillingPage() {
           {completeError && <p style={{ color: 'var(--rs-danger)', fontSize: '12px', marginTop: '8px' }}>{completeError}</p>}
         </div>
       </div>
-      {draftPickerOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px', width: '560px', maxHeight: '70vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ margin: 0, color: 'var(--rs-neutral-900)' }}>Resume a Draft</h3>
-              <button onClick={() => setDraftPickerOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--rs-neutral-600)' }}>X</button>
-            </div>
-            {availableDrafts.length === 0 ? (
-              <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>No drafts available.</p>
-            ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {availableDrafts.map((d: any) => (
-                  <li key={d.id} style={{ padding: '10px 12px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{d.referenceNote || '(no note)'}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Last saved: {new Date(d.lastModifiedAt).toLocaleString()} · Revision {d.revision}</div>
-                    </div>
-                    <button onClick={() => handlePickDraft(d)} disabled={resuming} style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-primary)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: resuming ? 'not-allowed' : 'pointer' }}>
-                      {resuming ? 'Loading...' : 'Resume'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-      {pendingApproval && (
-        <ManagerApprovalDialog
-          reason={pendingApproval.reason}
-          cartPayload={pendingApproval.cartPayload}
-          onApprove={(tokenId) => pendingApproval.proceed(tokenId)}
-          onCancel={() => setPendingApproval(null)}
-        />
-      )}
-      {overLimit && selectedCustomer && (
-        <CreditOverLimitApproval
-          customerId={selectedCustomer.id}
-          creditAmount={Math.round((calc.grandTotal - tenderedTotal) * 100) / 100}
-          onApproved={(tokenId) => { const m = overLimit.managerApprovalTokenId; setOverLimit(null); void handleCompleteSaleApproved(m, tokenId); }}
-          onCancel={() => setOverLimit(null)}
-        />
-      )}
-      {invoice && <InvoiceView invoice={invoice} onClose={() => { setInvoice(null); resetForNextSale(); }} />}
+      {sharedDialogs}
     </div>
   );
 }

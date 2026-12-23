@@ -5,6 +5,8 @@ import SearchLimitNote from './SearchLimitNote';
 
 export interface ProductSearchPanelHandle {
   focus: () => void;
+  /** W5.1-1: put a code in the search box (without moving the focus), e.g. after an unknown scan. */
+  show: (term: string) => void;
 }
 
 interface ProductSearchPanelProps {
@@ -40,6 +42,7 @@ const ProductSearchPanel = forwardRef<ProductSearchPanelHandle, ProductSearchPan
 
     useImperativeHandle(ref, () => ({
       focus: () => inputRef.current?.focus(),
+      show: (term: string) => setSearchTerm(term),
     }), []);
 
     useEffect(() => {

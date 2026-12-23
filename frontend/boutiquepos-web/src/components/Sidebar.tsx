@@ -98,6 +98,10 @@ export default function Sidebar() {
         <NavLink to="/billing/pos" style={({ isActive }) => getLinkStyle(isActive)}>
           🧾 POS Billing
         </NavLink>
+        {/* W5.1-1: the same billing as a full-screen keyboard counter */}
+        <NavLink to="/counter" style={({ isActive }) => getLinkStyle(isActive)}>
+          ⌨️ Counter (full screen)
+        </NavLink>
         {/* W2 slice 6a: estimates */}
         <NavLink to="/estimates" style={({ isActive }) => getLinkStyle(isActive)}>
           📝 Estimates
