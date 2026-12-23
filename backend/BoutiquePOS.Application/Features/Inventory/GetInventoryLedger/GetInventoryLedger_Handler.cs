@@ -10,11 +10,13 @@ public class GetInventoryLedger_Handler
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public GetInventoryLedger_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public GetInventoryLedger_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<List<GetInventoryLedger_Response>>> Handle(
@@ -22,6 +24,12 @@ public class GetInventoryLedger_Handler
         CancellationToken cancellationToken)
     {
         var tenantId = _tenantContext.TenantId;
+
+        // W5.1-0a (GAP-W5-001): this C4 ledger is the whole business's stock movement (its rows have no shop).
+        // Only a user who may see every shop may read it; stock by place is the per-shop screen.
+        if (!await LegacyReportScope.WholeBusinessAllowedAsync(_context, tenantId, _user, cancellationToken))
+            return Result<List<GetInventoryLedger_Response>>.Failure(
+                LegacyReportScope.WholeBusinessOnly, LegacyReportScope.OutsideYourShops);
 
         var query = _context.InventoryLedger
             .Where(l => l.TenantId == tenantId)

@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../../services/inventory/inventoryService';
 import type { InventoryValuation } from '../../types/inventory';
+import { useAuth } from '../../auth/useAuth';
 
 export default function InventoryDashboardPage() {
   const navigate = useNavigate();
+  // W5.1-0a (GAP-W5-001): the whole-business valuation and ledger are for users who see every shop (and cost).
+  const { user } = useAuth();
+  const wholeBusiness = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin';
   const [valuation, setValuation] = useState<InventoryValuation | null>(null);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -12,7 +16,7 @@ export default function InventoryDashboardPage() {
 
   useEffect(() => {
     Promise.all([
-      inventoryService.getValuation(),
+      wholeBusiness ? inventoryService.getValuation() : Promise.resolve(null),
       inventoryService.getLowStock(),
     ])
       .then(([val, lowStock]) => {
@@ -21,7 +25,7 @@ export default function InventoryDashboardPage() {
       })
       .catch(() => setError('Failed to load inventory summary.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [wholeBusiness]);
 
   const card = (
     title: string,
@@ -65,7 +69,7 @@ export default function InventoryDashboardPage() {
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-            {card(
+            {wholeBusiness && card(
               'Total Inventory Value',
               `₹${(valuation?.totalInventoryValue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
               `${valuation?.totalSkus ?? 0} SKUs · ${valuation?.totalUnits ?? 0} units`,
@@ -102,12 +106,12 @@ export default function InventoryDashboardPage() {
             >
               View current stock
             </button>
-            <button
+            {wholeBusiness && <button
               onClick={() => navigate('/inventory/ledger')}
               style={{ padding: '8px 16px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', fontSize: '14px', cursor: 'pointer' }}
             >
               View ledger
-            </button>
+            </button>}
           </div>
         </>
       )}

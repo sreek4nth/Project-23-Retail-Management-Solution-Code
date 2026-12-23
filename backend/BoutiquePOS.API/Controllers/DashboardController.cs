@@ -32,6 +32,7 @@ public class DashboardController : ControllerBase
     [HttpGet("summary")]
     public async Task<IActionResult> GetSummary(CancellationToken ct)
     {
+        // W5.1-0a (GAP-W5-001): the figures cover the user's shops only (LimitedToYourShops says so).
         var result = await _sender.Send(new GetDashboardSummary_Query(), ct);
         return result.IsSuccess ? Ok(result.Data) : BadRequest(result.Error);
     }

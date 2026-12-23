@@ -16,6 +16,13 @@ namespace BoutiquePOS.Tests;
 
 public class DashboardSummary_Tests
 {
+    // W5.1-0a: the summary now reads the user's shop scope; this tenant has no shops, so every record counts.
+    private sealed class AnyOwner : ICurrentUserContext
+    {
+        public Guid UserId { get; } = Guid.NewGuid();
+        public string Role => "BoutiqueOwner";
+    }
+
     private static (string Cs, string Suffix) GetConfig()
     {
         var cs = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
@@ -175,7 +182,7 @@ public class DashboardSummary_Tests
             await db.SaveChangesAsync();
 
             // Run handler
-            var handler = new GetDashboardSummary_Handler(db, tenant);
+            var handler = new GetDashboardSummary_Handler(db, tenant, new AnyOwner());
             var result = await handler.Handle(new GetDashboardSummary_Query(), default);
 
             Assert.True(result.IsSuccess, result.Error);

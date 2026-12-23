@@ -48,15 +48,22 @@ public class GetAuditLogs_Handler
     private readonly IAppDbContext  _db;
     private readonly ITenantContext _tenant;
 
-    public GetAuditLogs_Handler(IAppDbContext db, ITenantContext tenant)
+    private readonly ICurrentUserContext _user;
+
+    public GetAuditLogs_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user)
     {
-        _db = db; _tenant = tenant;
+        _db = db; _tenant = tenant; _user = user;
     }
 
     public async Task<Result<GetAuditLogs_Response>> Handle(
         GetAuditLogs_Query query, CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
+
+        // W5.1-0a (GAP-W5-001): audit rows have no shop, so the log shows every shop's activity. Only a user
+        // who may see every shop may read it.
+        if (!await LegacyReportScope.WholeBusinessAllowedAsync(_db, tenantId, _user, cancellationToken))
+            return Result<GetAuditLogs_Response>.Failure(LegacyReportScope.WholeBusinessOnly, LegacyReportScope.OutsideYourShops);
 
         var q = _db.AuditLogs.Where(a => a.TenantId == tenantId);
 

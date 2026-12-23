@@ -10,11 +10,13 @@ public class GetInventoryValuation_Handler
 {
     private readonly IAppDbContext _context;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUserContext _user;
 
-    public GetInventoryValuation_Handler(IAppDbContext context, ITenantContext tenantContext)
+    public GetInventoryValuation_Handler(IAppDbContext context, ITenantContext tenantContext, ICurrentUserContext user)
     {
         _context = context;
         _tenantContext = tenantContext;
+        _user = user;
     }
 
     public async Task<Result<GetInventoryValuation_Response>> Handle(
@@ -22,6 +24,14 @@ public class GetInventoryValuation_Handler
         CancellationToken cancellationToken)
     {
         var tenantId = _tenantContext.TenantId;
+
+        // W5.1-0a (GAP-W5-001): this C4 valuation is the whole business's stock at cost. It needs a user who
+        // may see every shop and may see cost (stock by place is the per-shop screen).
+        if (!await LegacyReportScope.WholeBusinessAllowedAsync(_context, tenantId, _user, cancellationToken)
+            || !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewCostAsync(
+                   _context, tenantId, _user.UserId, _user.Role, cancellationToken))
+            return Result<GetInventoryValuation_Response>.Failure(
+                LegacyReportScope.WholeBusinessOnly + " It also shows cost.", LegacyReportScope.OutsideYourShops);
 
         var lineItems = await _context.InventoryStocks
             .Where(s => s.TenantId == tenantId && s.QuantityOnHand > 0)

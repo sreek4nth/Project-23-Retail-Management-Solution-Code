@@ -87,7 +87,9 @@ export default function DashboardPage() {
         <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: 0 }}>
           {managerData
             ? 'Business overview from posted bills, returns and purchases. Choose the shop or all your shops; open any figure for its report.'
-            : 'Business overview — figures cover all your shops together.'}
+            : data?.limitedToYourShops
+              ? 'Business overview — figures cover only the shops you are granted.'
+              : 'Business overview — figures cover all your shops together.'}
         </p>
       </div>
 

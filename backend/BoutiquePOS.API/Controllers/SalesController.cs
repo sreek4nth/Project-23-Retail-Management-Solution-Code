@@ -83,6 +83,8 @@ public class SalesController : ControllerBase
         {
             if (result.Code == "operation_key_pending")
                 return Conflict(new { error = result.Error, code = result.Code });
+            if (result.Code == BoutiquePOS.Application.Common.LegacyReportScope.OutsideYourShops)
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error, code = result.Code });
             return BadRequest(new { error = result.Error, code = result.Code });
         }
         if (result.Data == null)

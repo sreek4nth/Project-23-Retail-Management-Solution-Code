@@ -18,7 +18,9 @@ beforeEach(() => { box = document.createElement('div'); root = createRoot(box); 
 afterEach(() => act(() => root.unmount()));
 
 const links = () => Array.from(box.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-const managerOnly = ['/catalog/import', '/inventory', '/inventory/stock-entry', '/inventory/adjustment', '/inventory/ledger', '/inventory/valuation'];
+const managerOnly = ['/catalog/import', '/inventory', '/inventory/stock-entry', '/inventory/adjustment'];
+// W5.1-0a (GAP-W5-001): whole-business screens (no shop on their records) are for users who see every shop.
+const wholeBusinessOnly = ['/inventory/ledger', '/inventory/valuation', '/reconciliation/daily', '/audit-log'];
 
 async function show(r: string) {
   role = r;
@@ -28,7 +30,7 @@ async function show(r: string) {
 describe('Sidebar by role (W2 slice 10)', () => {
   it('a cashier sees selling and stock-by-place items but not manager-only or owner-only ones', async () => {
     await show('Cashier');
-    for (const path of managerOnly) expect(links()).not.toContain(path);
+    for (const path of [...managerOnly, ...wholeBusinessOnly]) expect(links()).not.toContain(path);
     expect(links()).not.toContain('/reports/sales');
     expect(links()).not.toContain('/admin/staff-access');
     for (const path of ['/billing/pos', '/estimates', '/operations', '/inventory/current-stock', '/stock/by-place', '/returns/process']) {
@@ -39,11 +41,12 @@ describe('Sidebar by role (W2 slice 10)', () => {
   it('a manager sees the manager items but not owner-only reports', async () => {
     await show('StoreManager');
     for (const path of managerOnly) expect(links()).toContain(path);
+    for (const path of wholeBusinessOnly) expect(links()).not.toContain(path);
     expect(links()).not.toContain('/reports/sales');
   });
 
   it('the owner sees everything, reports included', async () => {
     await show('BoutiqueOwner');
-    for (const path of [...managerOnly, '/reports/sales', '/admin/staff-access']) expect(links()).toContain(path);
+    for (const path of [...managerOnly, ...wholeBusinessOnly, '/reports/sales', '/admin/staff-access']) expect(links()).toContain(path);
   });
 });

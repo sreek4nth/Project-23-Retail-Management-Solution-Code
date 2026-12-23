@@ -22,6 +22,8 @@ export interface DashboardSummary {
   monthReturnCount: number;
   monthReturnValue: number;
   monthNetSales:    number;
+  // W5.1-0a (GAP-W5-001): the sales and return figures cover only the user's granted shops.
+  limitedToYourShops?: boolean;
 }
 
 // ── 6.2 Sales Report ──────────────────────────────────────────────────────────

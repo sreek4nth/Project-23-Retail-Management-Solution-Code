@@ -132,8 +132,8 @@ export default function Sidebar() {
             ⚖️ Adjustments
           </NavLink>
         )}
-        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
-        {isOwnerOrManager && (
+        {/* W5.1-0a (GAP-W5-001): the C4 ledger covers every shop; the server allows only users who see every shop */}
+        {isOwner && (
           <NavLink to="/inventory/ledger" style={({ isActive }) => getLinkStyle(isActive)}>
             📒 Ledger
           </NavLink>
@@ -159,8 +159,8 @@ export default function Sidebar() {
         <NavLink to="/stock/minimums" style={({ isActive }) => getLinkStyle(isActive)}>
           📉 Minimum stock
         </NavLink>
-        {/* W2 slice 10 (GAP-W1-007): manager-only on the server */}
-        {isOwnerOrManager && (
+        {/* W5.1-0a (GAP-W5-001): whole-business stock at cost; the server allows only users who see every shop and cost */}
+        {isOwner && (
           <NavLink to="/inventory/valuation" style={({ isActive }) => getLinkStyle(isActive)}>
             💰 Valuation
           </NavLink>
@@ -273,12 +273,14 @@ export default function Sidebar() {
           </>
         )}
 
-        {/* C4 follow-up — RequireCashier on the backend, so every role sees it,
-            matching the policy exactly (not isOwnerOrManager, not unconditional). */}
-        <p style={sectionLabel()}>Reconciliation</p>
-        <NavLink to="/reconciliation/daily" style={({ isActive }) => getLinkStyle(isActive)}>
-          🧮 Daily Reconciliation
-        </NavLink>
+        {/* W5.1-0a (GAP-W5-001): the C4 daily reconciliation adds up every shop; the server allows only users
+            who see every shop (a shop user uses the DayBook). */}
+        {isOwnerOrManager && <p style={sectionLabel()}>Reconciliation</p>}
+        {isOwner && (
+          <NavLink to="/reconciliation/daily" style={({ isActive }) => getLinkStyle(isActive)}>
+            🧮 Daily Reconciliation
+          </NavLink>
+        )}
         {/* W4 slice 4: the shop DayBook (owner/manager, matching the API policy). */}
         {isOwnerOrManager && (
           <NavLink to="/daybook" style={({ isActive }) => getLinkStyle(isActive)}>
@@ -345,9 +347,12 @@ export default function Sidebar() {
                 💾 Backup &amp; Diagnostics
               </NavLink>
             )}
-            <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
-              📋 Audit Log
-            </NavLink>
+            {/* W5.1-0a (GAP-W5-001): audit rows have no shop; the server allows only users who see every shop */}
+            {isOwner && (
+              <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>
+                📋 Audit Log
+              </NavLink>
+            )}
           </>
         )}
       
