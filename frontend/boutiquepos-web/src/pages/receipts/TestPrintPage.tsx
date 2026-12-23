@@ -64,7 +64,7 @@ export default function TestPrintPage() {
       <button type="button" onClick={() => void run()}>Print test page</button>
       <button type="button" onClick={() => window.close()}>Close</button>
       <span style={{ fontSize: '12px', color: '#6b7280' }}>
-        Paper: {used?.receiptWidth ?? '80mm'} · {result ? `recorded at ${new Date(result.printedAt).toLocaleTimeString('en-IN')}${result.shopLabel ? ` for ${result.shopLabel}` : ''}` : 'nothing is recorded until you print'}
+        Paper: {format === 'A4' ? 'A4' : (used?.receiptWidth ?? '80mm')} · {result ? `recorded at ${new Date(result.printedAt).toLocaleTimeString('en-IN')}${result.shopLabel ? ` for ${result.shopLabel}` : ''}` : 'nothing is recorded until you print'}
       </span>
       {error && <span role="alert" style={{ color: '#dc2626', fontSize: '12px' }}>{error}</span>}
     </div>

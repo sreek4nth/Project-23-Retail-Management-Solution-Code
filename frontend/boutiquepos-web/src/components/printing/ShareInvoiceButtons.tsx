@@ -41,7 +41,7 @@ export default function ShareInvoiceButtons({ saleId }: { saleId: string }) {
         Share on WhatsApp
       </button>
       <button type="button" disabled={busy} onClick={() => void share('copy')}
-        style={{ padding: '7px 14px', background: 'white', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+        style={{ padding: '7px 14px', background: 'white', border: '1px solid #d1d5db', color: '#374151', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
         Copy text
       </button>
       <span style={{ fontSize: '12px', color: '#6b7280' }}>

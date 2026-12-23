@@ -228,8 +228,9 @@ export default function CatalogImportPage() {
                       borderBottom: i < preview.rows.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
                     }}>
                       <td style={td}>{r.rowNumber}</td>
-                      <td style={tdMono}>{r.sku || '-'}</td>
-                      <td style={tdMono}>{r.productCode || '-'}</td>
+                      {/* The preview result carries only the row number; the SKU and code come from the parsed file row. */}
+                      <td style={tdMono}>{r.sku || rows.find((x) => x.rowNumber === r.rowNumber)?.sku || '-'}</td>
+                      <td style={tdMono}>{r.productCode || rows.find((x) => x.rowNumber === r.rowNumber)?.productCode || '-'}</td>
                       <td style={td}>{pill(r.status, previewStatusStyle[r.status])}</td>
                       <td style={td}>{r.errors.length === 0 ? '-' : r.errors.join('; ')}</td>
                     </tr>
