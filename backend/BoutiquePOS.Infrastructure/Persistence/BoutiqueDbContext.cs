@@ -177,6 +177,11 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Finance.DayBookClose> DayBookCloses => Set<BoutiquePOS.Domain.Entities.Finance.DayBookClose>();   // W4 slice 4
     public DbSet<BoutiquePOS.Domain.Entities.Finance.TenderCheck> TenderChecks => Set<BoutiquePOS.Domain.Entities.Finance.TenderCheck>();   // W4 slice 5
     public DbSet<BoutiquePOS.Domain.Entities.Finance.UpiQrImage> UpiQrImages => Set<BoutiquePOS.Domain.Entities.Finance.UpiQrImage>();   // W5 slice 0
+    public DbSet<BoutiquePOS.Domain.Entities.Commission.Painter> Painters => Set<BoutiquePOS.Domain.Entities.Commission.Painter>();   // W5 slice 1
+    public DbSet<BoutiquePOS.Domain.Entities.Commission.PainterSaleLink> PainterSaleLinks => Set<BoutiquePOS.Domain.Entities.Commission.PainterSaleLink>();   // W5 slice 1
+    public DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionRule> CommissionRules => Set<BoutiquePOS.Domain.Entities.Commission.CommissionRule>();   // W5 slice 1
+    public DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionEntry> CommissionEntries => Set<BoutiquePOS.Domain.Entities.Commission.CommissionEntry>();   // W5 slice 1
+    public DbSet<BoutiquePOS.Domain.Entities.Commission.CommissionPayout> CommissionPayouts => Set<BoutiquePOS.Domain.Entities.Commission.CommissionPayout>();   // W5 slice 1
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
@@ -342,6 +347,11 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.DayBookCloseConfiguration());   // W4 slice 4
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.TenderCheckConfiguration());    // W4 slice 5
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.UpiQrImageConfiguration());     // W5 slice 0
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.PainterConfiguration());   // W5 slice 1
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.PainterSaleLinkConfiguration());   // W5 slice 1
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.CommissionRuleConfiguration());   // W5 slice 1
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.CommissionEntryConfiguration());   // W5 slice 1
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Commission.CommissionPayoutConfiguration());   // W5 slice 1
         // W3 slice 5: supplier documents
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());

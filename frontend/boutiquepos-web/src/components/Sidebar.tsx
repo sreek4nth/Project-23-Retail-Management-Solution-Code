@@ -291,6 +291,12 @@ export default function Sidebar() {
             🚩 Exceptions
           </NavLink>
         )}
+        {/* W5 slice 1: painters and commission (owner/manager, as the API) */}
+        {isOwnerOrManager && (
+          <NavLink to="/painters" style={({ isActive }) => getLinkStyle(isActive)}>
+            🎨 Painters
+          </NavLink>
+        )}
 
         {isOwnerOrManager && (
           <>

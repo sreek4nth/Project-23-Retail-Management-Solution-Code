@@ -101,4 +101,8 @@ public enum AuditAction
     TenderChecked   = 122,   // W4 slice 5: a UPI/card payment marked Matched or Exception
     DeliveryTaskChanged = 123, // W4 slice 6: cross-shop delivery created, failed, delivered or cancelled
     UpiQrChanged = 124,        // W5 slice 0: a shop's static UPI QR picture uploaded or removed (owner)
+    PainterChanged = 125,      // W5 slice 1: painter added or changed
+    CommissionRuleSet = 126,   // W5 slice 1: a new commission rule version (owner)
+    PainterLinked = 127,       // W5 slice 1: a bill linked to a painter
+    CommissionPaid = 128,      // W5 slice 1: a manual commission payout
 }

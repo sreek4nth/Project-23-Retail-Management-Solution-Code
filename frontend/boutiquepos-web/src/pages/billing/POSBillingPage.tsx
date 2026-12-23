@@ -10,6 +10,9 @@ import { calculateSale } from '../../services/billing/saleCalculator';
 import { getReconciliationError, getCreditSaleError } from '../../services/billing/paymentValidator';
 import { checkCreditSale } from '../../services/billing/creditSaleCheck';
 import { upiQrService } from '../../services/payments/upiQrService';
+import PainterPicker from '../../components/commission/PainterPicker';
+import { commissionService } from '../../services/commission/commissionService';
+import { UncertainResult } from '../../services/operations/operationKey';
 import { creditLimitService } from '../../services/customer/creditLimitService';
 import type { CreditCheckResult } from '../../types/creditLimit';
 import { useAuth } from '../../auth/useAuth';
@@ -48,6 +51,9 @@ export default function POSBillingPage() {
   const [invoiceDiscountValue, setInvoiceDiscountValue] = useState<number | undefined>();
   const [paymentSplits, setPaymentSplits] = useState<PaymentSplitEntry[]>([]);
   const [invoice, setInvoice] = useState<InvoicePreview | null>(null);
+  // W5 slice 1: the painter who brought this bill (optional); linked right after the bill is posted.
+  const [painter, setPainter] = useState<{ id: string; name: string }>({ id: '', name: '' });
+  const [painterNotice, setPainterNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   // W4 slice 7: over-limit credit needs a second owner/manager; the discount approval used on the try is kept.
@@ -355,6 +361,7 @@ export default function POSBillingPage() {
 
   const resetForNextSale = () => {
     setCartItems([]);
+    setPainter({ id: '', name: '' });
     setEstimateNote(null);
     setInvoiceDiscountType(undefined);
     setInvoiceDiscountValue(undefined);
@@ -611,6 +618,19 @@ export default function POSBillingPage() {
         }
       }
 
+      // W5 slice 1: link the painter to the posted bill (the bill itself is already saved).
+      if (painter.id && data.saleId) {
+        const named = painter.name;
+        commissionService.link(data.saleId, painter.id)
+          .then(() => setPainterNotice({ ok: true, text: `Bill ${data.invoiceNumber} linked to painter ${named}.` }))
+          .catch((linkErr) => setPainterNotice({
+            ok: false,
+            text: linkErr instanceof UncertainResult
+              ? `Not confirmed whether bill ${data.invoiceNumber} was linked to ${named}. Check Operation status (${linkErr.operationKey}).`
+              : `Bill ${data.invoiceNumber} was saved, but the painter was not linked. An owner or manager can link it from the Painters screen.`,
+          }));
+      }
+
       setInvoice({
         saleId: data.saleId,
         invoiceNumber: data.invoiceNumber,
@@ -718,6 +738,11 @@ export default function POSBillingPage() {
             <button onClick={() => setSelectedCustomer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rs-neutral-600)' }}>X</button>
           </div>
         ) : null}
+        {/* W5 slice 1: painter who brought the bill (optional) */}
+        <PainterPicker value={painter.id} onChange={(id, name) => { setPainter({ id, name }); setPainterNotice(null); }} disabled={!!invoice} />
+        {painterNotice && (
+          <span role="status" data-testid="painter-notice" style={{ fontSize: '12px', color: painterNotice.ok ? 'var(--rs-success, #1f7a4d)' : 'var(--rs-danger)' }}>{painterNotice.text}</span>
+        )}
         {/* C4 final run, G-02: credit sale - owner/manager, selected customer only */}
         {selectedCustomer && canSellOnCredit ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--rs-neutral-600)' }} data-testid="pos-credit-controls">
