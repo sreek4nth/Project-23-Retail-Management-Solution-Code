@@ -1,8 +1,8 @@
 // W5 slice 2 (W5-02; NR-20; ADM-14, OPS-17): business reports for one shop, one legal entity or the whole group.
 // Read only. Every answer shows its scope, the shops it covers and its date basis. Click a count to see the
 // posted documents behind it. A manager sees only the shops granted to them; cost and margin only with cost access.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { getApiError } from '../../api/apiError';
 import { DeniedNotice, LoadingNotice, ScrollBox } from '../../components/common/StateNotices';
@@ -51,16 +51,22 @@ export default function BusinessReportsPage() {
   const role = user?.role ?? '';
   const allowed = ['BoutiqueOwner', 'SuperAdmin', 'StoreManager'].includes(role);
 
+  // W5 slice 5: a dashboard figure opens this page with its scope, dates and tab in the address; it loads at once.
+  const [params0] = useSearchParams();
+  const urlTab = params0.get('tab');
+  const urlScope = params0.get('scope');
+  const fromLink = urlTab !== null && TABS.some((t) => t.id === urlTab);
   const [shops, setShops] = useState<MyShop[]>([]);
-  const [scope, setScope] = useState<ReportScopeKind>('Group');
-  const [shopId, setShopId] = useState('');
-  const [entityId, setEntityId] = useState('');
-  const [from, setFrom] = useState(firstOfMonth());
-  const [to, setTo] = useState(iso(new Date()));
-  const [period, setPeriod] = useState<'day' | 'month'>('day');
+  const [scope, setScope] = useState<ReportScopeKind>(urlScope === 'Shop' || urlScope === 'Entity' ? urlScope : 'Group');
+  const [shopId, setShopId] = useState(params0.get('shopId') ?? '');
+  const [entityId, setEntityId] = useState(params0.get('legalEntityId') ?? '');
+  const [from, setFrom] = useState(params0.get('from') ?? firstOfMonth());
+  const [to, setTo] = useState(params0.get('to') ?? iso(new Date()));
+  const [period, setPeriod] = useState<'day' | 'month'>(params0.get('period') === 'month' ? 'month' : 'day');
   const [sortBy, setSortBy] = useState<ItemSort>('value');
   const [stockBy, setStockBy] = useState<StockDimension>('place');
-  const [tab, setTab] = useState<Tab>('summary');
+  const [tab, setTab] = useState<Tab>(fromLink ? (urlTab as Tab) : 'summary');
+  const autoLoaded = useRef(false);
 
   const [summary, setSummary] = useState<BusinessSummary | null>(null);
   const [items, setItems] = useState<ItemReport | null>(null);
@@ -118,6 +124,12 @@ export default function BusinessReportsPage() {
       setLoading(false);
     }
   }, [tab, params, period, sortBy, stockBy, scopeReady]);
+
+  useEffect(() => {
+    if (!allowed || !fromLink || autoLoaded.current || !scopeReady) return;
+    autoLoaded.current = true;
+    void load();
+  }, [allowed, fromLink, scopeReady, load]);
 
   const openDocs = async (f: DocumentFilter, page = 1) => {
     setDocFilter(f);
