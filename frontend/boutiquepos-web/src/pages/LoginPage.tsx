@@ -69,7 +69,7 @@ navigate('/dashboard');
           <input
             value={tenantSlug}
             onChange={e => setTenantSlug(e.target.value)}
-            placeholder="abc-boutique"
+            placeholder="your-store-id"
             style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px', boxSizing: 'border-box' }}
           />
         </div>
@@ -79,7 +79,7 @@ navigate('/dashboard');
           <input
             value={email}
             onChange={e => setEmail(e.target.value)}
-            placeholder="owner@boutique.com"
+            placeholder="name@example.com"
             style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px', boxSizing: 'border-box' }}
           />
         </div>

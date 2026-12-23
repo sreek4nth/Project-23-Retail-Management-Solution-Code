@@ -542,7 +542,7 @@ export default function ReturnDetailPage() {
             </div>
           ))}
           {!canResolveUnknownRefund && (
-            <p style={{ margin: 0, fontSize: '12px', color: 'var(--rs-neutral-700)' }}>A Store Manager, Boutique Owner, or Super Admin must resolve these reservations.</p>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--rs-neutral-700)' }}>A manager, the owner or a super admin must resolve these reservations.</p>
           )}
         </section>
       )}

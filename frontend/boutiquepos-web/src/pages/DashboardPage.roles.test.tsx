@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,24 +14,32 @@ vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ user: { role, fullName: 'D
 vi.mock('../services/reports/reportsService', () => ({ dashboardService: { getSummary: () => new Promise(() => {}) } }));
 vi.mock('../services/integrations/monitoringService', () => ({ monitoringService: { getErrorLogs: () => getErrorLogs() } }));
 vi.mock('../services/purchaseOrders/purchaseOrderService', () => ({ purchaseOrderService: { getAll: () => getAllPos() } }));
+// W5 slice 5: owners and managers also get the scoped business figures.
+const summary = vi.fn(() => new Promise(() => {}));
+vi.mock('../services/businessReports/businessReportsService', async (orig) => ({
+  ...(await orig<typeof import('../services/businessReports/businessReportsService')>()),
+  businessReportsService: { summary: () => summary(), items: () => new Promise(() => {}) },
+}));
 
 let root: Root;
 let box: HTMLDivElement;
-beforeEach(() => { getErrorLogs.mockClear(); getAllPos.mockClear(); box = document.createElement('div'); root = createRoot(box); });
+beforeEach(() => { getErrorLogs.mockClear(); getAllPos.mockClear(); summary.mockClear(); box = document.createElement('div'); root = createRoot(box); });
 afterEach(() => act(() => root.unmount()));
 
 describe('DashboardPage by role (W2 slice 10)', () => {
   it('a cashier does not ask for manager-only data', async () => {
     role = 'Cashier';
-    await act(async () => { root.render(<DashboardPage />); });
+    await act(async () => { root.render(<MemoryRouter><DashboardPage /></MemoryRouter>); });
     expect(getErrorLogs).not.toHaveBeenCalled();
     expect(getAllPos).not.toHaveBeenCalled();
+    expect(summary).not.toHaveBeenCalled();
   });
 
   it('a manager still gets the alert strip data', async () => {
     role = 'StoreManager';
-    await act(async () => { root.render(<DashboardPage />); });
+    await act(async () => { root.render(<MemoryRouter><DashboardPage /></MemoryRouter>); });
     expect(getErrorLogs).toHaveBeenCalled();
     expect(getAllPos).toHaveBeenCalled();
+    expect(summary).toHaveBeenCalled();
   });
 });

@@ -41,7 +41,7 @@ export default function IntegrationSettingsPage() {
     <div style={{ padding: '24px' }}>
       <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>Integrations</h1>
       <p style={{ color: 'var(--rs-neutral-600)', marginBottom: '24px' }}>
-        Connect Shopify, WooCommerce, Razorpay, and WhatsApp as external channels. BoutiquePOS
+        Connect Shopify, WooCommerce, Razorpay, and WhatsApp as external channels. Retail Management Solution
         remains the system of record — these connections sync data out, not the other way around.
       </p>
 

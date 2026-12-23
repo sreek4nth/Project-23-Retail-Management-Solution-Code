@@ -14,6 +14,7 @@ import { dashboardService } from '../services/reports/reportsService';
 import { monitoringService } from '../services/integrations/monitoringService';
 import { purchaseOrderService } from '../services/purchaseOrders/purchaseOrderService';
 import KpiCard from '../components/reports/KpiCard';
+import OwnerDashboard from '../components/dashboard/OwnerDashboard';
 import type { DashboardSummary } from '../types/reports';
 
 const fmt = (n: number) =>
@@ -61,7 +62,7 @@ export default function DashboardPage() {
 
   const gridStyle: React.CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
     gap: 'var(--rs-space-4)',
     marginBottom: 'var(--rs-space-8)',
   };
@@ -77,16 +78,21 @@ export default function DashboardPage() {
   const hasAlerts = lowStockCount > 0 || syncErrorCount > 0 || pendingPoCount > 0;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1200px' }}>
+    <div style={{ padding: 'clamp(12px, 4vw, 32px)', maxWidth: '1200px' }}>
       {/* Header */}
       <div style={{ marginBottom: '28px' }}>
         <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
           Welcome, {user?.fullName}
         </h2>
         <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: 0 }}>
-                    Business overview — figures cover all your shops together.
+          {managerData
+            ? 'Business overview from posted bills, returns and purchases. Choose the shop or all your shops; open any figure for its report.'
+            : 'Business overview — figures cover all your shops together.'}
         </p>
       </div>
+
+      {/* W5 slice 5 (W5-05): owner / manager figures by scope, tied to posted records, with drill-down. */}
+      {managerData && <OwnerDashboard />}
 
       {error && (
         <div
@@ -108,14 +114,16 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* ── Today ───────────────────────────────────────────────── */}
-          <p style={sectionTitle}>Today</p>
+          <p style={sectionTitle}>{managerData ? 'Stock' : 'Today'}</p>
           <div style={gridStyle}>
-            <KpiCard
-              title="Today's Sales"
-              value={fmt(data?.todaySales ?? 0)}
-              subValue={`${data?.todayInvoiceCount ?? 0} invoices`}
-              accent="var(--rs-primary)"
-            />
+            {!managerData && (
+              <KpiCard
+                title="Today's Sales"
+                value={fmt(data?.todaySales ?? 0)}
+                subValue={`${data?.todayInvoiceCount ?? 0} invoices`}
+                accent="var(--rs-primary)"
+              />
+            )}
             <KpiCard
               title="Low Stock Alerts"
               value={lowStockCount}
@@ -150,6 +158,9 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* W5 slice 5: the whole-business C4 sales cards stay for the counter view only; owners and managers
+              use the scoped figures above. */}
+          {!managerData && (<>
           {/* ── This Week ───────────────────────────────────────────── */}
           <p style={sectionTitle}>This Week</p>
           <div style={gridStyle}>
@@ -178,6 +189,7 @@ export default function DashboardPage() {
             />
             <KpiCard title="Net Sales" value={fmt(data?.monthNetSales ?? 0)} accent="var(--rs-success)" />
           </div>
+          </>)}
 
           {/* ── Catalogue ───────────────────────────────────────────── */}
           <p style={sectionTitle}>Catalogue</p>

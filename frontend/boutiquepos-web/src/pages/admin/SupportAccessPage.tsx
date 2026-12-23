@@ -2,6 +2,7 @@
 // A support account can log in and use the system only while support access is open.
 import { useCallback, useEffect, useState } from 'react';
 import { getApiError } from '../../api/apiError';
+import { roleLabel } from '../../services/roleLabel';
 import { supportAccessService } from '../../services/organization/supportAccessService';
 import type { SupportAccessData, SupportAccount } from '../../types/supportAccess';
 
@@ -148,7 +149,7 @@ export default function SupportAccessPage() {
                       <tr key={a.userId}>
                         <td>{a.fullName}</td>
                         <td>{a.email}</td>
-                        <td>{a.role}</td>
+                        <td>{roleLabel(a.role)}</td>
                         <td>
                           <button type="button" className="rms-button" disabled={busy}
                             onClick={() => {
