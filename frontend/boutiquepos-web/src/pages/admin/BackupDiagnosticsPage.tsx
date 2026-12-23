@@ -30,6 +30,9 @@ const localNow = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
+// W5-7: a pasted script line may carry its label ("SHA-256:  e46a…"); keep only the value. The server still checks 64 hex.
+const cleanSha = (s: string) => s.trim().replace(/^sha-?256\s*:?\s*/i, '').trim().toLowerCase();
+
 export default function BackupDiagnosticsPage() {
   const { user } = useAuth();
   const isOwner = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin';
@@ -62,7 +65,7 @@ export default function BackupDiagnosticsPage() {
       const input: RecordBackupInput = {
         kind: form.kind, outcome: form.outcome, ranAt: new Date(form.ranAt).toISOString(), method: form.method.trim(),
         sizeBytes: form.kind === 'Backup' && form.sizeBytes ? Number(form.sizeBytes) : undefined,
-        sha256: form.kind === 'Backup' && form.sha256.trim() ? form.sha256.trim().toLowerCase() : undefined,
+        sha256: form.kind === 'Backup' && cleanSha(form.sha256) ? cleanSha(form.sha256) : undefined,
         restoredSha256: form.kind === 'RestoreTest' && form.restoredSha256 ? form.restoredSha256 : undefined,
         notes: form.notes.trim() || undefined,
       };
@@ -143,7 +146,7 @@ export default function BackupDiagnosticsPage() {
             {form.kind === 'Backup' ? (
               <>
                 <label>Size (bytes)<br /><input aria-label="Size (bytes)" inputMode="numeric" value={form.sizeBytes} onChange={(e) => setForm({ ...form, sizeBytes: e.target.value.replace(/\D/g, '') })} /></label>
-                <label>SHA-256<br /><input aria-label="SHA-256" value={form.sha256} maxLength={64} size={40} onChange={(e) => setForm({ ...form, sha256: e.target.value })} /></label>
+                <label>SHA-256<br /><input aria-label="SHA-256" value={form.sha256} maxLength={100} size={40} onChange={(e) => setForm({ ...form, sha256: e.target.value })} /></label>
               </>
             ) : (
               <label>Backup restored<br />

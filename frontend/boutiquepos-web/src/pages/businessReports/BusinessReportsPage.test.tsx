@@ -87,6 +87,16 @@ describe('Business reports (W5 slice 2)', () => {
     expect(box.textContent).toContain('No posted records in this period.');
   });
 
+  it('clears the shown report when the scope changes, so old figures are never read as the new scope (W5-7)', async () => {
+    svc.summary.mockResolvedValue({ scopeInfo: scopeInfo(), period: 'day', rows: [row('2026-12-22', '2026-12-22', '2026-12-22', 2)], total: row('Total', '2026-12-01', '2026-12-23', 2) });
+    await render();
+    await act(async () => { button('Show').click(); });
+    await flush();
+    expect(box.querySelector('[data-testid="scope-info"]')!.textContent).toContain('Whole group');
+    await act(async () => { setSelect('Scope', 'Shop'); });
+    expect(box.querySelector('[data-testid="scope-info"]')).toBeNull();
+  });
+
   it('shows margin only when cost may be seen; the "no brand" row opens bills without a brand', async () => {
     const brandRow = (key: string | null, name: string) => ({ key, name, code: null, bills: 2, soldQuantity: 3, returnedQuantity: 1, netQuantity: 2, soldTaxable: 1500, returnedTaxable: 500, netTaxable: 1000, netCost: 800, margin: 200, marginPercent: 20, linesWithoutCost: 0 });
     svc.items.mockResolvedValue({ scopeInfo: scopeInfo(), dimension: 'brand', sortBy: 'value', top: 50, totalRows: 2, rows: [brandRow('b1', 'Synthetic Brand X'), brandRow(null, '(no brand)')], total: brandRow(null, 'Total') });

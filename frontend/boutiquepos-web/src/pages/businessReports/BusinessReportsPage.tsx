@@ -131,6 +131,17 @@ export default function BusinessReportsPage() {
     void load();
   }, [allowed, fromLink, scopeReady, load]);
 
+  // A shown report belongs to the choices it was made with. When the scope, shop, entity,
+  // dates or grouping change, the old figures are cleared so they are never read as the new scope.
+  useEffect(() => {
+    setSummary(null);
+    setItems(null);
+    setPurchases(null);
+    setStock(null);
+    setDocs(null);
+    setDocFilter(null);
+  }, [params, period, sortBy, stockBy]);
+
   const openDocs = async (f: DocumentFilter, page = 1) => {
     setDocFilter(f);
     setError('');
@@ -221,7 +232,7 @@ export default function BusinessReportsPage() {
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} type="button"
             onClick={() => { setTab(t.id); setDocs(null); setDocFilter(null); }}
-            style={{ border: 'none', background: tab === t.id ? 'var(--rs-neutral-200)' : 'transparent', padding: '6px 12px', cursor: 'pointer', fontWeight: tab === t.id ? 700 : 400 }}>
+            style={{ border: 'none', borderBottom: tab === t.id ? '3px solid var(--rs-primary, #0f5f6b)' : '3px solid transparent', borderRadius: 0, background: tab === t.id ? 'var(--rs-neutral-200, #e5e7eb)' : 'transparent', color: 'var(--rs-neutral-900, #111827)', padding: '6px 12px', cursor: 'pointer', fontWeight: tab === t.id ? 700 : 400 }}>
             {t.label}
           </button>
         ))}
