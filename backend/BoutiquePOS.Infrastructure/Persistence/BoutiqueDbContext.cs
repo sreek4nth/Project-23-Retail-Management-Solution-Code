@@ -176,6 +176,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
     public DbSet<BoutiquePOS.Domain.Entities.Finance.Expense> Expenses => Set<BoutiquePOS.Domain.Entities.Finance.Expense>();   // W4 slice 4
     public DbSet<BoutiquePOS.Domain.Entities.Finance.DayBookClose> DayBookCloses => Set<BoutiquePOS.Domain.Entities.Finance.DayBookClose>();   // W4 slice 4
     public DbSet<BoutiquePOS.Domain.Entities.Finance.TenderCheck> TenderChecks => Set<BoutiquePOS.Domain.Entities.Finance.TenderCheck>();   // W4 slice 5
+    public DbSet<BoutiquePOS.Domain.Entities.Finance.UpiQrImage> UpiQrImages => Set<BoutiquePOS.Domain.Entities.Finance.UpiQrImage>();   // W5 slice 0
     // W3 slice 5: supplier documents taken in for review (NR-13, NR-24)
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocument> SupplierDocuments => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocument>();
     public DbSet<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile> SupplierDocumentFiles => Set<BoutiquePOS.Domain.Entities.Documents.SupplierDocumentFile>();
@@ -340,6 +341,7 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.ExpenseConfiguration());        // W4 slice 4
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.DayBookCloseConfiguration());   // W4 slice 4
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.TenderCheckConfiguration());    // W4 slice 5
+        modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Finance.UpiQrImageConfiguration());     // W5 slice 0
         // W3 slice 5: supplier documents
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentConfiguration());
         modelBuilder.ApplyConfiguration(new BoutiquePOS.Infrastructure.Persistence.Configurations.Documents.SupplierDocumentFileConfiguration());

@@ -146,6 +146,37 @@ public static class StockPlacementService
             .ToListAsync(ct)).Single();
     }
 
+    /// <summary>
+    /// W5 slice 0: locks the rows of one item at two places (in a fixed order, so two movements between the same
+    /// places cannot deadlock) and returns the quantity at the first place (0 when it has no row).
+    /// </summary>
+    public static async Task<decimal> LockAndReadAsync(IAppDbContext db, Guid tenantId, Guid variantId, StockPlace place, StockPlace other, CancellationToken ct = default)
+    {
+        var rows = await db.Database.SqlQuery<LockedRow>($@"
+            SELECT ""LocationKind"" AS ""Kind"", ""LocationId"", ""QuantityOnHand"" FROM location_stocks
+            WHERE ""TenantId"" = {tenantId} AND ""ProductVariantId"" = {variantId}
+              AND ""LocationId"" IN ({place.LocationId}, {other.LocationId})
+            ORDER BY ""LocationId""
+            FOR UPDATE").ToListAsync(ct);
+        return rows.Where(r => r.LocationId == place.LocationId && r.Kind == place.Kind.ToString()).Select(r => r.QuantityOnHand).FirstOrDefault();
+    }
+
+    public sealed class LockedRow
+    {
+        public string Kind { get; set; } = string.Empty;
+        public Guid LocationId { get; set; }
+        public decimal QuantityOnHand { get; set; }
+    }
+
+    /// <summary>The name a person knows a place by (shop or godown name, else its kind).</summary>
+    public static async Task<string> PlaceNameAsync(IAppDbContext db, Guid tenantId, StockPlace place, CancellationToken ct = default)
+    {
+        string? name = place.Kind == StockLocationKind.Shop
+            ? await db.Shops.AsNoTracking().IgnoreQueryFilters().Where(s => s.TenantId == tenantId && s.Id == place.LocationId).Select(s => s.Code + " - " + s.Name).FirstOrDefaultAsync(ct)
+            : await db.Godowns.AsNoTracking().IgnoreQueryFilters().Where(g => g.TenantId == tenantId && g.Id == place.LocationId).Select(g => g.Code + " - " + g.Name).FirstOrDefaultAsync(ct);
+        return name ?? place.Kind.ToString().ToLowerInvariant();
+    }
+
     public static async Task<decimal> CompanyQuantityAsync(IAppDbContext db, Guid tenantId, Guid variantId, CancellationToken ct = default) =>
         (await db.Database.SqlQuery<decimal>($@"
             SELECT ""QuantityOnHand"" AS ""Value"" FROM inventory_stocks

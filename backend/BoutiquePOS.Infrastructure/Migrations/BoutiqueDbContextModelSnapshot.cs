@@ -2299,6 +2299,90 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.ToTable("tender_checks", (string)null);
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Finance.UpiQrImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("LegalEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayeeName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PayeeVpa")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RemovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RemovedReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopId");
+
+                    b.HasIndex("TenantId", "ShopId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_upi_qr_images_current")
+                        .HasFilter("\"IsCurrent\"");
+
+                    b.ToTable("upi_qr_images", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_upi_qr_images_size", "octet_length(\"Content\") BETWEEN 1 AND 307200");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.ExternalOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6372,6 +6456,16 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasForeignKey("ShiftId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_expenses_shift");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Finance.UpiQrImage", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Organization.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_upi_qr_images_shop");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Integrations.ExternalOrder", b =>

@@ -9,6 +9,7 @@ import { CustomerSearchWidget } from '../../components/customers/CustomerSearchW
 import { calculateSale } from '../../services/billing/saleCalculator';
 import { getReconciliationError, getCreditSaleError } from '../../services/billing/paymentValidator';
 import { checkCreditSale } from '../../services/billing/creditSaleCheck';
+import { upiQrService } from '../../services/payments/upiQrService';
 import { creditLimitService } from '../../services/customer/creditLimitService';
 import type { CreditCheckResult } from '../../types/creditLimit';
 import { useAuth } from '../../auth/useAuth';
@@ -140,16 +141,20 @@ export default function POSBillingPage() {
   }, []);
 
   // W4 slice 5: the approved UPI payee of the current shop (empty = not shown).
-  const [upiPayee, setUpiPayee] = useState<{ vpa: string; name: string } | null>(null);
+  // W5 slice 0 (W4 review 5.4): with the shop's bank-issued QR picture, only when it was set for this UPI ID.
+  const [upiPayee, setUpiPayee] = useState<{ vpa: string; name: string; qrDataUrl?: string | null } | null>(null);
   const { currentShop: payeeShop } = useShop();
   useEffect(() => {
-    settingsService.getEffective({ id: 'shop', label: 'Shop', level: 'Shop', scopeId: '', shopId: payeeShop?.shopId })
-      .then(({ data }) => {
-        const vpa = data.find((s) => s.key === 'payments.upi_payee_vpa')?.value?.trim() ?? '';
-        const name = data.find((s) => s.key === 'payments.upi_payee_name')?.value?.trim() ?? '';
-        setUpiPayee(vpa ? { vpa, name } : null);
+    if (!payeeShop?.shopId) { setUpiPayee(null); return; }
+    let stale = false;
+    upiQrService.get(payeeShop.shopId)
+      .then((qr) => {
+        if (stale) return;
+        const vpa = qr.currentVpa?.trim() ?? '';
+        setUpiPayee(vpa ? { vpa, name: qr.currentName?.trim() ?? '', qrDataUrl: qr.matchesCurrent ? qr.imageDataUrl : null } : null);
       })
-      .catch(() => setUpiPayee(null));
+      .catch(() => { if (!stale) setUpiPayee(null); });
+    return () => { stale = true; };
   }, [payeeShop?.shopId]);
 
   // Loads the item's rates (those with a price) once it is in the cart.

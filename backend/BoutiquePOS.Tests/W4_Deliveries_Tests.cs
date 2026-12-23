@@ -178,6 +178,47 @@ public class W4_Deliveries_Tests
     }
 
     [PostgreSqlC1Fact]
+    public async Task W5_0_a_delivery_from_a_place_without_enough_stock_is_refused_and_moves_nothing()
+    {
+        // W4 review 5.2 / GAP-W4-006: the server refuses the delivery; a warning is not an authorization for negative stock.
+        var options = Options();
+        var s = await SeedAsync(options, "w5-0-short");
+        await using var db = new BoutiqueDbContext(options, s.Tenant);
+        var created = await CreateAsync(db, s, s.Shop1Cashier, s.Shop2, 4m);
+        Assert.True(created.IsSuccess, created.Error);
+        var taskId = created.Data!.DeliveryTaskId;
+
+        // Shop 2 now holds only 1 (the other 4 went elsewhere).
+        db.ChangeTracker.Clear();
+        var row = await db.LocationStocks.SingleAsync(l => l.ProductVariantId == s.VariantId && l.LocationId == s.Shop2);
+        row.QuantityOnHand = 1m;
+        await db.SaveChangesAsync();
+        var movesBefore = await db.LocationStockMovements.CountAsync();
+
+        var refused = await StepAsync(db, s, s.Shop2Staff, taskId, DeliveryStep.Delivered, "Site supervisor");
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(DeliveryErrors.StockShort, refused.Code);
+        Assert.Contains("only 1", refused.Error);
+        Assert.Equal(new Dictionary<Guid, decimal> { [s.Shop1] = 3m, [s.Shop2] = 1m, [s.Shop3] = 2m }, await PlacesAsync(db, s));
+        Assert.Equal(movesBefore, await db.LocationStockMovements.CountAsync());
+        db.ChangeTracker.Clear();
+        var still = await db.DeliveryTasks.AsNoTracking().SingleAsync(t => t.Id == taskId);
+        Assert.Equal(DeliveryTaskState.Pending, still.State);   // still waiting; nothing was posted
+
+        // The owner cannot push it through either: the rule is the same for every role.
+        Assert.Equal(DeliveryErrors.StockShort, (await StepAsync(db, s, s.Owner, taskId, DeliveryStep.Delivered, null)).Code);
+
+        // After stock arrives at Shop 2, the same delivery goes through once.
+        db.ChangeTracker.Clear();
+        row = await db.LocationStocks.SingleAsync(l => l.ProductVariantId == s.VariantId && l.LocationId == s.Shop2);
+        row.QuantityOnHand = 4m;
+        await db.SaveChangesAsync();
+        var delivered = await StepAsync(db, s, s.Shop2Staff, taskId, DeliveryStep.Delivered, "Site supervisor");
+        Assert.True(delivered.IsSuccess, delivered.Error);
+        Assert.Equal(new Dictionary<Guid, decimal> { [s.Shop1] = 7m, [s.Shop2] = 0m, [s.Shop3] = 2m }, await PlacesAsync(db, s));
+    }
+
+    [PostgreSqlC1Fact]
     public async Task Quantity_is_limited_to_what_is_left_and_a_bill_with_a_delivery_is_not_voided()
     {
         var options = Options();
