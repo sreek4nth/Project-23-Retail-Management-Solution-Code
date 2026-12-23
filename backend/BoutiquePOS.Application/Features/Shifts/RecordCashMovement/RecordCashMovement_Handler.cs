@@ -56,6 +56,11 @@ public class RecordCashMovement_Handler
             return Result<RecordCashMovement_Response>.Failure(
                 "Shift is closed; no further cash movements can be recorded.");
 
+        // W5 slice 1: a commission payout is posted only by the painter payout (with its ledger row).
+        if (request.Reason == CashMovementReason.CommissionPayout)
+            return Result<RecordCashMovement_Response>.Failure(
+                "Pay a painter from the Painters screen, not as a cash movement.");
+
         if (request.Reason == CashMovementReason.Other
             && string.IsNullOrWhiteSpace(request.ReasonDetail))
             return Result<RecordCashMovement_Response>.Failure(

@@ -7,6 +7,8 @@ import UpiQrPanel from './UpiQrPanel';
 import PaymentCapturePanel from '../billing/PaymentCapturePanel';
 import type { MyShop } from '../../types/organization';
 
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 const get = vi.fn();
 const set = vi.fn();
 const remove = vi.fn();

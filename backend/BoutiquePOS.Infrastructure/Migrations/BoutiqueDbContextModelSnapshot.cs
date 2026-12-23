@@ -1100,6 +1100,293 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.CommissionEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("BaseAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PainterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PayoutId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("RuleVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SaleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SaleReturnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PainterId");
+
+                    b.HasIndex("TenantId", "PayoutId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_commission_entries_payout")
+                        .HasFilter("\"Kind\" = 'Payout'");
+
+                    b.HasIndex("TenantId", "SaleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_commission_entries_void")
+                        .HasFilter("\"Kind\" = 'VoidAdjustment'");
+
+                    b.HasIndex("TenantId", "SaleReturnId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_commission_entries_return")
+                        .HasFilter("\"Kind\" = 'ReturnAdjustment'");
+
+                    b.HasIndex("TenantId", "PainterId", "OccurredAt");
+
+                    b.ToTable("commission_entries", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.CommissionPayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("CashMovementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PaidByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PainterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PaymentMode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashMovementId")
+                        .IsUnique()
+                        .HasFilter("\"CashMovementId\" IS NOT NULL");
+
+                    b.HasIndex("PainterId");
+
+                    b.HasIndex("TenantId", "PainterId", "PaidAt");
+
+                    b.ToTable("commission_payouts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_commission_payouts_amount_positive", "\"Amount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.CommissionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<Guid>("SetByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("commission_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_commission_rules_rate", "\"RatePercent\" >= 0 AND \"RatePercent\" <= 50");
+                        });
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.Painter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Mobile")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Mobile")
+                        .IsUnique()
+                        .HasFilter("\"Mobile\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.ToTable("painters", (string)null);
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.PainterSaleLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LegalEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("LinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LinkedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PainterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PainterId");
+
+                    b.HasIndex("SaleId");
+
+                    b.HasIndex("TenantId", "PainterId");
+
+                    b.HasIndex("TenantId", "SaleId")
+                        .IsUnique();
+
+                    b.ToTable("painter_sale_links", (string)null);
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6308,6 +6595,43 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.CommissionEntry", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Commission.Painter", null)
+                        .WithMany()
+                        .HasForeignKey("PainterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_entries_painter");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.CommissionPayout", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Commission.Painter", null)
+                        .WithMany()
+                        .HasForeignKey("PainterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_payouts_painter");
+                });
+
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Commission.PainterSaleLink", b =>
+                {
+                    b.HasOne("BoutiquePOS.Domain.Entities.Commission.Painter", null)
+                        .WithMany()
+                        .HasForeignKey("PainterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_painter_sale_links_painter");
+
+                    b.HasOne("BoutiquePOS.Domain.Entities.Billing.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_painter_sale_links_sale");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Customer.CreditLimitApproval", b =>

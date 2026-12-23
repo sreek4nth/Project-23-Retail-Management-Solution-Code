@@ -11,5 +11,6 @@ public enum CashMovementReason
     MiscWithdrawal = 2,
     SupplierPayment = 3,
     PettyExpense = 4,
-    Other = 5
+    Other = 5,
+    CommissionPayout = 6   // W5 slice 1: posted only by the painter payout (not chosen by hand)
 }

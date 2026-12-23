@@ -28,6 +28,7 @@ import LowStockPage from '../pages/inventory/LowStockPage';
 import StockByPlacePage from '../pages/stock/StockByPlacePage';
 import DeliveriesPage from '../pages/deliveries/DeliveriesPage';
 import ExceptionListPage from '../pages/exceptions/ExceptionListPage';
+import PaintersPage from '../pages/commission/PaintersPage';
 import StockTransfersPage from '../pages/stock/StockTransfersPage';
 import StockCountsPage from '../pages/stock/StockCountsPage';
 import MinimumStockPage from '../pages/stock/MinimumStockPage';
@@ -150,6 +151,7 @@ export default function AppRoutes() {
           <Route path="/stock/by-place" element={<StockByPlacePage />} />
           <Route path="/deliveries" element={<DeliveriesPage />} />
           <Route path="/exceptions" element={<ExceptionListPage />} />
+          <Route path="/painters" element={<PaintersPage />} />
           <Route path="/stock/transfers" element={<StockTransfersPage />} />
           {/* W2 slice 8c: stock count and minimum stock */}
           <Route path="/stock/counts" element={<StockCountsPage />} />
