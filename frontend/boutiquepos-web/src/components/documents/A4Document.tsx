@@ -8,7 +8,10 @@ export const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFract
 export const cell = { padding: '4px 6px', borderBottom: '1px solid #ddd', verticalAlign: 'top' as const };
 export const num = { ...cell, textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
 
-export default function A4Document({ title, children }: { title: string; children: ReactNode }) {
+// W5 slice 3: an invoice page may record the copy first (onPrint) and add its own controls (actions).
+export default function A4Document({ title, children, onPrint, actions, printDisabled = false }: {
+  title: string; children: ReactNode; onPrint?: () => void; actions?: ReactNode; printDisabled?: boolean;
+}) {
   return (
     <div className="a4-shell">
       <style>{`
@@ -26,7 +29,8 @@ export default function A4Document({ title, children }: { title: string; childre
         }
       `}</style>
       <div className="a4-actions">
-        <button type="button" className="rms-button" onClick={() => window.print()}>Print / Save as PDF</button>
+        {actions}
+        <button type="button" className="rms-button" disabled={printDisabled} onClick={() => (onPrint ? onPrint() : window.print())}>Print / Save as PDF</button>
         <button type="button" className="rms-button" onClick={() => window.close()}>Close</button>
       </div>
       <div className="a4-page" aria-label={title}>{children}</div>

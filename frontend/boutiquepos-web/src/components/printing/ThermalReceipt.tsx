@@ -10,6 +10,11 @@ import { quantityLabel } from '../../services/billing/quantityLabel';
 interface ThermalReceiptProps {
   invoice: GstInvoiceSummary;
   printType: 'Original' | 'Reprint';
+  // W5 slice 3 (W5-03): print profile and copy marks. Defaults keep the C4 receipt (80 mm, standard footer).
+  width?: '80mm' | '58mm';
+  footerText?: string;
+  copyNumber?: number;
+  testPrint?: boolean;
 }
 
 const fmt = (n: number) => '₹' + n.toFixed(2);
@@ -22,7 +27,8 @@ export const receiptTime = (postedAt?: string) =>
     : '';
 const dotline = '·'.repeat(32);
 
-export default function ThermalReceipt({ invoice, printType }: ThermalReceiptProps) {
+export default function ThermalReceipt({ invoice, printType, width = '80mm', footerText = '', copyNumber, testPrint = false }: ThermalReceiptProps) {
+  const narrow = width === '58mm';
   const isIntrastate = invoice.gstType === 'Intrastate';
   const isInterstate = invoice.gstType === 'Interstate';
 
@@ -32,7 +38,7 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
       <style>{`
         @media print {
           @page {
-            size: 80mm auto;
+            size: ${width} auto;
             margin: 4mm;
           }
           body {
@@ -43,14 +49,14 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
             display: none !important;
           }
           .thermal-receipt {
-            width: 72mm;
+            width: ${narrow ? '50mm' : '72mm'};
             font-size: 11px;
             font-family: 'Courier New', Courier, monospace;
             color: #000;
           }
         }
         .thermal-receipt {
-          width: 320px;
+          width: ${narrow ? '230px' : '320px'};
           font-family: 'Courier New', Courier, monospace;
           font-size: 12px;
           color: #111;
@@ -75,8 +81,14 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
         </div>
         <div className="center small">GSTIN: {invoice.supplierGstin}</div>
         <div className="center bold" style={{ margin: '4px 0', letterSpacing: '1px' }}>
-          {printType === 'Reprint' ? '*** REPRINT ***' : 'RECEIPT'}
+          {testPrint ? 'TEST PRINT - NOT A BILL'
+            : printType === 'Reprint' ? (copyNumber ? `*** REPRINT · COPY ${copyNumber} ***` : '*** REPRINT ***') : 'RECEIPT'}
         </div>
+        {invoice.cancelledAt && (
+          <div className="center bold" data-testid="receipt-void" style={{ margin: '4px 0', border: '2px solid #000', padding: '2px' }}>
+            VOID - CANCELLED {new Date(invoice.cancelledAt).toLocaleDateString('en-IN')}
+          </div>
+        )}
 
         <hr className="divider" />
 
@@ -171,17 +183,23 @@ export default function ThermalReceipt({ invoice, printType }: ThermalReceiptPro
         <hr className="divider" />
 
         {/* Footer */}
-        <div className="center small" style={{ marginTop: '8px' }}>
-          Thank you for shopping!
-        </div>
-        <div className="center small" style={{ color: '#555' }}>
-          Goods once sold will not be returned
-        </div>
+        {footerText.trim() ? (
+          <div className="center small" data-testid="receipt-footer" style={{ marginTop: '8px', whiteSpace: 'pre-wrap' }}>{footerText}</div>
+        ) : (
+          <>
+            <div className="center small" style={{ marginTop: '8px' }}>
+              Thank you for shopping!
+            </div>
+            <div className="center small" style={{ color: '#555' }}>
+              Goods once sold will not be returned
+            </div>
+          </>
+        )}
 
         {/* Reprint watermark */}
         {printType === 'Reprint' && (
           <div className="center bold" style={{ margin: '8px 0', fontSize: '11px', border: '1px dashed #555', padding: '4px' }}>
-            *** DUPLICATE COPY ***
+            *** DUPLICATE COPY{copyNumber ? ` ${copyNumber}` : ''} ***
           </div>
         )}
 

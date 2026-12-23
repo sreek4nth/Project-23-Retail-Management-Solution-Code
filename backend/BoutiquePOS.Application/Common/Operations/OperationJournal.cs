@@ -31,6 +31,7 @@ public static class OperationJournal
     public const string DeliveryStep = "DeliveryStep";
     public const string CommissionPayout = "CommissionPayout";   // W5 slice 1
     public const string PainterLink = "PainterLink";             // W5 slice 1
+    public const string InvoicePrint = "InvoicePrint";           // W5 slice 3
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;

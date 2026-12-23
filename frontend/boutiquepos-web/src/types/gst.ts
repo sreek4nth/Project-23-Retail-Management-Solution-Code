@@ -115,10 +115,37 @@ export interface GstInvoiceSummary {
 export type PrintType = 'Original' | 'Reprint';
 export type ReceiptFormat = 'Thermal' | 'A4';
 
+// W5 slice 3 (W5-03): the print profile of the counter / shop (defaults: thermal, 80 mm, no reason needed).
+export interface PrintProfile {
+  defaultFormat: 'thermal' | 'a4';
+  receiptWidth: '80mm' | '58mm';
+  footerText: string;
+  reprintReasonRequired: boolean;
+  shopId: string | null;
+  counterId: string | null;
+}
+
 export interface PrintInvoiceResponse {
   printLogId: string;
   printType: PrintType;
+  copyNumber?: number;
+  receiptFormat?: ReceiptFormat;
+  profile?: PrintProfile;
   invoice: GstInvoiceSummary;
+}
+
+export interface TestPrintResponse {
+  profile: PrintProfile;
+  format: ReceiptFormat;
+  printedAt: string;
+  shopLabel: string;
+  printedBy: string;
+}
+
+export interface ShareInvoiceResponse {
+  text: string;
+  phone: string;
+  invoiceNumber: string;
 }
 
 export interface PrintHistoryEntry {
@@ -128,6 +155,8 @@ export interface PrintHistoryEntry {
   printedAt: string;
   printType: PrintType;
   receiptFormat: ReceiptFormat;
+  copyNumber?: number | null;
+  reason?: string | null;
 }
 
 // ─── 7.5 Audit Log ───────────────────────────────────────────────────────────

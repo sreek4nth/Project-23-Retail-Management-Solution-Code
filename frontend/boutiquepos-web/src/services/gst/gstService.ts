@@ -13,9 +13,14 @@ import type {
   GstInvoiceSummary,
   PrintInvoiceResponse,
   PrintHistoryEntry,
+  PrintProfile,
+  ReceiptFormat,
+  ShareInvoiceResponse,
+  TestPrintResponse,
   AuditLogResponse,
   AuditLogQueryParams,
 } from '../../types/gst';
+import { pendingSlot, sendWithOperationKey } from '../operations/operationKey';
 
 // ─── 7.1 GST Configuration ────────────────────────────────────────────────────
 
@@ -88,15 +93,26 @@ export const gstInvoiceService = {
 // ─── 7.4 Printing ─────────────────────────────────────────────────────────────
 
 export const printService = {
-  printInvoice: async (saleId: string): Promise<PrintInvoiceResponse> => {
-    const { data } = await apiClient.post<PrintInvoiceResponse>(`/print/invoice/${saleId}`);
-    return data;
+  // W5 slice 3: records one numbered copy (Original, then Reprint 2, 3, ...) with an operation ID, so a lost answer
+  // is sent again with the same ID and recorded once. A lost answer becomes UncertainResult (never a success).
+  printInvoice: (saleId: string, receiptFormat: ReceiptFormat = 'Thermal', reason?: string): Promise<PrintInvoiceResponse> => {
+    const body = { receiptFormat, reason: reason?.trim() || undefined };
+    return sendWithOperationKey(pendingSlot(`invoicePrint:${saleId}`, body), async (key) =>
+      (await apiClient.post<PrintInvoiceResponse>(`/print/invoice/${saleId}`, body, { headers: { 'Idempotency-Key': key } })).data);
   },
 
-  reprintInvoice: async (saleId: string): Promise<PrintInvoiceResponse> => {
-    const { data } = await apiClient.post<PrintInvoiceResponse>(`/print/reprint/${saleId}`);
-    return data;
-  },
+  reprintInvoice: (saleId: string, reason?: string): Promise<PrintInvoiceResponse> =>
+    printService.printInvoice(saleId, 'Thermal', reason),
+
+  profile: async (shopId?: string | null): Promise<PrintProfile> =>
+    (await apiClient.get<PrintProfile>('/print/profile', { params: shopId ? { shopId } : {} })).data,
+
+  testPrint: async (format: ReceiptFormat, shopId?: string | null): Promise<TestPrintResponse> =>
+    (await apiClient.post<TestPrintResponse>('/print/test', { format, shopId: shopId ?? null })).data,
+
+  // The server builds the text and records that a share was opened; the user sends it from WhatsApp themselves.
+  share: async (saleId: string, channel: 'whatsapp' | 'copy'): Promise<ShareInvoiceResponse> =>
+    (await apiClient.post<ShareInvoiceResponse>(`/print/share/${saleId}`, { channel })).data,
 
   getHistory: async (saleId: string): Promise<PrintHistoryEntry[]> => {
     const { data } = await apiClient.get<PrintHistoryEntry[]>(`/print/history/${saleId}`);

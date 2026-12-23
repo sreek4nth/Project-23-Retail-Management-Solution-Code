@@ -18,6 +18,9 @@ public class PrintHistory_Response
     public DateTime PrintedAt          { get; set; }
     public string   PrintType          { get; set; } = string.Empty;
     public string   ReceiptFormat      { get; set; } = string.Empty;
+    // W5 slice 3: copy number (empty for prints made before W5-3) and the reason typed for a reprint.
+    public int?     CopyNumber         { get; set; }
+    public string?  Reason             { get; set; }
 }
 
 public class GetPrintHistory_Handler
@@ -25,10 +28,11 @@ public class GetPrintHistory_Handler
 {
     private readonly IAppDbContext  _db;
     private readonly ITenantContext _tenant;
+    private readonly ICurrentUserContext? _user;
 
-    public GetPrintHistory_Handler(IAppDbContext db, ITenantContext tenant)
+    public GetPrintHistory_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext? user = null)
     {
-        _db = db; _tenant = tenant;
+        _db = db; _tenant = tenant; _user = user;
     }
 
     public async Task<Result<List<PrintHistory_Response>>> Handle(
@@ -36,6 +40,12 @@ public class GetPrintHistory_Handler
         CancellationToken     cancellationToken)
     {
         var tenantId = _tenant.TenantId;
+
+        // W5 slice 3: only a user who can see the bill's shop sees its print history.
+        var shopId = await _db.Sales.Where(s => s.Id == query.SaleId && s.TenantId == tenantId).Select(s => s.ShopId).FirstOrDefaultAsync(cancellationToken);
+        if (_user is not null && !await BoutiquePOS.Application.Features.Organization.ShopScopeService.CanViewRecordAsync(
+                _db, tenantId, _user.UserId, _user.Role, shopId, cancellationToken))
+            return Result<List<PrintHistory_Response>>.Failure("Invoice not found.");
 
         // Get invoice id for this sale
         var invoiceId = await _db.Invoices
@@ -61,6 +71,8 @@ public class GetPrintHistory_Handler
                     PrintedAt         = log.PrintedAt,
                     PrintType         = log.PrintType,
                     ReceiptFormat     = log.ReceiptFormat,
+                    CopyNumber        = log.CopyNumber,
+                    Reason            = log.Reason,
                 })
             .ToListAsync(cancellationToken);
 

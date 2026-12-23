@@ -1,53 +1,85 @@
 // src/pages/receipts/ReceiptPrintPage.tsx
-// Phase 7 — Module 7.4: Dedicated print route for thermal receipts.
-// Mounted at /receipts/:saleId/print — renders with NO sidebar/topbar chrome.
-// Calls printInvoice or reprintInvoice API, then triggers window.print().
-// The ?reprint=true query param switches to reprint mode.
+// Phase 7 — Module 7.4: Dedicated print route for thermal receipts (/receipts/:saleId/print, no menu chrome).
+// W5 slice 3 (W5-03): opening the page records nothing. It shows the posted invoice and how many copies were printed.
+// "Print" records one numbered copy (the first is the Original, later ones are Reprints), then opens the print dialog.
+// The server decides Original or Reprint; a reason is asked for a reprint when the owner's setting requires it.
+// A lost answer is "not confirmed" (check status with the operation ID), never a success.
 
-import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { printService } from '../../services/gst/gstService';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { gstInvoiceService, printService } from '../../services/gst/gstService';
 import ThermalReceipt from '../../components/printing/ThermalReceipt.tsx';
-import type { PrintInvoiceResponse } from '../../types/gst';
+import { UncertainNotice } from '../../components/common/StateNotices';
+import { UncertainResult } from '../../services/operations/operationKey';
+import { getApiError } from '../../api/apiError';
+import type { GstInvoiceSummary, PrintInvoiceResponse, PrintProfile } from '../../types/gst';
+
+const DEFAULT_PROFILE: PrintProfile = { defaultFormat: 'thermal', receiptWidth: '80mm', footerText: '', reprintReasonRequired: false, shopId: null, counterId: null };
 
 export default function ReceiptPrintPage() {
   const { saleId } = useParams<{ saleId: string }>();
-  const [searchParams] = useSearchParams();
-  const isReprint = searchParams.get('reprint') === 'true';
 
+  const [invoice, setInvoice] = useState<GstInvoiceSummary | null>(null);
+  const [copies, setCopies] = useState(0);
+  const [profile, setProfile] = useState<PrintProfile>(DEFAULT_PROFILE);
+  const [reason, setReason] = useState('');
   const [result, setResult] = useState<PrintInvoiceResponse | null>(null);
   const [error, setError] = useState('');
+  const [uncertainKey, setUncertainKey] = useState('');
   const [loading, setLoading] = useState(true);
-  const hasPrinted = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!saleId) return;
-    load();
+    let live = true;
+    (async () => {
+      setLoading(true);
+      try {
+        const [inv, history, prof] = await Promise.all([
+          gstInvoiceService.getGstInvoice(saleId),
+          printService.getHistory(saleId).catch(() => []),
+          printService.profile().catch(() => DEFAULT_PROFILE),
+        ]);
+        if (!live) return;
+        setInvoice(inv);
+        setCopies(history.length);
+        setProfile(prof);
+      } catch {
+        if (live) setError('Could not load the invoice. It may not exist or you may not have access to its shop.');
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
+    return () => { live = false; };
   }, [saleId]);
 
-  const load = async () => {
-    setLoading(true);
+  // After a copy is recorded, open the print dialog once the receipt with its copy mark is on screen.
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => window.print(), 350);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  const willReprint = copies > 0;
+  const reasonMissing = willReprint && profile.reprintReasonRequired && reason.trim().length === 0;
+
+  const print = async () => {
+    if (!saleId || reasonMissing) return;
+    setBusy(true);
+    setError('');
+    setUncertainKey('');
     try {
-      const data = isReprint
-        ? await printService.reprintInvoice(saleId!)
-        : await printService.printInvoice(saleId!);
-      setResult(data);
-    } catch {
-      setError('Failed to load invoice for printing. Please close and try again.');
+      const r = await printService.printInvoice(saleId, 'Thermal', willReprint ? reason : undefined);
+      setResult(r);
+      if (r.profile) setProfile(r.profile);
+      setCopies(r.copyNumber ?? copies + 1);
+    } catch (err) {
+      if (err instanceof UncertainResult) setUncertainKey(err.operationKey);
+      else setError(getApiError(err, 'The print could not be recorded.').message);
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
-
-  // Auto-trigger print dialog once data is loaded (only once per mount)
-  useEffect(() => {
-    if (result && !hasPrinted.current) {
-      hasPrinted.current = true;
-      // Small delay so the receipt renders fully before the dialog opens
-      const timer = setTimeout(() => window.print(), 350);
-      return () => clearTimeout(timer);
-    }
-  }, [result]);
 
   if (loading) {
     return (
@@ -57,40 +89,54 @@ export default function ReceiptPrintPage() {
     );
   }
 
-  if (error) {
+  if (!invoice) {
     return (
       <div style={centerStyle}>
-        <p style={{ color: '#dc2626', fontSize: '14px' }}>{error}</p>
+        <p role="alert" style={{ color: '#dc2626', fontSize: '14px' }}>{error || 'Invoice not found.'}</p>
         <button onClick={() => window.close()} style={closeBtn}>Close</button>
       </div>
     );
   }
 
-  if (!result) return null;
+  const shownType = result ? result.printType : willReprint ? 'Reprint' : 'Original';
+  const shownCopy = result ? result.copyNumber : willReprint ? copies + 1 : 1;
 
   return (
     <div>
       {/* Screen-only controls — hidden during print via CSS */}
-      <div className="no-print" style={{
-        background: '#f9fafb',
-        borderBottom: '1px solid #e5e7eb',
-        padding: '10px 16px',
-        display: 'flex',
-        gap: '10px',
-        alignItems: 'center',
-      }}>
-        <span style={{ fontSize: '13px', color: '#374151', fontWeight: 500 }}>
-          {isReprint ? '🔄 Reprint' : '🖨️ Print'} — Invoice {result.invoice.invoiceNumber}
+      <div className="no-print" style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', padding: '10px 16px', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+        <span style={{ fontSize: '13px', color: '#374151', fontWeight: 500 }} data-testid="print-status">
+          Invoice {invoice.invoiceNumber} · {result
+            ? `copy ${result.copyNumber} recorded (${result.printType})`
+            : copies === 0 ? 'not printed yet: this will be the original' : `printed ${copies} time(s): this will be reprint copy ${copies + 1}`}
         </span>
-        <button onClick={() => window.print()} style={printBtn}>Print Now</button>
+        {!result && willReprint && (
+          <input
+            aria-label="Reason for reprint"
+            placeholder={profile.reprintReasonRequired ? 'Reason for reprint (required)' : 'Reason for reprint (optional)'}
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+            style={{ padding: '5px 8px', fontSize: '13px', minWidth: '240px' }}
+          />
+        )}
+        {!result
+          ? <button onClick={() => void print()} disabled={busy || reasonMissing} style={printBtn}>{busy ? 'Recording…' : 'Print'}</button>
+          : <button onClick={() => window.print()} style={printBtn}>Open print dialog again</button>}
         <button onClick={() => window.close()} style={closeBtn}>Close</button>
+        <span style={{ fontSize: '12px', color: '#6b7280' }}>Paper: {profile.receiptWidth}</span>
       </div>
+      {error && <p role="alert" className="no-print" style={{ color: '#dc2626', fontSize: '13px', padding: '0 16px' }}>{error}</p>}
+      {uncertainKey && <div className="no-print" style={{ padding: '0 16px' }}><UncertainNotice operationKey={uncertainKey} /></div>}
 
       {/* The receipt — this is what gets printed */}
       <div style={{ padding: '12px 0' }}>
         <ThermalReceipt
-          invoice={result.invoice}
-          printType={result.printType}
+          invoice={invoice}
+          printType={shownType}
+          copyNumber={shownType === 'Reprint' ? shownCopy : undefined}
+          width={profile.receiptWidth}
+          footerText={profile.footerText}
         />
       </div>
     </div>

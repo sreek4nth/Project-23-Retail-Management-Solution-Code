@@ -4342,6 +4342,12 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CopyNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("CounterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4358,9 +4364,15 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("PrintedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
                     b.Property<string>("ReceiptFormat")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");

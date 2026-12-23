@@ -74,8 +74,9 @@ export default function PrintHistoryPanel({ saleId }: PrintHistoryPanelProps) {
                     background: e.printType === 'Original' ? '#eef2ff' : '#fef9c3',
                     color: e.printType === 'Original' ? '#4f46e5' : '#854d0e',
                   }}>
-                    {e.printType}
+                    {e.printType}{e.copyNumber ? ` · copy ${e.copyNumber}` : ''}
                   </span>
+                  {e.reason && <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>Reason: {e.reason}</div>}
                 </td>
                 <td style={td}>{e.receiptFormat}</td>
                 <td style={td}>{e.printedByUserName}</td>
