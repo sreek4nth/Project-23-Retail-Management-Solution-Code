@@ -6,7 +6,8 @@
 import type { ScanResult } from '../../components/billing/ScannerInput';
 
 export type SearchFn = (barcode: string) => Promise<{ data: any[] }>;
-export type AddToCartFn = (item: any) => void;
+// W5.1-0b (F-69): returns false when nothing was added (for example, all the stock is already in the cart).
+export type AddToCartFn = (item: any) => boolean | void;
 
 export async function scanToCart(
   barcode: string,
@@ -31,7 +32,10 @@ export async function scanToCart(
     if (first.quantityAvailable <= 0) {
       return { ok: false, message: 'Out of stock' };
     }
-    addToCart(first);
+    // W5.1-0b (F-69): no "Added" when the cart did not change.
+    if (addToCart(first) === false) {
+      return { ok: false, message: 'Not added: all the stock is already in the bill' };
+    }
     return { ok: true };
   } catch {
     return { ok: false, message: 'Lookup failed' };

@@ -18,10 +18,22 @@ const buildFinancialSignature = (request: CompleteSaleRequest): string => {
   return stableStringify(request);
 };
 
+// W5.1-0b (F-68): one bill keeps one operation key until the next bill starts. After a bill is saved its key
+// is kept (in memory, for this page only) with the request it was used for. Sending the same request again
+// - F9 or Complete Sale pressed again while the "bill saved" window is open - reuses that key, so the server
+// returns the bill already saved instead of posting a second one. startNextBill() forgets it when the next
+// bill starts. It is not kept across a page reload, so a later identical sale is never mistaken for a repeat.
+let postedBill: { key: string; signature: string } | null = null;
+
 export const salesService = {
   completeSale: async (request: CompleteSaleRequest): Promise<{ data: CompleteSaleResponse }> => {
     const cartSignature = buildFinancialSignature(request);
     const storedKey = sessionStorage.getItem('pendingIdempotencyKey');
+
+    // W5.1-0b (F-68): the same bill sent again after it was saved goes with the same key.
+    if (!storedKey && postedBill && postedBill.signature === cartSignature) {
+      return apiClient.post('/sales', request, { headers: { 'Idempotency-Key': postedBill.key } });
+    }
 
     // C2 Correction A (final): If there is an unresolved operation key,
     // REUSE IT. Do not generate a new key even if the cart changed.
@@ -43,6 +55,7 @@ export const salesService = {
       });
       sessionStorage.removeItem('pendingIdempotencyKey');
       sessionStorage.removeItem('pendingCartSignature');
+      postedBill = { key: idempotencyKey, signature: cartSignature };
       return response;
     } catch (error: any) {
       if (error?.response?.status && error.response.status < 500) {
@@ -51,6 +64,11 @@ export const salesService = {
       }
       throw error;
     }
+  },
+
+  /** W5.1-0b (F-68): the next bill starts; a later sale gets a new operation key. */
+  startNextBill: (): void => {
+    postedBill = null;
   },
 
   getById: (saleId: string): Promise<{ data: CompleteSaleResponse }> =>
