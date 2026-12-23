@@ -146,6 +146,16 @@ public sealed class SettingRegistry : ISettingRegistry
             PatternHint: "Enter a UPI ID like shopname@bank."),
         new SettingDefinition("payments.upi_payee_name", SettingType.Text, "", UpToShop,
             "Payee name shown with the UPI ID.", MaxLength: 100),
+        // W5 slice 3 (W5-03; DEC-09 open): the print profile of a counter, shop, entity or the group. The defaults keep
+        // today's behaviour (an 80 mm thermal receipt; a reprint needs no reason). The real print samples and printer
+        // are customer decision DEC-09 and need the actual device.
+        new SettingDefinition("print.default_format", SettingType.Choice, "thermal", UpToCounter,
+            "What the Print button prints first: the thermal receipt or the A4 tax invoice.",
+            Options: new[] { "thermal", "a4" }),
+        new SettingDefinition("print.receipt_width", SettingType.Choice, "80mm", UpToCounter,
+            "Paper width of the thermal printer.", Options: new[] { "80mm", "58mm" }),
+        new SettingDefinition("print.reprint_reason_required", SettingType.Boolean, "false", UpToShop,
+            "A reason must be typed before a copy of an invoice is printed again."),
     });
 
     private static SettingDefinition RateName(int slot) =>

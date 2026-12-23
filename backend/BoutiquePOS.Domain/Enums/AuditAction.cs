@@ -105,4 +105,6 @@ public enum AuditAction
     CommissionRuleSet = 126,   // W5 slice 1: a new commission rule version (owner)
     PainterLinked = 127,       // W5 slice 1: a bill linked to a painter
     CommissionPaid = 128,      // W5 slice 1: a manual commission payout
+    PrintTested = 129,         // W5 slice 3: a test print (no invoice)
+    InvoiceShareOpened = 130,  // W5 slice 3: a user opened a share message for an invoice (not a delivery)
 }

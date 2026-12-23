@@ -10,6 +10,7 @@ import GstInvoiceView from '../../components/gst/GstInvoiceView.tsx';
 import PrintHistoryPanel from '../../components/printing/PrintHistoryPanel.tsx';
 import type { GstInvoiceSummary } from '../../types/gst';
 import VoidSaleDialog from '../../components/billing/VoidSaleDialog';
+import ShareInvoiceButtons from '../../components/printing/ShareInvoiceButtons';
 import type { SaleVoidResponse } from '../../services/billing/saleVoidService';
 
 export default function GstInvoicePage() {
@@ -161,6 +162,8 @@ export default function GstInvoicePage() {
               <strong>VOID — invoice cancelled</strong> on {new Date(invoice.cancelledAt).toLocaleString()}. This sale is excluded from sales, tax and cash totals.
             </div>
           )}
+          {/* W5 slice 3: manual share (the user sends it; nothing is sent by the system) */}
+          {saleId && <ShareInvoiceButtons saleId={saleId} />}
           {/* Print history panel */}
           {showHistory && saleId && (
             <div style={{ marginBottom: '20px' }}>

@@ -343,6 +343,10 @@ export default function Sidebar() {
         <NavLink to="/settings" style={({ isActive }) => getLinkStyle(isActive)}>
           🛠️ Settings
         </NavLink>
+        {/* W5 slice 3: test the printer with a sample marked "not a bill" (any signed-in user) */}
+        <NavLink to="/print/test" style={({ isActive }) => getLinkStyle(isActive)}>
+          🖨️ Test print
+        </NavLink>
       </nav>
 
       {/* Footer */}

@@ -75,6 +75,7 @@ import GstInvoicePage    from '../pages/gst/GstInvoicePage';
 import HsnManagementPage from '../pages/hsn/HsnManagementPage';
 import AuditLogPage      from '../pages/audit/AuditLogPage';
 import ReceiptPrintPage  from '../pages/receipts/ReceiptPrintPage';
+import TestPrintPage from '../pages/receipts/TestPrintPage';
 // W1 slice 4b — Organisation admin
 import OrganizationPage from '../pages/admin/OrganizationPage';
 import StaffAccessPage from '../pages/admin/StaffAccessPage';
@@ -124,6 +125,8 @@ export default function AppRoutes() {
       {/* Receipt print — no Layout wrapper (bare page for window.print()) */}
       <Route element={<ProtectedRoute />}>
         <Route path="/receipts/:saleId/print" element={<ReceiptPrintPage />} />
+        {/* W5 slice 3: test print (sample marked "not a bill"; no menu chrome) */}
+        <Route path="/print/test" element={<TestPrintPage />} />
         {/* W2 slice 9: A4 estimate and tax invoice for print / PDF (no menu chrome) */}
         <Route path="/estimates/:id/print" element={<EstimateDocumentPage />} />
         <Route path="/invoices/:saleId/document" element={<InvoiceDocumentPage />} />
