@@ -47,6 +47,10 @@ import { clearEstimateHandoff, openLines, peekEstimate, toCartItem } from '../..
 
 export default function POSBillingPage() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  // W5.1-0b (F-69): the cart lines as they will be after the scans already made (updated at once by each scan,
+  // and set again from the state after every render).
+  const cartRef = useRef<CartItem[]>([]);
+  useEffect(() => { cartRef.current = cartItems; }, [cartItems]);
   const [invoiceDiscountType, setInvoiceDiscountType] = useState<DiscountType | undefined>();
   const [invoiceDiscountValue, setInvoiceDiscountValue] = useState<number | undefined>();
   const [paymentSplits, setPaymentSplits] = useState<PaymentSplitEntry[]>([]);
@@ -55,6 +59,9 @@ export default function POSBillingPage() {
   const [painter, setPainter] = useState<{ id: string; name: string }>({ id: '', name: '' });
   const [painterNotice, setPainterNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [completing, setCompleting] = useState(false);
+  // W5.1-0b (F-68): set at once (not on the next render), so a second press in the same moment is stopped.
+  const sendingRef = useRef(false);
+  const invoiceRef = useRef(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   // W4 slice 7: over-limit credit needs a second owner/manager; the discount approval used on the try is kept.
   const [overLimit, setOverLimit] = useState<{ managerApprovalTokenId?: string } | null>(null);
@@ -189,11 +196,20 @@ export default function POSBillingPage() {
     }));
   };
 
-  const handleSelect = (item: SellableProductSearchResult) => {
+  const handleSelect = (item: SellableProductSearchResult): boolean => {
     if (canChooseRate && !cartItems.some((c) => c.productVariantId === item.productVariantId)) {
       void loadRates(item.productId, item.productVariantId);
     }
-    setCartItems((prev) => {
+    // W5.1-0b (F-69): tell the scanner whether the line could grow. cartRef holds the lines including scans
+    // made since the last render, so quick repeated scans are judged on the real count.
+    const before = cartRef.current.find((c) => c.productVariantId === item.productVariantId);
+    let added = true;
+    if (before) {
+      if (before.estimateLineId) added = false;
+      else if (before.unitId && before.unitFactor) added = ((before.enteredQuantity ?? 1) + 1) * before.unitFactor <= before.quantityAvailable;
+      else added = before.quantity + 1 <= before.quantityAvailable;
+    }
+    const grow = (prev: CartItem[]): CartItem[] => {
       const existing = prev.find((c) => c.productVariantId === item.productVariantId);
       if (existing) {
         return prev.map((c) => {
@@ -224,7 +240,10 @@ export default function POSBillingPage() {
           isTaxInclusive: item.isTaxInclusive,
         },
       ];
-    });
+    };
+    cartRef.current = grow(cartRef.current);
+    setCartItems(grow);
+    return added;
   };
 
   const handleUpdateQuantity = (productVariantId: string, quantity: number) => {
@@ -295,7 +314,8 @@ export default function POSBillingPage() {
     checkCreditSale(sellOnCredit, !!selectedCustomer, creditInfo, calc.grandTotal, paymentSplits);
   const reconciliationError = sellOnCredit ? creditError : getReconciliationError(calc.grandTotal, paymentSplits);
   const cartError = validateCartForCheckout(cartItems);
-  const completeBlocked = cartItems.length === 0 || !!reconciliationError || !!cartError || completing || !draftIsValid || pendingOperationBlocksSale;
+  // W5.1-0b (F-68): nothing is sent while the saved bill is still on screen (its lines stay behind the window).
+  const completeBlocked = cartItems.length === 0 || !!reconciliationError || !!cartError || completing || !draftIsValid || pendingOperationBlocksSale || !!invoice;
 
     // W1 slice 4f: the shop cannot be changed while a bill is open or its result is unknown.
   const { setBillOpen } = useShop();
@@ -360,6 +380,8 @@ export default function POSBillingPage() {
   };
 
   const resetForNextSale = () => {
+    salesService.startNextBill(); // W5.1-0b (F-68): the next bill gets its own operation key
+    invoiceRef.current = false;
     setCartItems([]);
     setPainter({ id: '', name: '' });
     setEstimateNote(null);
@@ -570,6 +592,10 @@ export default function POSBillingPage() {
 
   const handleCompleteSaleApproved = async (managerApprovalTokenId?: string, creditApprovalTokenId?: string) => {
     if (cartItems.length === 0 || reconciliationError || cartError) return;
+    // W5.1-0b (F-68): one send at a time, and none once this bill is saved (a second quick press, or F9 with
+    // the "bill saved" window open, does not start another sale). The server key is the real guard.
+    if (sendingRef.current || invoiceRef.current) return;
+    sendingRef.current = true;
     setCompleting(true);
     setCompleteError(null);
     try {
@@ -631,6 +657,7 @@ export default function POSBillingPage() {
           }));
       }
 
+      invoiceRef.current = true; // W5.1-0b (F-68): this bill is saved; nothing more is sent for it
       setInvoice({
         saleId: data.saleId,
         invoiceNumber: data.invoiceNumber,
@@ -691,6 +718,7 @@ export default function POSBillingPage() {
 
       setCompleteError(err?.response?.data?.error ?? 'Failed to complete sale. Please try again.');
     } finally {
+      sendingRef.current = false;
       setCompleting(false);
     }
   };

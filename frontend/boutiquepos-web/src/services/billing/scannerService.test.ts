@@ -23,4 +23,12 @@ describe('scanToCart exact lookup', () => {
     expect(result.ok).toBe(true);
     expect(addToCart).toHaveBeenCalledWith({ productVariantId: 'a', quantityAvailable: 5 });
   });
+
+  // W5.1-0b (F-69): no "Added" when the cart did not change (all the stock is already in the bill).
+  it('does not report success when nothing was added', async () => {
+    const search = vi.fn().mockResolvedValue({ data: [{ productVariantId: 'a', quantityAvailable: 1 }] });
+    const result = await scanToCart('8901000001001', search, () => false);
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Not added');
+  });
 });

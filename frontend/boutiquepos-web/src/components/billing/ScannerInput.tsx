@@ -16,6 +16,8 @@ export interface ScannerInputHandle {
 export interface ScanResult {
   ok: boolean;
   message?: string;
+  /** W5.1-0b: the code this result is for (shown next to a failure). */
+  code?: string;
 }
 
 interface Props {
@@ -29,7 +31,11 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [buffer, setBuffer] = useState('');
-  const [busy, setBusy] = useState(false);
+  // W5.1-0b (F-69): scans wait in a queue and are looked up one after another. The box is never locked
+  // while a lookup runs, so the next scan's characters and Enter are not lost; each Enter counts once.
+  const queueRef = useRef<string[]>([]);
+  const runningRef = useRef(false);
+  const [waiting, setWaiting] = useState(0);
   const [feedback, setFeedback] = useState<ScanResult | null>(null);
   const feedbackTimeout = useRef<number | null>(null);
 
@@ -52,31 +58,45 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
     };
   }, [feedback]);
 
-  const submit = async (barcode: string) => {
-    if (!barcode || busy) return;
-    setBusy(true);
-    setFeedback(null);
+  const runQueue = async () => {
+    if (runningRef.current) return;
+    runningRef.current = true;
     try {
-      const result = await onScan(barcode);
-      setFeedback(result);
-      if (result.ok) setBuffer('');
-    } catch {
-      setFeedback({ ok: false, message: 'Scan failed.' });
+      while (queueRef.current.length > 0) {
+        const code = queueRef.current.shift()!;
+        setWaiting(queueRef.current.length + 1);
+        let result: ScanResult;
+        try {
+          result = await onScan(code);
+        } catch {
+          result = { ok: false, message: 'Scan failed.' };
+        }
+        setFeedback({ ...result, code });
+      }
     } finally {
-      setBusy(false);
-      inputRef.current?.focus();
+      runningRef.current = false;
+      setWaiting(0);
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    await submit(buffer.trim());
+  // Each Enter takes the code typed so far, empties the box at once and queues the code (exactly once).
+  const submit = (barcode: string) => {
+    if (!barcode) return;
+    setBuffer('');
+    queueRef.current.push(barcode);
+    setWaiting(queueRef.current.length + (runningRef.current ? 1 : 0));   // waiting plus the one being looked up
+    void runQueue();
   };
 
-  const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    submit(buffer.trim());
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      await submit(buffer.trim());
+      submit(e.currentTarget.value.trim());
     }
   };
 
@@ -104,7 +124,7 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder="Scan or type a barcode, then press Enter"
-          disabled={disabled || busy}
+          disabled={disabled}
           autoComplete="off"
           spellCheck={false}
           data-testid="scanner-input"
@@ -131,7 +151,12 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
               whiteSpace: 'nowrap',
             }}
           >
-            {feedback.ok ? 'Added' : (feedback.message ?? 'Not found')}
+            {feedback.ok ? 'Added' : `${feedback.code ? feedback.code + ': ' : ''}${feedback.message ?? 'Not found'}`}
+          </span>
+        )}
+        {waiting > 0 && (
+          <span data-testid="scanner-waiting" style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', whiteSpace: 'nowrap' }}>
+            Looking up {waiting}…
           </span>
         )}
       </div>
