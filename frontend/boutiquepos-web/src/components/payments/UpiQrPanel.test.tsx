@@ -30,6 +30,11 @@ const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const base = { shopId: 's1', currentVpa: 'syntheticshop@okbank', currentName: 'Synthetic Paints A', width: 0, height: 0 };
 const button = (text: string) => Array.from(box.querySelectorAll('button')).find((b) => b.textContent === text) as HTMLButtonElement;
 const flush = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+// W5.1-0c: jsdom reads the picture file (FileReader) asynchronously, and on a slow machine that takes more than one
+// tick; wait until the expected result is there (at most 5 s) instead of assuming one tick is enough.
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 250 && !ok(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+};
 
 describe('UPI QR picture (W5 slice 0)', () => {
   it('needs a PNG/JPEG file and the UPI ID typed, sends both, and shows the saved picture', async () => {
@@ -48,7 +53,7 @@ describe('UPI QR picture (W5 slice 0)', () => {
     expect(button('Save picture').disabled).toBe(true);           // the UPI ID is not typed yet
     await act(async () => { setValue(box.querySelector('input[aria-label="UPI ID on the picture"]') as HTMLInputElement, ' syntheticshop@okbank '); });
     await act(async () => { button('Save picture').click(); });
-    await flush();
+    await until(() => !!box.querySelector('img'));
     expect(set).toHaveBeenCalledWith('s1', 'iVBORw==', 'syntheticshop@okbank');
     expect(box.querySelector('img')?.getAttribute('alt')).toBe('UPI QR for syntheticshop@okbank');
   });
@@ -62,7 +67,7 @@ describe('UPI QR picture (W5 slice 0)', () => {
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     await act(async () => { setValue(box.querySelector('input[aria-label="UPI ID on the picture"]') as HTMLInputElement, 'syntheticshop@okbank'); });
     await act(async () => { button('Save picture').click(); });
-    await flush();
+    await until(() => !!box.querySelector('[role="alert"]'));
     expect(set).not.toHaveBeenCalled();
     expect(box.querySelector('[role="alert"]')?.textContent).toBe('Choose a PNG or JPEG picture.');
   });

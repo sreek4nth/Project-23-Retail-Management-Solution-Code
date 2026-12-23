@@ -177,10 +177,12 @@ public static class DayBookBuilder
         var liveSales = daySales.Where(s => s.VoidedAt == null).ToList();
         decimal SalesBy(params PaymentMode[] modes) => liveSales.Where(s => modes.Contains(s.PaymentMode)).Sum(s => s.Amount);
 
-        // --- Credit sales: what customers owe from this shop's sales today (sale debit less voids) ---
+        // --- Credit sales: what customers owe from this shop's sales today (sale debit less voids, and less
+        //     dues lowered by returns of unpaid goods - W5.1-0c, F-47) ---
         var credit = await db.CustomerLedgers.AsNoTracking()
             .Where(l => l.TenantId == tenantId && l.ShopId == shopId
-                     && (l.ReferenceType == "Sale" || l.ReferenceType == "SaleVoid")
+                     && (l.ReferenceType == "Sale" || l.ReferenceType == "SaleVoid"
+                         || l.ReferenceType == BoutiquePOS.Application.Features.Returns.Common.CreditReturnRule.LedgerReferenceType)
                      && l.PostedAt >= winFrom && l.PostedAt <= winTo)
             .Select(l => new { l.PostedAt, l.AmountDelta }).ToListAsync(ct);
         var creditSales = credit.Where(l => OnDay(l.PostedAt)).Sum(l => l.AmountDelta);

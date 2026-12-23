@@ -106,6 +106,8 @@ public class ProcessExchange_Response
     /// <summary>Leftover refunded back to the customer, when R &gt; G. Zero otherwise.</summary>
     public decimal AmountRefundedToCustomer { get; set; }
     public PaymentMode? LeftoverRefundMode { get; set; }
+    /// <summary>W5.1-0c (F-47): the part of the returned goods' value that lowered the customer's dues on the bill.</summary>
+    public decimal DuesLowered { get; set; }
 
     /// <summary>True when this response was replayed from a stored idempotency-key result, not freshly posted.</summary>
     public bool IsReplay { get; set; }
@@ -343,9 +345,17 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
         //    ADR 002 addendum), so there is no whole-unit shortfall: creditBudget
         //    is always fully achievable. customerOwes and leftoverOwed are exact
         //    and mutually exclusive - exactly one of them can be positive.
-        var creditBudget = Math.Min(returnValue, replacementGrandTotal);
-        var customerOwes = Math.Max(0m, replacementGrandTotal - creditBudget); // > 0 only when G > R
-        var leftoverOwed = Math.Max(0m, returnValue - creditBudget);          // > 0 only when R > G
+        //
+        //    W5.1-0c (F-47): goods from a bill the customer still owes on first lower those dues; only the
+        //    money really received for them (M = R - dues lowered) can pay for the replacement or be paid
+        //    back. The bill's due rows are locked here (and again, in the same transaction, when the return
+        //    is posted), so the amount cannot change in between.
+        var owedOnBill = await CreditReturnRule.OutstandingAsync(_context, tenantId, request.OriginalSaleId, lockRows: true, cancellationToken);
+        var duesLowered = Math.Min(returnValue, owedOnBill.Amount);
+        var moneyValue = returnValue - duesLowered; // M
+        var creditBudget = Math.Min(moneyValue, replacementGrandTotal);
+        var customerOwes = Math.Max(0m, replacementGrandTotal - creditBudget); // > 0 only when G > M
+        var leftoverOwed = Math.Max(0m, moneyValue - creditBudget);          // > 0 only when M > G
 
         // 8. Validate the extra tenders (5.3) / leftover refund mode (5.2)
         //    against whichever single branch applies - customerOwes and
@@ -361,6 +371,7 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
             if (extraTenders.Count == 0)
                 return Result<ProcessExchange_Response>.Failure(
                     $"The replacement is worth {customerOwes:F2} more than the exchange credit covers. " +
+                    (duesLowered > 0m ? $"{duesLowered:F2} of the returned goods lowered the dues still owed on the bill. " : "") +
                     "At least one payment is required for the difference.");
 
             var reconError = PaymentValidator.GetReconciliationError(customerOwes, extraTenders);
@@ -679,6 +690,7 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
             ExchangeCreditApplied    = actualCreditApplied,
             AmountCustomerPaid       = extraTenders.Sum(t => t.Amount),
             AmountRefundedToCustomer = actualLeftoverRefunded,
+            DuesLowered              = duesLowered,
             LeftoverRefundMode       = leftoverOwed > 0m ? request.LeftoverRefundMode : null
         };
 

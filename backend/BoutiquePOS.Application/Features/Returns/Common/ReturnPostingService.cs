@@ -1,6 +1,7 @@
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Features.Returns.ProcessReturn;
 using BoutiquePOS.Domain.Entities.Billing;
+using BoutiquePOS.Domain.Entities.Customer;
 using BoutiquePOS.Domain.Entities.Inventory;
 using BoutiquePOS.Domain.Entities.Returns;
 using BoutiquePOS.Domain.Enums;
@@ -47,7 +48,11 @@ public static class ReturnPostingService
         List<SaleReturnItem> SaleReturnItems,
         List<RefundReservation> RefundReservations,
         List<ProcessReturn_ItemResponse> ItemResponses,
-        decimal TotalRefundable);
+        decimal TotalRefundable,
+        // W5.1-0c (F-47): how much of the return value lowered the customer's dues on this bill, and the
+        // money that can still be paid back (TotalRefundable - DuesLowered).
+        decimal DuesLowered = 0m,
+        decimal MoneyRefundable = 0m);
 
     public static async Task<Result<Output>> PostAsync(
         IAppDbContext context,
@@ -59,6 +64,13 @@ public static class ReturnPostingService
         var quote = input.Quote;
         var totalRefundable = quote.TotalRefundable;
         var approvalToken = input.ApprovalToken;
+
+        // W5.1-0c (F-47): a return on a bill the customer has not fully paid lowers the dues first; only the
+        // rest is money to pay back. The bill's due rows are locked so a collection or another return of the
+        // same bill waits for this one.
+        var owed = await CreditReturnRule.OutstandingAsync(context, tenantId, input.OriginalSaleId, lockRows: true, cancellationToken);
+        var duesLowered = Math.Min(totalRefundable, owed.Amount);
+        var leftToLower = duesLowered;
 
         // 5. Create SaleReturn header
         var saleReturn = new SaleReturn
@@ -156,14 +168,18 @@ public static class ReturnPostingService
             // A zero-value line (e.g. fully discounted) has no money to refund: no
             // reservation is created, because a RefundTransaction must be > 0 and the
             // reservation could never settle.
-            if (lineTotal > 0m)
+            // W5.1-0c (F-47): the part of this line that lowered the customer's dues is not money to pay back.
+            var lineLowered = Math.Min(leftToLower, lineTotal);
+            leftToLower -= lineLowered;
+            var lineMoney = lineTotal - lineLowered;
+            if (lineMoney > 0m)
             {
                 var reservation = new RefundReservation
                 {
                     TenantId         = tenantId,
                     SaleReturnItemId = returnItem.Id,
                     ReservedQuantity = returnQuantity,
-                    ReservedAmount   = lineTotal,
+                    ReservedAmount   = lineMoney,
                     State            = RefundReservationState.Pending,
                     ReservedAt       = DateTime.UtcNow,
                 };
@@ -354,11 +370,36 @@ public static class ReturnPostingService
             });
         }
 
-        // 9b. Nothing to refund at all: the return is complete on creation.
-        if (totalRefundable == 0m)
+        // 9a. W5.1-0c (F-47): the dues lowered by this return, as a new row in the books of the bill's due.
+        if (duesLowered > 0m && owed.CustomerId is Guid customerId)
+        {
+            var balance = await context.CustomerLedgers
+                .Where(l => l.TenantId == tenantId && l.CustomerId == customerId && l.State == CustomerLedgerState.Posted)
+                .SumAsync(l => (decimal?)l.AmountDelta, cancellationToken) ?? 0m;
+            context.CustomerLedgers.Add(new CustomerLedger
+            {
+                TenantId        = tenantId,
+                CustomerId      = customerId,
+                ShopId          = owed.ShopId,
+                LegalEntityId   = owed.LegalEntityId,
+                AmountDelta     = -duesLowered,
+                BalanceAfter    = balance - duesLowered,
+                State           = CustomerLedgerState.Posted,
+                ReferenceType   = CreditReturnRule.LedgerReferenceType,
+                ReferenceId     = saleReturn.Id,
+                PostedAt        = DateTime.UtcNow,
+                CreatedByUserId = userId,
+                Notes           = $"Return on unpaid bill {input.OriginalInvoiceNumber}: dues lowered by {duesLowered:0.00}",
+                CreatedAt       = DateTime.UtcNow,
+            });
+        }
+        var moneyRefundable = totalRefundable - duesLowered;
+
+        // 9b. Nothing to refund at all (or all of it lowered the dues): the return is complete on creation.
+        if (moneyRefundable == 0m)
             saleReturn.Status = ReturnStatus.Completed;
 
         return Result<Output>.Success(
-            new Output(saleReturn, saleReturnItems, refundReservations, returnItemResponses, totalRefundable));
+            new Output(saleReturn, saleReturnItems, refundReservations, returnItemResponses, totalRefundable, duesLowered, moneyRefundable));
     }
 }

@@ -89,6 +89,10 @@ public class ProcessReturn_Response
     public DateTime ReturnDate { get; set; }
     public ReturnStatus Status { get; set; }
     public decimal TotalRefundableAmount { get; set; }
+    /// <summary>W5.1-0c (F-47): the part of the return value that lowered the customer's dues on the bill.</summary>
+    public decimal DuesLowered { get; set; }
+    /// <summary>W5.1-0c (F-47): the money that can be paid back (return value less dues lowered).</summary>
+    public decimal MoneyRefundable { get; set; }
     public string ReturnReason { get; set; } = string.Empty;
     public List<ProcessReturn_ItemResponse> Items { get; set; } = new();
 
@@ -354,6 +358,8 @@ public class ProcessReturn_Handler : IRequestHandler<ProcessReturn_Command, Resu
             ReturnDate            = saleReturn.ReturnDate,
             Status                = saleReturn.Status,
             TotalRefundableAmount = totalRefundable,
+            DuesLowered           = postResult.Data!.DuesLowered,
+            MoneyRefundable       = postResult.Data!.MoneyRefundable,
             ReturnReason          = saleReturn.ReturnReason,
             Items                 = returnItemResponses
         };

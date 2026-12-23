@@ -129,7 +129,10 @@ export default function ProcessExchangePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saleData, JSON.stringify(selected)]);
 
-  const returnValue = quote?.totalRefundable ?? 0;
+  // W5.1-0c (F-47): goods from a bill still owed on first lower those dues; only the money really received
+  // for them can pay for the replacement or be paid back.
+  const duesLowered = quote?.duesLowered ?? 0;
+  const returnValue = quote ? (quote.moneyRefundable ?? quote.totalRefundable) : 0;
 
   const { replacementEstimate, difference } = computeExchangeTotals(replacement, replacementQty, returnValue);
 
@@ -284,8 +287,14 @@ export default function ProcessExchangePage() {
                     <span style={{ color: 'var(--rs-neutral-600)' }}>
                       Items being returned {quoteLoading && '(pricing…)'}
                     </span>
-                    <span style={{ fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{formatMoney(returnValue)}</span>
+                    <span style={{ fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{formatMoney(quote?.totalRefundable ?? 0)}</span>
                   </div>
+                  {duesLowered > 0 && (
+                    <div data-testid="exchange-dues-lowered" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                      <span style={{ color: 'var(--rs-neutral-600)' }}>Lowers the dues still owed on this bill (not money back)</span>
+                      <span style={{ fontWeight: 500, color: 'var(--rs-neutral-900)' }}>−{formatMoney(duesLowered)}</span>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '8px' }}>
                     <span style={{ color: 'var(--rs-neutral-600)' }}>Replacement item ({replacementQty}×, incl. GST)</span>
                     <span style={{ fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{formatMoney(replacementEstimate)}</span>

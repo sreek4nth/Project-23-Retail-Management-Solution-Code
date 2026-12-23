@@ -60,6 +60,9 @@ public class GetOpenDues_Handler : IRequestHandler<GetOpenDues_Query, Result<Lis
                 .Where(a => a.TenantId == tenantId && a.ReversedAt == null && ids.Contains(a.CustomerLedgerId))
                 .Select(a => new { a.CustomerLedgerId, a.AppliedAmount }).ToListAsync(ct))
             .GroupBy(a => a.CustomerLedgerId).ToDictionary(g => g.Key, g => g.Sum(x => x.AppliedAmount));
+        // W5.1-0c (F-47): dues lowered by returns of goods from a bill are not open.
+        await BoutiquePOS.Application.Features.Returns.Common.CreditReturnRule.AddLoweredToAppliedAsync(
+            _db, tenantId, charges.Select(c => (c.Id, c.ReferenceType, c.ReferenceId, c.AmountDelta)), applied, ct);
         var saleIds = charges.Where(c => c.ReferenceType == "Sale" && c.ReferenceId != null).Select(c => c.ReferenceId!.Value).ToList();
         var invoices = await _db.Invoices.AsNoTracking().Where(i => i.TenantId == tenantId && saleIds.Contains(i.SaleId))
             .ToDictionaryAsync(i => i.SaleId, i => i.InvoiceNumber, ct);

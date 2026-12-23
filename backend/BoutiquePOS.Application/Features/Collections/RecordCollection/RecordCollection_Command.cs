@@ -213,6 +213,9 @@ public class RecordCollection_Handler
                 .Select(g => new { LedgerId = g.Key, Applied = g.Sum(x => x.AppliedAmount) })
                 .ToListAsync(cancellationToken);
             var appliedByLedger = allocationSums.ToDictionary(x => x.LedgerId, x => x.Applied);
+            // W5.1-0c (F-47): dues already lowered by returns of goods from a bill are not open either.
+            await BoutiquePOS.Application.Features.Returns.Common.CreditReturnRule.AddLoweredToAppliedAsync(
+                _db, tenantId, debits.Select(d => (d.Id, d.ReferenceType, d.ReferenceId, d.AmountDelta)), appliedByLedger, cancellationToken);
 
             var now = DateTime.UtcNow;
             var collection = new CustomerCollection

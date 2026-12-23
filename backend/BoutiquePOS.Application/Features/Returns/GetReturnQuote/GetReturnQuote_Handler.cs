@@ -40,6 +40,10 @@ public class GetReturnQuote_Response
     public decimal TotalTaxable { get; set; }
     public decimal TotalGst { get; set; }
     public decimal TotalRefundable { get; set; }
+    /// <summary>W5.1-0c (F-47): the part that will lower what the customer still owes on this bill.</summary>
+    public decimal DuesLowered { get; set; }
+    /// <summary>W5.1-0c (F-47): the money that can be paid back or used as exchange credit.</summary>
+    public decimal MoneyRefundable { get; set; }
     public decimal CashierReturnApprovalLimit { get; set; }
     /// <summary>True when the CURRENT user is a cashier and the total exceeds the limit.</summary>
     public bool ApprovalRequired { get; set; }
@@ -98,6 +102,10 @@ public class GetReturnQuote_Handler : IRequestHandler<GetReturnQuote_Query, Resu
             .FirstOrDefaultAsync(c => c.TenantId == tenantId, cancellationToken)
             ?? new ShopConfiguration();
 
+        // W5.1-0c (F-47): on a bill the customer still owes on, the return lowers the dues first.
+        var owed = await CreditReturnRule.OutstandingAsync(_context, tenantId, sale.Id, lockRows: false, cancellationToken);
+        var duesLowered = Math.Min(quote.TotalRefundable, owed.Amount);
+
         return Result<GetReturnQuote_Response>.Success(new GetReturnQuote_Response
         {
             OriginalSaleId  = sale.Id,
@@ -116,6 +124,8 @@ public class GetReturnQuote_Handler : IRequestHandler<GetReturnQuote_Query, Resu
             TotalTaxable               = quote.TotalTaxable,
             TotalGst                   = quote.TotalGst,
             TotalRefundable            = quote.TotalRefundable,
+            DuesLowered                = duesLowered,
+            MoneyRefundable            = quote.TotalRefundable - duesLowered,
             CashierReturnApprovalLimit = config.CashierReturnApprovalLimit,
             ApprovalRequired           = RoleNames.IsCashierOnly(_user.Role)
                                          && quote.TotalRefundable > config.CashierReturnApprovalLimit,
