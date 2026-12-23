@@ -38,6 +38,8 @@ import type {
 import type { Customer } from '../../types/customer';
 
 import ScannerInput from '../../components/billing/ScannerInput';
+import PendingSaleNotice, { type PendingSaleKind } from '../../components/billing/PendingSaleNotice';
+import { checkPendingSale, pendingSaleText, UNCERTAIN_SALE_TEXT } from '../../services/billing/pendingSale';
 import type { ScannerInputHandle, ScanResult } from '../../components/billing/ScannerInput';
 import type { ProductSearchPanelHandle } from '../../components/billing/ProductSearchPanel';
 import { useKeyboardShortcuts, type ShortcutMap } from '../../hooks/useKeyboardShortcuts';
@@ -93,6 +95,10 @@ export default function POSBillingPage() {
   // C2 (Item 2): pending checkout resolution state.
   const [pendingOperationMessage, setPendingOperationMessage] = useState<string | null>(null);
   const [pendingOperationBlocksSale, setPendingOperationBlocksSale] = useState(false);
+  // W5.1-0d (F-73): what is known about the bill whose answer was lost, and its operation ID.
+  const [pendingKind, setPendingKind] = useState<PendingSaleKind>('uncertain');
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [pendingChecking, setPendingChecking] = useState(false);
   const [availableDrafts, setAvailableDrafts] = useState<any[]>([]);
 
   // C3 DEC-05: refs for F2 (search focus) and F4 (scanner focus).
@@ -338,35 +344,42 @@ export default function POSBillingPage() {
     return () => { cancelled = true; };
   }, [selectedCustomer?.id, canSellOnCredit]);
 
+  // W5.1-0d (F-73): ask the server what became of the bill whose answer was lost, by its operation ID, and
+  // allow only what is safe: a saved bill is shown by number and never sent again; a bill the server has no
+  // record of may be sent again with the SAME ID (the server saves one bill per ID); anything else stays blocked.
+  const checkPendingOperation = async () => {
+    const key = salesService.getPendingOperationKey();
+    if (!key) { setPendingOperationMessage(null); setPendingOperationBlocksSale(false); setPendingKey(null); return; }
+    setPendingKey(key);
+    setPendingChecking(true);
+    const state = await checkPendingSale(key);
+    setPendingChecking(false);
+    setPendingKind(state.kind);
+    setPendingOperationMessage(pendingSaleText(state));
+    if (state.kind === 'saved') {
+      salesService.clearPendingOperation(); // the bill is saved: this ID is done
+      invoiceRef.current = true;            // nothing more is sent for it; "Start next bill" resets
+      setPendingOperationBlocksSale(true);
+    } else if (state.kind === 'not_saved') {
+      setPendingOperationBlocksSale(false); // Complete Sale resends with the same ID (kept in sessionStorage)
+    } else {
+      setPendingOperationBlocksSale(true);
+    }
+  };
+
   // C2 (Item 2): on mount, check for a pending checkout from a previous session.
   useEffect(() => {
-    const pendingKey = salesService.getPendingOperationKey();
-    if (!pendingKey) return;
-    (async () => {
-      try {
-        const res = await apiClient.get(`/sales/by-idempotency-key/${pendingKey}`);
-        const inv = res.data?.invoiceNumber ?? res.data?.InvoiceNumber;
-        setPendingOperationMessage(
-          inv ? `Previous sale completed: Invoice ${inv}. Click Dismiss to continue.`
-              : 'Previous sale completed. Click Dismiss to continue.'
-        );
-        setPendingOperationBlocksSale(true);
-      } catch (err: any) {
-        const code = err?.response?.data?.code;
-        if (code === 'operation_key_pending') {
-          setPendingOperationMessage('Previous checkout is in an unknown state. Contact support before retrying.');
-          setPendingOperationBlocksSale(true);
-        } else if (err?.response?.status === 404) {
-          setPendingOperationMessage('Previous checkout status unknown. Do not retry without manager confirmation.');
-          setPendingOperationBlocksSale(true);
-        } else {
-          setPendingOperationMessage('Could not verify previous checkout status. Contact support before retrying.');
-          setPendingOperationBlocksSale(true);
-        }
-      }
-    })();
+    if (!salesService.getPendingOperationKey()) return;
+    void checkPendingOperation();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const startNextAfterSavedPending = () => {
+    setPendingOperationMessage(null);
+    setPendingOperationBlocksSale(false);
+    setPendingKey(null);
+    resetForNextSale();
+  };
 
   const dismissPendingOperation = () => {
     const typed = window.prompt(
@@ -377,6 +390,7 @@ export default function POSBillingPage() {
     salesService.clearPendingOperation();
     setPendingOperationMessage(null);
     setPendingOperationBlocksSale(false);
+    setPendingKey(null);
   };
 
   const resetForNextSale = () => {
@@ -658,6 +672,8 @@ export default function POSBillingPage() {
       }
 
       invoiceRef.current = true; // W5.1-0b (F-68): this bill is saved; nothing more is sent for it
+      setPendingOperationMessage(null); // W5.1-0d: a bill re-sent after "not saved" is now saved
+      setPendingKey(null);
       setInvoice({
         saleId: data.saleId,
         invoiceNumber: data.invoiceNumber,
@@ -710,9 +726,9 @@ export default function POSBillingPage() {
       }
 
       if (!isCertainFailure) {
-        setPendingOperationMessage(
-          'Checkout outcome is uncertain. Do not retry. Verify in Sales history, then type RESOLVED to clear.'
-        );
+        setPendingOperationMessage(UNCERTAIN_SALE_TEXT);
+        setPendingKind('uncertain');
+        setPendingKey(salesService.getPendingOperationKey());
         setPendingOperationBlocksSale(true);
       }
 
@@ -744,12 +760,15 @@ export default function POSBillingPage() {
         </div>
       )}
       {pendingOperationMessage && (
-        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-danger)', background: '#fff5f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '13px', color: 'var(--rs-danger)', fontWeight: 600 }}>{pendingOperationMessage}</span>
-          <button onClick={dismissPendingOperation} style={{ padding: '6px 14px', borderRadius: 'var(--rs-radius)', border: 'none', background: 'var(--rs-danger)', color: 'var(--rs-white)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-            Dismiss
-          </button>
-        </div>
+        <PendingSaleNotice
+          message={pendingOperationMessage}
+          operationKey={pendingKey}
+          kind={pendingKind}
+          checking={pendingChecking}
+          onCheck={() => { void checkPendingOperation(); }}
+          onStartNext={startNextAfterSavedPending}
+          onDismiss={dismissPendingOperation}
+        />
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ color: 'var(--rs-neutral-900)' }}>POS Billing</h2>
