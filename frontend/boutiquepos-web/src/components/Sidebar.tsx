@@ -297,6 +297,12 @@ export default function Sidebar() {
             🎨 Painters
           </NavLink>
         )}
+        {/* W5 slice 2: business reports by shop / entity / group (owner/manager, as the API) */}
+        {isOwnerOrManager && (
+          <NavLink to="/business-reports" style={({ isActive }) => getLinkStyle(isActive)}>
+            📊 Business Reports
+          </NavLink>
+        )}
 
         {isOwnerOrManager && (
           <>
