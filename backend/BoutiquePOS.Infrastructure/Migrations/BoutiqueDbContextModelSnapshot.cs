@@ -6659,6 +6659,9 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("integer");
 
+                    b.Property<int>("SessionVersion")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 

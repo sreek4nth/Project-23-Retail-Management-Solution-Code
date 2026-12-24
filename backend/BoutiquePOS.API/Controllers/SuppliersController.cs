@@ -21,7 +21,10 @@ public class SuppliersController : ControllerBase
     public SuppliersController(IMediator mediator) => _mediator = mediator;
 
     // ── GET /api/suppliers ────────────────────────────────────────────────────
+    // W6-0a (GAP-W6-001, cross-track F-79): supplier details (phone, GSTIN, terms) are for owner / manager, as the
+    // supplier screens are; a cashier is refused on the server.
     [HttpGet]
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? name,
         [FromQuery] string? phone,
@@ -46,6 +49,7 @@ public class SuppliersController : ControllerBase
 
     // ── GET /api/suppliers/{id} ───────────────────────────────────────────────
     [HttpGet("{id:guid}")]
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new Supplier_GetById_Query { SupplierId = id }, cancellationToken);
@@ -92,6 +96,7 @@ public class SuppliersController : ControllerBase
 
     // ── GET /api/suppliers/{id}/purchase-history ──────────────────────────────
     [HttpGet("{id:guid}/purchase-history")]
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]   // W6-0a (GAP-W6-001)
     public async Task<IActionResult> GetPurchaseHistory(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(

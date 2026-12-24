@@ -10,4 +10,5 @@ public class AddStockEntry_Response
     public DateOnly EntryDate { get; set; }
     public int UpdatedQuantityOnHand { get; set; }
     public DateTime CreatedAt { get; set; }
+    public bool IsReplay { get; set; }   // W6-0a: true when a retry returned the first entry
 }

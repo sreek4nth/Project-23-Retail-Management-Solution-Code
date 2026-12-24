@@ -74,7 +74,7 @@ public class W1_LineUnits_Tests
         new AddStockEntry_Handler(w.Db, w.Tenant, new TestUser { TenantId = w.TenantId }, new NoAudit()).Handle(new AddStockEntry_Command
         {
             ProductVariantId = variantId, Quantity = quantity, CostPrice = 8.5m, UnitId = unitId, EnteredQuantity = entered,
-            EntryDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            EntryDate = DateOnly.FromDateTime(DateTime.UtcNow), OperationKey = Guid.NewGuid().ToString(),   // W6-0a
         }, default);
 
     [PostgreSqlC1Fact]

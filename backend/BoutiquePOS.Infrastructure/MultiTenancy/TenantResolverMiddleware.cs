@@ -82,6 +82,17 @@ public class TenantResolverMiddleware
                 }
             }
 
+            // W6-0a (GAP-W6-002, cross-track F-48): a token works only while its user is still active, still has the
+            // role in the token and the token is not older than the user's session version. Switching a user off,
+            // giving another role or a new password raises the version (database trigger), so older tokens - also
+            // after the user is switched on again - are refused at the next request. One indexed read per request.
+            if (!await SessionIsCurrentAsync(context, dbContext, tenant.Id))
+            {
+                await WriteProblemAsync(context, StatusCodes.Status401Unauthorized,
+                    "Your session has ended. Please sign in again.");
+                return;
+            }
+
             await _next(context);
             return;
         }
@@ -94,6 +105,28 @@ public class TenantResolverMiddleware
 
         await WriteProblemAsync(context, StatusCodes.Status401Unauthorized,
             "Authentication required.");
+    }
+
+    private static async Task<bool> SessionIsCurrentAsync(HttpContext context, BoutiqueDbContext dbContext, Guid tenantId)
+    {
+        if (!Guid.TryParse(context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+            return false;
+        var tokenRole = context.User.FindFirst(ClaimTypes.Role)?.Value;
+        // A token issued before W6-0a has no version: it counts as version 0.
+        var versionText = context.User.FindFirst(JwtService.SessionVersionClaim)?.Value;
+        var tokenVersion = 0;
+        if (versionText is not null && !int.TryParse(versionText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out tokenVersion))
+            return false;
+
+        var user = await dbContext.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.Id == userId && u.TenantId == tenantId)
+            .Select(u => new { u.IsActive, u.Role, u.SessionVersion })
+            .FirstOrDefaultAsync(context.RequestAborted);
+        return user is not null
+               && user.IsActive
+               && string.Equals(user.Role.ToString(), tokenRole, StringComparison.Ordinal)
+               && user.SessionVersion == tokenVersion;
     }
 
     private static bool IsAnonymousAllowed(PathString path)

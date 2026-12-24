@@ -97,6 +97,7 @@ public class CreditLimitsController : ControllerBase
     // POST /api/credit-limits/sweep-expired
     // Admin-triggerable sweep. Phase E will schedule this; tests call it directly.
     [HttpPost("sweep-expired")]
+    [Authorize(Policy = PolicyNames.OwnerOrManager)]   // W6-0a: an admin action, as its comment says (was any signed-in user)
     public async Task<IActionResult> SweepExpired(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new SweepExpiredCreditLimitRequests_Command(), ct);

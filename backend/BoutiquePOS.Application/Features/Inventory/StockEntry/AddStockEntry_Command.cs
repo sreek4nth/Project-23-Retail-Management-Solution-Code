@@ -26,4 +26,10 @@ public class AddStockEntry_Command : IRequest<Result<AddStockEntry_Response>>
     /// </summary>
     public Guid? UnitId { get; set; }
     public decimal? EnteredQuantity { get; set; }
+
+    /// <summary>
+    /// W6-0a (GAP-W6-003, cross-track F-01 class): from the Idempotency-Key header; required. A retry with the same
+    /// key and the same request returns the first entry and adds no stock; the same key with another request is refused.
+    /// </summary>
+    public string? OperationKey { get; set; }
 }

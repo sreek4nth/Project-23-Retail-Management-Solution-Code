@@ -24,6 +24,7 @@ export interface AddStockEntryResponse {
   entryDate: string;
   updatedQuantityOnHand: number;
   createdAt: string;
+  isReplay?: boolean;   // W6-0a: the server returned the first entry for a repeated request
 }
 
 export type StockEntryResponse = AddStockEntryResponse;
