@@ -153,7 +153,8 @@ public sealed class SettingRegistry : ISettingRegistry
             "What the Print button prints first: the thermal receipt or the A4 tax invoice.",
             Options: new[] { "thermal", "a4" }),
         new SettingDefinition("print.receipt_width", SettingType.Choice, "80mm", UpToCounter,
-            "Paper width of the thermal printer.", Options: new[] { "80mm", "58mm" }),
+            "Paper width of the receipt printer. text-40 / text-80: plain text of 40 or 80 characters a line, for a dot-matrix printer (W5.1-2a; the default keeps today's 80 mm receipt).",
+            Options: new[] { "80mm", "58mm", "text-40", "text-80" }),
         new SettingDefinition("print.reprint_reason_required", SettingType.Boolean, "false", UpToShop,
             "A reason must be typed before a copy of an invoice is printed again."),
         // W5 slice 4 (W5-04; ADM-17): the largest catalog import in one job. The default keeps today's limit (5000 rows).

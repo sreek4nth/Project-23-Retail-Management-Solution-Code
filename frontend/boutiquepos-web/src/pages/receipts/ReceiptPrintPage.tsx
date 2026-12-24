@@ -12,6 +12,8 @@ import ThermalReceipt from '../../components/printing/ThermalReceipt.tsx';
 import { UncertainNotice } from '../../components/common/StateNotices';
 import { UncertainResult } from '../../services/operations/operationKey';
 import { getApiError } from '../../api/apiError';
+import TextReceipt from '../../components/printing/TextReceipt';
+import { textColumns } from '../../services/printing/textReceipt';
 import type { GstInvoiceSummary, PrintInvoiceResponse, PrintProfile } from '../../types/gst';
 
 const DEFAULT_PROFILE: PrintProfile = { defaultFormat: 'thermal', receiptWidth: '80mm', footerText: '', reprintReasonRequired: false, shopId: null, counterId: null };
@@ -131,13 +133,24 @@ export default function ReceiptPrintPage() {
 
       {/* The receipt — this is what gets printed */}
       <div style={{ padding: '12px 0' }}>
-        <ThermalReceipt
-          invoice={invoice}
-          printType={shownType}
-          copyNumber={shownType === 'Reprint' ? shownCopy : undefined}
-          width={profile.receiptWidth}
-          footerText={profile.footerText}
-        />
+        {textColumns(profile.receiptWidth) ? (
+          // W5.1-2a: dot-matrix text layout chosen in the print profile
+          <TextReceipt
+            invoice={invoice}
+            columns={textColumns(profile.receiptWidth)!}
+            printType={shownType}
+            copyNumber={shownType === 'Reprint' ? shownCopy : undefined}
+            footerText={profile.footerText}
+          />
+        ) : (
+          <ThermalReceipt
+            invoice={invoice}
+            printType={shownType}
+            copyNumber={shownType === 'Reprint' ? shownCopy : undefined}
+            width={profile.receiptWidth === '58mm' ? '58mm' : '80mm'}
+            footerText={profile.footerText}
+          />
+        )}
       </div>
     </div>
   );

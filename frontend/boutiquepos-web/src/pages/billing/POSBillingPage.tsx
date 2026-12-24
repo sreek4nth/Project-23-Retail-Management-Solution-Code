@@ -48,6 +48,8 @@ import CounterDialog from '../../components/counter/CounterDialog';
 import { loadCounterKeys, useCounterKeys, type CounterKeyMap } from '../../services/billing/counterKeys';
 import { tenderSummary } from '../../services/billing/tenderSummary';
 import { timed } from '../../services/operations/perfLog';
+import { devicesService } from '../../services/devices/devicesService';
+import { fromDevice, type ScannerProfile } from '../../services/billing/scannerProfile';
 import { listCounterBills, recordCounterBill, type CounterBill } from '../../services/billing/counterBills';
 import PendingSaleNotice, { type PendingSaleKind } from '../../components/billing/PendingSaleNotice';
 import { checkPendingSale, pendingSaleText, UNCERTAIN_SALE_TEXT } from '../../services/billing/pendingSale';
@@ -125,6 +127,15 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [counterBills, setCounterBills] = useState<CounterBill[]>(() => listCounterBills());
   const [counterNote, setCounterNote] = useState<string | null>(null);
+  // W5.1-2a (HW-02): the scanner profile of this counter (none = today's behaviour).
+  const [scannerProfile, setScannerProfile] = useState<ScannerProfile | null>(null);
+  useEffect(() => {
+    let stale = false;
+    devicesService.myCounter()
+      .then((r) => { if (!stale) setScannerProfile(fromDevice(r.data?.scanner)); })
+      .catch(() => { if (!stale) setScannerProfile(null); });
+    return () => { stale = true; };
+  }, []);
 
   // C3 DEC-06: manager approval gate for discounts over 10%.
   // Set when a threshold check fails; the dialog captures approval before the
@@ -838,7 +849,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
         <PayableBar summary={summary} lines={cartItems.length} quantity={quantity} creditMode={sellOnCredit} />
         <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
           <div data-counter-keys style={{ flex: 3, background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '6px 10px' }}>
-            <ScannerInput ref={scannerRef} onScan={handleScan} />
+            <ScannerInput ref={scannerRef} onScan={handleScan} profile={scannerProfile} />
           </div>
           <div ref={customerBoxRef} data-counter-keys style={{ flex: 4, fontSize: '12px' }}>{customerBar}</div>
         </div>
@@ -1071,7 +1082,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
 
       {/* C3 DEC-05: scanner fast-path - always focusable, Enter submits */}
       <div style={{ marginBottom: '16px' }}>
-        <ScannerInput ref={scannerRef} onScan={handleScan} />
+        <ScannerInput ref={scannerRef} onScan={handleScan} profile={scannerProfile} />
       </div>
 
       <div style={{ display: 'flex', gap: '16px' }}>

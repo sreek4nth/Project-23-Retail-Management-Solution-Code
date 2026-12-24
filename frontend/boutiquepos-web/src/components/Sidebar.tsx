@@ -102,6 +102,10 @@ export default function Sidebar() {
         <NavLink to="/counter" style={({ isActive }) => getLinkStyle(isActive)}>
           ⌨️ Counter (full screen)
         </NavLink>
+        {/* W5.1-2a: scanner test - nothing is added to a bill */}
+        <NavLink to="/devices/scanner-test" style={({ isActive }) => getLinkStyle(isActive)}>
+          🔎 Scanner test
+        </NavLink>
         {/* W2 slice 6a: estimates */}
         <NavLink to="/estimates" style={({ isActive }) => getLinkStyle(isActive)}>
           📝 Estimates
@@ -335,6 +339,10 @@ export default function Sidebar() {
             {/* W5.1-3: unified admin centre */}
             <NavLink to="/admin/centre" style={({ isActive }) => getLinkStyle(isActive)}>
               🧭 Admin centre
+            </NavLink>
+            {/* W5.1-2a: scanner and printer profiles */}
+            <NavLink to="/admin/devices" style={({ isActive }) => getLinkStyle(isActive)}>
+              🖨️ Scanners &amp; printers
             </NavLink>
             <NavLink to="/admin/organization" style={({ isActive }) => getLinkStyle(isActive)}>
                             🏬 Shops &amp; Counters

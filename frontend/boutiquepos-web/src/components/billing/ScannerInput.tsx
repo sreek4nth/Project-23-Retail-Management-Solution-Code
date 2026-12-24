@@ -8,6 +8,7 @@
 // onScan callback, which owns the API lookup and cart mutation.
 
 import { useRef, useState, useEffect, forwardRef, useImperativeHandle, type FormEvent, type ChangeEvent } from 'react';
+import { RepeatFilter, cleanScan, endsCode, type ScannerProfile } from '../../services/billing/scannerProfile';
 
 export interface ScannerInputHandle {
   focus: () => void;
@@ -23,12 +24,18 @@ export interface ScanResult {
 interface Props {
   onScan: (barcode: string) => Promise<ScanResult>;
   disabled?: boolean;
+  /** W5.1-2a: the counter's scanner profile (prefix / suffix / end key / repeat-read window). None = today's behaviour. */
+  profile?: ScannerProfile | null;
 }
 
 const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput(
-  { onScan, disabled },
+  { onScan, disabled, profile = null },
   ref
 ) {
+  // W5.1-2a (HW-04): a second read of the same code within the profile's window is the scanner repeating itself;
+  // it is not added, and the box says so (never silently).
+  const repeatFilter = useRef(new RepeatFilter(profile?.duplicateWindowMs ?? 0));
+  useEffect(() => { repeatFilter.current.setWindow(profile?.duplicateWindowMs ?? 0); }, [profile?.duplicateWindowMs]);
   const inputRef = useRef<HTMLInputElement>(null);
   const [buffer, setBuffer] = useState('');
   // W5.1-0b (F-69): scans wait in a queue and are looked up one after another. The box is never locked
@@ -80,9 +87,14 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
   };
 
   // Each Enter takes the code typed so far, empties the box at once and queues the code (exactly once).
-  const submit = (barcode: string) => {
+  const submit = (raw: string) => {
+    const barcode = cleanScan(raw, profile);
     if (!barcode) return;
     setBuffer('');
+    if (!repeatFilter.current.accept(barcode, performance.now())) {
+      setFeedback({ ok: false, code: barcode, message: `ignored: the same code was read again within ${profile?.duplicateWindowMs} ms (scanner repeat). Scan again to add another` });
+      return;
+    }
     queueRef.current.push(barcode);
     setWaiting(queueRef.current.length + (runningRef.current ? 1 : 0));   // waiting plus the one being looked up
     void runQueue();
@@ -90,13 +102,13 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    submit(buffer.trim());
+    submit(buffer);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (endsCode(e.key, profile)) {
       e.preventDefault();
-      submit(e.currentTarget.value.trim());
+      submit(e.currentTarget.value);
     }
   };
 
@@ -161,7 +173,10 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
         )}
       </div>
       <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0 }}>
-        Scanner sends Enter automatically. Press F4 from anywhere on this page to focus.
+        {profile
+          ? <>Scanner profile <strong data-testid="scanner-profile">{profile.alias} v{profile.version}</strong> ({profile.terminator === 'Tab' ? 'ends with Tab' : 'ends with Enter'}{profile.duplicateWindowMs ? `, repeat reads within ${profile.duplicateWindowMs} ms ignored` : ''}). </>
+          : <>Scanner sends Enter automatically. </>}
+        Press F4 from anywhere on this page to focus.
       </p>
     </form>
   );

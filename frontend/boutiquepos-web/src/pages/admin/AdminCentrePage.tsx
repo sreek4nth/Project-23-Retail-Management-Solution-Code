@@ -184,6 +184,8 @@ export default function AdminCentrePage() {
           <li><Link to="/operations">Operation status</Link> - every keyed posting with its result</li>
           <li><Link to="/counter">Counter (full screen)</Link> - counter keys: F1 on the counter</li>
           <li><Link to="/print/test">Test print</Link> - a sample marked "not a bill"; posts nothing</li>
+          <li><Link to="/admin/devices">Scanners &amp; printers</Link> - device profiles and recorded tests</li>
+          <li><Link to="/devices/scanner-test">Scanner test</Link> - what the scanner sends; nothing is saved</li>
           <li><Link to="/admin/organization">Shops &amp; counters</Link></li>
           <li><Link to="/settings">Settings</Link></li>
           <li><Link to="/bulk-jobs">Import / export jobs</Link></li>

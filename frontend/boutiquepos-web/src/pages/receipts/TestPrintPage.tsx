@@ -4,6 +4,8 @@
 import { useEffect, useState } from 'react';
 import ThermalReceipt from '../../components/printing/ThermalReceipt.tsx';
 import A4Document from '../../components/documents/A4Document';
+import TextReceipt from '../../components/printing/TextReceipt';
+import { textColumns } from '../../services/printing/textReceipt';
 import { printService } from '../../services/gst/gstService';
 import { getApiError } from '../../api/apiError';
 import type { GstInvoiceSummary, PrintProfile, ReceiptFormat, TestPrintResponse } from '../../types/gst';
@@ -89,7 +91,12 @@ export default function TestPrintPage() {
     <div>
       {controls}
       <div style={{ padding: '12px 0' }} data-testid="test-thermal">
-        <ThermalReceipt invoice={sample(when)} printType="Original" testPrint width={used?.receiptWidth ?? '80mm'} footerText={used?.footerText ?? ''} />
+        {textColumns(used?.receiptWidth) ? (
+          // W5.1-2a: dot-matrix text layout chosen in the print profile
+          <TextReceipt invoice={sample(when)} columns={textColumns(used?.receiptWidth)!} printType="Original" testPrint footerText={used?.footerText ?? ''} />
+        ) : (
+          <ThermalReceipt invoice={sample(when)} printType="Original" testPrint width={used?.receiptWidth === '58mm' ? '58mm' : '80mm'} footerText={used?.footerText ?? ''} />
+        )}
       </div>
     </div>
   );
