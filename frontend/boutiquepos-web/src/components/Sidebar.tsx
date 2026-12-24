@@ -363,6 +363,12 @@ export default function Sidebar() {
                 💾 Backup &amp; Diagnostics
               </NavLink>
             )}
+            {/* W6-1a: opening data import (owner, as the API) */}
+            {isOwner && (
+              <NavLink to="/admin/opening-import" style={({ isActive }) => getLinkStyle(isActive)}>
+                📥 Opening Data Import
+              </NavLink>
+            )}
             {/* W5.1-0a (GAP-W5-001): audit rows have no shop; the server allows only users who see every shop */}
             {isOwner && (
               <NavLink to="/audit-log" style={({ isActive }) => getLinkStyle(isActive)}>

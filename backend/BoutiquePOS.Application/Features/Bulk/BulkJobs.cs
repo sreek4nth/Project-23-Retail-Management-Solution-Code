@@ -360,7 +360,9 @@ public class ListBulkJobs_Handler : IRequestHandler<ListBulkJobs_Query, Result<L
             return Result<List<BulkJobItem>>.Failure("Only an owner or a manager can see bulk jobs.", BulkErrors.Forbidden);
         var take = Math.Clamp(q.Take, 1, 200);
         var tenantId = _tenant.TenantId;
-        var jobs = await _db.BulkJobs.AsNoTracking().Where(j => j.TenantId == tenantId)
+        // W6-1a: opening-data jobs (money and parties of the whole business) are for the owner only.
+        var ownerView = ShopScopeService.IsGroupWideRole(_user.Role);
+        var jobs = await _db.BulkJobs.AsNoTracking().Where(j => j.TenantId == tenantId && (ownerView || !j.Kind.StartsWith("Opening")))
             .OrderByDescending(j => j.StartedAt).ThenByDescending(j => j.Id).Take(take).ToListAsync(ct);
         var userIds = jobs.Select(j => j.RequestedByUserId).Distinct().ToList();
         var names = await _db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
@@ -392,7 +394,8 @@ public class GetBulkJob_Handler : IRequestHandler<GetBulkJob_Query, Result<BulkJ
             return Result<BulkJobDetail>.Failure("Only an owner or a manager can see bulk jobs.", BulkErrors.Forbidden);
         var tenantId = _tenant.TenantId;
         var job = await _db.BulkJobs.AsNoTracking().FirstOrDefaultAsync(j => j.TenantId == tenantId && j.Id == q.JobId, ct);
-        if (job is null) return Result<BulkJobDetail>.Failure("Job not found.", BulkErrors.NotFound);
+        if (job is null || (job.Kind.StartsWith("Opening") && !ShopScopeService.IsGroupWideRole(_user.Role)))
+            return Result<BulkJobDetail>.Failure("Job not found.", BulkErrors.NotFound);
         var name = await _db.Users.AsNoTracking().Where(u => u.Id == job.RequestedByUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         var detail = BulkGate.Fill(new BulkJobDetail(), job, name ?? "");
         detail.Rejections = JsonSerializer.Deserialize<List<BulkRejection>>(job.RejectionsJson) ?? new();

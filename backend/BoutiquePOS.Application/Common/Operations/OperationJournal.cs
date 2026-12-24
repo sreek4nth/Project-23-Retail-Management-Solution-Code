@@ -33,6 +33,7 @@ public static class OperationJournal
     public const string PainterLink = "PainterLink";             // W5 slice 1
     public const string InvoicePrint = "InvoicePrint";           // W5 slice 3
     public const string CatalogImport = "CatalogImportJob";      // W5 slice 4
+    public const string OpeningImport = "OpeningImportJob";      // W6-1a
 
     public const int MaxKeyLength = 64;
     public const int MaxMessageLength = 300;
