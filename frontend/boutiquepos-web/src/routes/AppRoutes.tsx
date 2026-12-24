@@ -84,6 +84,8 @@ import StaffAccessPage from '../pages/admin/StaffAccessPage';
 import SupportAccessPage from '../pages/admin/SupportAccessPage';
 import BackupDiagnosticsPage from '../pages/admin/BackupDiagnosticsPage';
 import AdminCentrePage from '../pages/admin/AdminCentrePage';
+import DevicesPage from '../pages/devices/DevicesPage';
+import ScannerTestPage from '../pages/devices/ScannerTestPage';
 // W1 slice 4d — Settings
 import SettingsPage from '../pages/settings/SettingsPage';
 
@@ -224,6 +226,9 @@ export default function AppRoutes() {
             <Route path="/admin/backup" element={<BackupDiagnosticsPage />} />
             {/* W5.1-3: unified admin centre (owner / manager; every tool checks its own permission) */}
             <Route path="/admin/centre" element={<AdminCentrePage />} />
+            {/* W5.1-2a: scanner and printer profiles (owner / manager), scanner test (anyone; nothing is saved) */}
+            <Route path="/admin/devices" element={<DevicesPage />} />
+            <Route path="/devices/scanner-test" element={<ScannerTestPage />} />
              {/* W1 slice 4d — Settings */}
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/extraction-provider" element={<ExtractionProviderPage />} />

@@ -88,6 +88,114 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BoutiquePOS.Domain.Entities.Admin.DeviceProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Alias")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("BrowserOs")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Connection")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("CounterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DriverNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("DuplicateWindowMs")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("LastTestAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastTestByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastTestNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("LastTestOutcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("PaperLayout")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("ScannerPrefix")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ScannerSuffix")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ScannerTerminator")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Kind", "ShopId", "CounterId");
+
+                    b.ToTable("device_profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_device_profiles_kind", "\"Kind\" IN ('Scanner', 'Printer')");
+
+                            t.HasCheckConstraint("ck_device_profiles_terminator", "\"ScannerTerminator\" IS NULL OR \"ScannerTerminator\" IN ('Enter', 'Tab')");
+
+                            t.HasCheckConstraint("ck_device_profiles_test", "\"LastTestOutcome\" IS NULL OR \"LastTestOutcome\" IN ('Passed', 'Failed')");
+
+                            t.HasCheckConstraint("ck_device_profiles_window", "\"DuplicateWindowMs\" BETWEEN 0 AND 1000");
+                        });
+                });
+
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Audit.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")

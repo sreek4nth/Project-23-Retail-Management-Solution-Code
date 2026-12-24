@@ -118,7 +118,7 @@ export type ReceiptFormat = 'Thermal' | 'A4';
 // W5 slice 3 (W5-03): the print profile of the counter / shop (defaults: thermal, 80 mm, no reason needed).
 export interface PrintProfile {
   defaultFormat: 'thermal' | 'a4';
-  receiptWidth: '80mm' | '58mm';
+  receiptWidth: '80mm' | '58mm' | 'text-40' | 'text-80';   // W5.1-2a: text-40 / text-80 = dot-matrix text
   footerText: string;
   reprintReasonRequired: boolean;
   shopId: string | null;

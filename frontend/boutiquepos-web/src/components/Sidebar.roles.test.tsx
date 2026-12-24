@@ -18,7 +18,7 @@ beforeEach(() => { box = document.createElement('div'); root = createRoot(box); 
 afterEach(() => act(() => root.unmount()));
 
 const links = () => Array.from(box.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-const managerOnly = ['/catalog/import', '/inventory', '/inventory/stock-entry', '/inventory/adjustment', '/admin/centre'];
+const managerOnly = ['/catalog/import', '/inventory', '/inventory/stock-entry', '/inventory/adjustment', '/admin/centre', '/admin/devices'];
 // W5.1-0a (GAP-W5-001): whole-business screens (no shop on their records) are for users who see every shop.
 const wholeBusinessOnly = ['/inventory/ledger', '/inventory/valuation', '/reconciliation/daily', '/audit-log'];
 
