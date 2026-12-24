@@ -164,7 +164,7 @@ export default function DevicesPage() {
                 {d.driverNotes ? <><br /><span style={{ color: 'var(--rs-neutral-600)' }}>{d.driverNotes}</span></> : null}
               </td>
               <td style={cell}>v{d.version}</td>
-              <td style={cell}>{d.lastTestAt ? <>{d.lastTestOutcome} · {new Date(d.lastTestAt).toLocaleString('en-IN')}{d.lastTestNote ? <><br />{d.lastTestNote}</> : null}</> : 'not tested'}</td>
+              <td style={cell}>{d.lastTestAt ? <>{d.lastTestOutcome} · {new Date(d.lastTestAt).toLocaleString('en-IN')}{d.lastTestNote ? <><br />{d.lastTestNote}</> : null}</> : (d.version > 1 ? `not tested since version ${d.version}` : 'not tested')}</td>
               <td style={cell}>
                 <button type="button" onClick={() => { setForm(fromProfile(d)); setFormError(null); }}>Change</button>{' '}
                 <button type="button" onClick={() => setTesting({ id: d.id, outcome: 'Passed', note: '' })}>Record test</button>

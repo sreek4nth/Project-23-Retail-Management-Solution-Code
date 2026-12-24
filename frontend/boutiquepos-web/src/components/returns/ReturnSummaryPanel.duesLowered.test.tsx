@@ -35,10 +35,13 @@ describe('Return summary on a bill still owed on (W5.1-0c)', () => {
     expect(note.textContent).toContain('₹118.00');
     expect(note.textContent).toContain('Money to pay back');
     expect(note.textContent).toContain('₹0.00');
+    expect(box.textContent).toContain('Value of goods returned');   // W5.1-5: not "Refundable amount" when dues are lowered
+    expect(box.textContent).not.toContain('Refundable amount');
   });
 
   it('shows nothing extra on a bill that was paid', async () => {
     await show(quote(0, 118));
     expect(box.querySelector('[data-testid="return-dues-lowered"]')).toBeNull();
+    expect(box.textContent).toContain('Refundable amount');   // a paid bill keeps today's wording
   });
 });

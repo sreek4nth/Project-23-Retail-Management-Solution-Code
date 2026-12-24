@@ -230,6 +230,13 @@ public class SaveDeviceProfile_Handler : IRequestHandler<SaveDeviceProfile_Comma
             row.Version += 1;
             row.UpdatedAt = DateTime.UtcNow;
             what = "changed";
+            // W5.1-5 (found in the manual check): a recorded test was made with the earlier settings, so it does not
+            // apply to the new version. It is cleared here; the audit log keeps the earlier test and its version.
+            if (row.LastTestAt is not null)
+            {
+                what += $"; the earlier test ({row.LastTestOutcome}, version {row.Version - 1}) no longer applies";
+                row.LastTestAt = null; row.LastTestOutcome = null; row.LastTestNote = null; row.LastTestByUserId = null;
+            }
         }
         else
         {

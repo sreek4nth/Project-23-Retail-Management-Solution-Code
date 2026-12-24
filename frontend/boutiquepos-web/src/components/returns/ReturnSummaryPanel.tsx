@@ -111,7 +111,7 @@ export default function ReturnSummaryPanel({
             );
           })}
           <div style={{ ...rowStyle, borderTop: '1px solid var(--rs-neutral-300)', paddingTop: '8px', fontWeight: 700, fontSize: '13px' }}>
-            <span style={{ color: 'var(--rs-neutral-900)' }}>Refundable amount</span>
+            <span style={{ color: 'var(--rs-neutral-900)' }}>{quote && (quote.duesLowered ?? 0) > 0 ? 'Value of goods returned' : 'Refundable amount'}</span>
             <span style={{ color: 'var(--rs-primary)', fontSize: '16px' }}>{formatMoney(totalRefund)}</span>
           </div>
           {/* W5.1-0c (F-47): on a bill still owed on, the return lowers the dues first; only the rest is money back. */}

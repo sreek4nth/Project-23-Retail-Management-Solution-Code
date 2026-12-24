@@ -58,6 +58,7 @@ describe('devices (W5.1-2a)', () => {
     await act(async () => { root.render(<MemoryRouter><DevicesPage /></MemoryRouter>); });
     await flush();
     expect(q('device-list')?.textContent).toContain('Whole business');
+    expect(q('device-list')?.textContent).toContain('not tested since version 3');   // W5.1-5: a test of an earlier version is not shown
     const change = Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Change') as HTMLButtonElement;
     await act(async () => { change.click(); });
     expect(q('device-form')?.textContent).toContain('version 3 → 4');
