@@ -31,6 +31,16 @@ public class OrganizationController : ControllerBase
     [Authorize(Policy = PolicyNames.RequireOwner)]
     public Task<IActionResult> CreateLegalEntity([FromBody] CreateLegalEntity_Command command) => Send(command);
 
+    // W6 F-84: set or correct a legal entity's name and GSTIN (owner). Saved bills keep their details.
+    [HttpPut("legal-entities/{legalEntityId:guid}")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> UpdateLegalEntity(Guid legalEntityId, [FromBody] UpdateLegalEntity_Command command)
+    {
+        command.LegalEntityId = legalEntityId;
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Data) : Failure(result.Code, result.Error);
+    }
+
     [HttpPost("shops")]
     [Authorize(Policy = PolicyNames.RequireOwner)]
     public Task<IActionResult> CreateShop([FromBody] CreateShop_Command command) => Send(command);

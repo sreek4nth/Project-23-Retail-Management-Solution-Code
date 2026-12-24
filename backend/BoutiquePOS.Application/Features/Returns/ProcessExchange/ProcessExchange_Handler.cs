@@ -643,7 +643,7 @@ public class ProcessExchange_Handler : IRequestHandler<ProcessExchange_Command, 
         var salePostResult = await SalePostingService.PostAsync(
             _context, _invoiceNumberGenerator, _auditLog, _storeCredit, salePostInput, cancellationToken);
         if (!salePostResult.IsSuccess)
-            return Result<ProcessExchange_Response>.Failure(salePostResult.Error!);
+            return Result<ProcessExchange_Response>.Failure(salePostResult.Error!, salePostResult.Code);
 
         var replacementSale = salePostResult.Data!.Sale;
         var replacementInvoiceNumber = salePostResult.Data!.InvoiceNumber;

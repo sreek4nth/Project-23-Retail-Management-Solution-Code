@@ -19,6 +19,67 @@ export default function OrganizationPage() {
   const [message, setMessage] = useState('');
   // Which form is open: the kind to add, and under which parent.
   const [adding, setAdding] = useState<{ kind: OrganizationKind; parentId: string } | null>(null);
+  // W6 F-84: the legal entity whose name / GSTIN is being edited (owner).
+  const [editing, setEditing] = useState<{ id: string; name: string; gstin: string } | null>(null);
+  const [editError, setEditError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const saveEntity = async () => {
+    if (!editing) return;
+    setSaving(true);
+    setEditError('');
+    try {
+      await organizationService.updateEntity(editing.id, editing.name, editing.gstin);
+      setEditing(null);
+      setMessage('Business details saved. New bills of its shops use them; bills already made keep their details.');
+      load();
+    } catch (err) {
+      setEditError(getApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const entityDetails = (entity: LegalEntityNode) => {
+    if (editing?.id === entity.id)
+      return (
+        <div className="rms-form" aria-label="Edit business details">
+          <label>
+            Business name (printed on bills)
+            <input value={editing.name} maxLength={150} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          </label>
+          <label>
+            GSTIN
+            <input value={editing.gstin} maxLength={15} onChange={(e) => setEditing({ ...editing, gstin: e.target.value.toUpperCase() })} />
+          </label>
+          <p className="rms-muted">
+            New bills of this business&apos;s shops will show these details. Bills already made keep their saved details.
+            The main business&apos;s bills use the GST settings page.
+          </p>
+          {editError && <p className="rms-error" role="alert">{editError}</p>}
+          <button type="button" className="rms-button" disabled={saving || !editing.name.trim()} onClick={saveEntity}>Save</button>
+          <button type="button" className="rms-button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+        </div>
+      );
+    return (
+      <>
+        <p className="rms-muted">GSTIN: {entity.gstin ?? 'not entered'}</p>
+        {isOwner && (
+          <button
+            type="button"
+            className="rms-button"
+            onClick={() => {
+              setMessage('');
+              setEditError('');
+              setEditing({ id: entity.id, name: entity.name, gstin: entity.gstin ?? '' });
+            }}
+          >
+            Edit name / GSTIN
+          </button>
+        )}
+      </>
+    );
+  };
 
   const load = useCallback(async () => {
     setError('');
@@ -103,7 +164,7 @@ export default function OrganizationPage() {
       {entities?.map((entity) => (
         <section key={entity.id} className="rms-card">
           <h3>{entity.name}</h3>
-          <p className="rms-muted">GSTIN: {entity.gstin ?? 'not entered'}</p>
+          {entityDetails(entity)}
 
           {entity.shops.map((shop) => (
             <div key={shop.id} className="rms-shop-block">

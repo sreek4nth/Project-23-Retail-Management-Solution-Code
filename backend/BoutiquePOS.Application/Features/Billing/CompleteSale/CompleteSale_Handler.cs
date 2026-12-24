@@ -665,7 +665,7 @@ public class CompleteSale_Handler : IRequestHandler<CompleteSale_Command, Result
         var postResult = await SalePostingService.PostAsync(
             _context, _invoiceNumberGenerator, _auditLog, _storeCredit, postInput, cancellationToken);
         if (!postResult.IsSuccess)
-            return Result<CompleteSale_Response>.Failure(postResult.Error!);
+            return Result<CompleteSale_Response>.Failure(postResult.Error!, postResult.Code);
 
         var sale = postResult.Data!.Sale;
         var saleItems = postResult.Data!.SaleItems;
