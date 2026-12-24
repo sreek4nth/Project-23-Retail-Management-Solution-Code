@@ -83,6 +83,7 @@ import OrganizationPage from '../pages/admin/OrganizationPage';
 import StaffAccessPage from '../pages/admin/StaffAccessPage';
 import SupportAccessPage from '../pages/admin/SupportAccessPage';
 import BackupDiagnosticsPage from '../pages/admin/BackupDiagnosticsPage';
+import OpeningImportPage from '../pages/openingImport/OpeningImportPage';
 import AdminCentrePage from '../pages/admin/AdminCentrePage';
 import DevicesPage from '../pages/devices/DevicesPage';
 import ScannerTestPage from '../pages/devices/ScannerTestPage';
@@ -224,6 +225,8 @@ export default function AppRoutes() {
             <Route path="/admin/support-access" element={<SupportAccessPage />} />
             {/* W5 slice 6: backup evidence and the redacted diagnostic file (owner, as the API) */}
             <Route path="/admin/backup" element={<BackupDiagnosticsPage />} />
+            {/* W6-1a: opening data import (owner, as the API) */}
+            <Route path="/admin/opening-import" element={<OpeningImportPage />} />
             {/* W5.1-3: unified admin centre (owner / manager; every tool checks its own permission) */}
             <Route path="/admin/centre" element={<AdminCentrePage />} />
             {/* W5.1-2a: scanner and printer profiles (owner / manager), scanner test (anyone; nothing is saved) */}
