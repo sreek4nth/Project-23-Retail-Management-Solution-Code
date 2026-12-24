@@ -68,14 +68,84 @@ public class AddStockEntry_CostTests
     }
 
     private static Task<BoutiquePOS.Application.Common.Result<AddStockEntry_Response>> Enter(
-        BoutiqueDbContext db, Guid tid, Guid variantId, int qty, decimal cost)
+        BoutiqueDbContext db, Guid tid, Guid variantId, int qty, decimal cost, string? key = null, bool noKey = false)
         => new AddStockEntry_Handler(db, new TestTenantContext { TenantId = tid },
                 new TestUserContext { TenantId = tid }, new TestAuditLog())
             .Handle(new AddStockEntry_Command
             {
                 ProductVariantId = variantId, Quantity = qty, CostPrice = cost,
                 EntryDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                OperationKey = noKey ? null : key ?? Guid.NewGuid().ToString(),
             }, CancellationToken.None);
+
+    private static async Task<(decimal Qty, int Entries, int Ledger)> StockOf(Guid tid, Guid variantId)
+    {
+        await using var db = NewDb(tid);
+        var qty = await db.InventoryStocks.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.TenantId == tid && s.ProductVariantId == variantId).Select(s => s.QuantityOnHand).SingleAsync();
+        var entries = await db.StockEntries.IgnoreQueryFilters().AsNoTracking().CountAsync(e => e.TenantId == tid && e.ProductVariantId == variantId);
+        var ledger = await db.InventoryLedger.IgnoreQueryFilters().AsNoTracking().CountAsync(l => l.TenantId == tid && l.ProductVariantId == variantId);
+        return (qty, entries, ledger);
+    }
+
+    // W6-0a (GAP-W6-003, cross-track F-01 class): a stock entry needs a key; a retry with the key returns the first
+    // entry and adds nothing; the same key with another request is refused; two sends of one key at once add once.
+    [Fact]
+    public async Task StockEntry_needs_a_key_and_a_retry_adds_the_stock_once()
+    {
+        var tid = Guid.NewGuid();
+        using var db = NewDb(tid);
+        var variantId = await SeedVariant(db, tid);
+
+        var noKey = await Enter(db, tid, variantId, 5, 60m, noKey: true);
+        Assert.False(noKey.IsSuccess);
+        Assert.Equal(StockEntryErrors.Invalid, noKey.Code);
+
+        var key = Guid.NewGuid().ToString();
+        var first = await Enter(db, tid, variantId, 5, 60m, key);
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.False(first.Data!.IsReplay);
+
+        // Lost answer: the same request again with the same key (a new context, like a new HTTP request).
+        using (var db2 = NewDb(tid))
+        {
+            var again = await Enter(db2, tid, variantId, 5, 60m, key);
+            Assert.True(again.IsSuccess, again.Error);
+            Assert.True(again.Data!.IsReplay);
+            Assert.Equal(first.Data.StockEntryId, again.Data.StockEntryId);
+        }
+        using (var db3 = NewDb(tid))
+        {
+            var other = await Enter(db3, tid, variantId, 7, 60m, key);
+            Assert.False(other.IsSuccess);
+            Assert.Equal(StockEntryErrors.KeyConflict, other.Code);
+        }
+        Assert.Equal((5m, 1, 1), await StockOf(tid, variantId));
+    }
+
+    [Fact]
+    public async Task StockEntry_sent_twice_at_once_with_one_key_adds_once_and_two_keys_add_both()
+    {
+        var tid = Guid.NewGuid();
+        Guid variantId;
+        using (var seed = NewDb(tid)) variantId = await SeedVariant(seed, tid);
+
+        var key = Guid.NewGuid().ToString();
+        async Task<BoutiquePOS.Application.Common.Result<AddStockEntry_Response>> Send(string k, int qty)
+        {
+            await using var db = NewDb(tid);
+            return await Enter(db, tid, variantId, qty, 50m, k);
+        }
+        var same = await Task.WhenAll(Send(key, 4), Send(key, 4));
+        Assert.All(same, r => Assert.True(r.IsSuccess, r.Error));
+        Assert.Equal(same[0].Data!.StockEntryId, same[1].Data!.StockEntryId);
+        Assert.Equal((4m, 1, 1), await StockOf(tid, variantId));
+
+        // Two different entries at once: both count, no quantity lost (the stock row is locked).
+        var both = await Task.WhenAll(Send(Guid.NewGuid().ToString(), 3), Send(Guid.NewGuid().ToString(), 6));
+        Assert.All(both, r => Assert.True(r.IsSuccess, r.Error));
+        Assert.Equal((13m, 3, 3), await StockOf(tid, variantId));
+    }
 
     [Fact]
     public async Task StockEntry_SetsAndMovesWeightedAverage_GoldenDayFigures()

@@ -21,6 +21,12 @@ public class User : BaseEntity
     public UserRole Role { get; set; } = UserRole.Cashier;
     public bool IsActive { get; set; } = true;
 
+    // W6-0a (GAP-W6-002, cross-track F-48): raised by the database (trigger trg_users_session_version) whenever
+    // IsActive, Role or PasswordHash changes. Every login token carries the version it was issued with; the server
+    // refuses a token whose version is older, so switching a user off (and on again) or changing the role ends the
+    // old sessions at once. Not set by the application.
+    public int SessionVersion { get; set; }
+
     // C2: Offline identity lockout (DEF-04)
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockedUntil { get; set; }

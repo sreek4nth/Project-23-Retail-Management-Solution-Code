@@ -23,7 +23,10 @@ public class HsnController : ControllerBase
         return Ok(result.Data);
     }
 
+    // W6-0a (GAP-W6-001, cross-track F-79): adding a tax code or changing an item's tax is a manager / owner action
+    // on the server, not only hidden in the menu.
     [HttpPost]
+    [Authorize(Policy = PolicyNames.RequireManager)]
     public async Task<IActionResult> Create(HsnCode_Create_Command command, CancellationToken ct)
     {
         var result = await _mediator.Send(command, ct);
@@ -32,6 +35,7 @@ public class HsnController : ControllerBase
     }
 
     [HttpPost("map-variant")]
+    [Authorize(Policy = PolicyNames.RequireManager)]
     public async Task<IActionResult> MapToVariant(
         ProductTaxMapping_Set_Command command, CancellationToken ct)
     {

@@ -107,7 +107,8 @@ public class Auth_Login_Handler : IRequestHandler<Auth_Login_Query, Result<Auth_
         LogEvent(tenant.Id, user, AuditAction.UserLoggedIn, $"{user.Email} logged in.", request.ClientIp);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var token = _jwtService.GenerateToken(user.Id, user.Email, user.Role.ToString(), tenant.Id, user.IsSupportAccount);
+        // W6-0a (GAP-W6-002): the token carries the session version read with the user.
+        var token = _jwtService.GenerateToken(user.Id, user.Email, user.Role.ToString(), tenant.Id, user.IsSupportAccount, user.SessionVersion);
 
         return Result<Auth_Login_Response>.Success(new Auth_Login_Response
         {

@@ -1,6 +1,10 @@
 ﻿// Phase 8 change: accepts optional SupplierId; validates it belongs to current tenant before assigning.
 // No purchase order logic is introduced. All existing stock entry behaviour is preserved.
 
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using BoutiquePOS.Application.Common;
 using BoutiquePOS.Application.Features.Units;
 using BoutiquePOS.Domain.Entities.Inventory;
@@ -11,8 +15,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoutiquePOS.Application.Features.Inventory.StockEntry;
 
+public static class StockEntryErrors
+{
+    public const string Invalid     = "stock_entry_invalid";
+    public const string KeyConflict = "operation_key_conflict";
+}
+
 public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Result<AddStockEntry_Response>>
 {
+    public const string OperationTypeName = "StockEntry";   // W6-0a
+
     private readonly IAppDbContext       _db;
     private readonly ITenantContext      _tenant;
     private readonly ICurrentUserContext _user;
@@ -35,6 +47,12 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
         CancellationToken cancellationToken)
     {
         var tenantId = _tenant.TenantId;
+
+        // W6-0a (GAP-W6-003): a key is required, as for goods receipts (W3-1). A retry after a lost answer or a
+        // second press returns the first entry; it never adds the stock again.
+        var key = request.OperationKey?.Trim();
+        if (string.IsNullOrEmpty(key) || key.Length > 64)
+            return Result<AddStockEntry_Response>.Failure("An Idempotency-Key header (up to 64 characters) is required.", StockEntryErrors.Invalid);
 
         // Validate product variant belongs to this tenant
         var variant = await _db.ProductVariants
@@ -62,6 +80,33 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
             if (!supplierExists)
                 return Result<AddStockEntry_Response>.Failure("Supplier not found or is inactive for this tenant.");
         }
+
+        // W6-0a: claim the key in the same transaction as the entry. A second request with the key waits here until
+        // the first one commits, then gets its stored result.
+        var fingerprint = Fingerprint(request);
+        await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var claimed = await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO posted_operations (""Id"", ""CreatedAt"", ""TenantId"", ""OperationKey"", ""OperationType"", ""RequestFingerprint"", ""ResponseJson"")
+            VALUES ({Guid.NewGuid()}, {DateTime.UtcNow}, {tenantId}, {key}, {OperationTypeName}, {fingerprint}, {string.Empty})
+            ON CONFLICT (""TenantId"", ""OperationKey"") DO NOTHING", cancellationToken);
+        if (claimed == 0)
+        {
+            var existing = await _db.PostedOperations.AsNoTracking()
+                .Where(o => o.TenantId == tenantId && o.OperationKey == key)
+                .Select(o => new { o.OperationType, o.RequestFingerprint, o.ResponseJson })
+                .FirstAsync(cancellationToken);
+            if (existing.OperationType != OperationTypeName || existing.RequestFingerprint != fingerprint)
+                return Result<AddStockEntry_Response>.Failure("This Idempotency-Key was already used with a different request.", StockEntryErrors.KeyConflict);
+            var replay = JsonSerializer.Deserialize<AddStockEntry_Response>(existing.ResponseJson)
+                ?? throw new InvalidOperationException("Stored stock entry result could not be read.");
+            replay.IsReplay = true;
+            return Result<AddStockEntry_Response>.Success(replay);
+        }
+
+        // W6-0a: two entries for the same item wait for each other, so neither quantity is lost.
+        await _db.InventoryStocks
+            .FromSqlRaw("SELECT * FROM inventory_stocks WHERE \"TenantId\" = {0} AND \"ProductVariantId\" = {1} FOR UPDATE", tenantId, request.ProductVariantId)
+            .ToListAsync(cancellationToken);
 
         // Create stock entry
         var entry = new Domain.Entities.Inventory.StockEntry
@@ -159,7 +204,7 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
             entry.Id,
             cancellationToken);
 
-        return Result<AddStockEntry_Response>.Success(new AddStockEntry_Response
+        var response = new AddStockEntry_Response
         {
             StockEntryId          = entry.Id,
             ProductVariantId      = entry.ProductVariantId,
@@ -167,8 +212,32 @@ public class AddStockEntry_Handler : IRequestHandler<AddStockEntry_Command, Resu
             CostPrice             = entry.CostPrice,
             ReferenceNumber       = entry.ReferenceNumber,
             EntryDate             = entry.EntryDate,
-           UpdatedQuantityOnHand = (int)stock.QuantityOnHand,
+            UpdatedQuantityOnHand = (int)stock.QuantityOnHand,
             CreatedAt             = entry.CreatedAt,
-        });
+        };
+
+        // W6-0a: keep the result for a replay, in the same transaction as the entry.
+        await _db.Database.ExecuteSqlInterpolatedAsync($@"
+            UPDATE posted_operations SET ""ResponseJson"" = {JsonSerializer.Serialize(response)}, ""UpdatedAt"" = {DateTime.UtcNow}
+            WHERE ""TenantId"" = {tenantId} AND ""OperationKey"" = {key}", cancellationToken);
+        if (tx is not null)
+            await tx.CommitAsync(cancellationToken);
+
+        return Result<AddStockEntry_Response>.Success(response);
+    }
+
+    private static string Fingerprint(AddStockEntry_Command r)
+    {
+        var sb = new StringBuilder();
+        sb.Append(r.ProductVariantId.ToString("D")).Append('|')
+          .Append(r.Quantity.ToString(CultureInfo.InvariantCulture)).Append('|')
+          .Append(r.EnteredQuantity?.ToString(CultureInfo.InvariantCulture) ?? "-").Append('|')
+          .Append(r.UnitId?.ToString("D") ?? "-").Append('|')
+          .Append(r.CostPrice.ToString("0.####", CultureInfo.InvariantCulture)).Append('|')
+          .Append(r.EntryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+          .Append(r.SupplierId?.ToString("D") ?? "-").Append('|')
+          .Append(JsonSerializer.Serialize(r.ReferenceNumber?.Trim())).Append('|')
+          .Append(JsonSerializer.Serialize(r.Notes?.Trim()));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 }

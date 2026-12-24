@@ -28,10 +28,14 @@ public class StockEntryController : ControllerBase
         [FromBody] AddStockEntry_Command command,
         CancellationToken cancellationToken)
     {
+        // W6-0a (GAP-W6-003): the key makes a retry return the first entry instead of adding stock again.
+        command.OperationKey = Request.Headers.TryGetValue("Idempotency-Key", out var key) ? key.ToString() : null;
         var result = await _mediator.Send(command, cancellationToken);
 
         if (!result.IsSuccess)
-            return BadRequest(new { error = result.Error });
+            return result.Code == StockEntryErrors.KeyConflict
+                ? Conflict(new { error = result.Error, code = result.Code })
+                : BadRequest(new { error = result.Error, code = result.Code });
 
         return CreatedAtAction(
             nameof(AddStockEntry),
