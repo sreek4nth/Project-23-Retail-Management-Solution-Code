@@ -238,6 +238,8 @@ export interface ReturnDetail {
   returnReason: string;
   notes?: string;
   totalRefundableAmount: number;
+  duesLowered?: number;      // W5.1-4: goods value that lowered the dues still owed (not money back)
+  moneyRefundable?: number;  // W5.1-4: the most that can be paid back for this return
   isExchange: boolean;
   items: ReturnItemDetail[];
   exchange?: ExchangeDetail;

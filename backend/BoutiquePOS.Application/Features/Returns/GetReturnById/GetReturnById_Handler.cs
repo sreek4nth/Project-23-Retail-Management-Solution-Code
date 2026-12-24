@@ -106,6 +106,11 @@ public class GetReturnById_Response
     public string ReturnReason { get; set; } = string.Empty;
     public string? Notes { get; set; }
     public decimal TotalRefundableAmount { get; set; }
+    /// <summary>W5.1-4 (F-47 display): part of the goods value that lowered what was still owed on the bill
+    /// (customer ledger "SaleReturn" rows of this return). Not money back.</summary>
+    public decimal DuesLowered { get; set; }
+    /// <summary>W5.1-4: goods value less dues lowered - the most that can be paid back for this return.</summary>
+    public decimal MoneyRefundable { get; set; }
     public bool IsExchange { get; set; }
 
     public List<ReturnItemDetail> Items { get; set; } = new();
@@ -279,8 +284,16 @@ public class GetReturnById_Handler : IRequestHandler<GetReturnById_Query, Result
             })
             .ToListAsync(cancellationToken);
 
+        // W5.1-4 (F-47 display): what this return took off the dues still owed on the bill.
+        var duesLowered = -(await _context.CustomerLedgers.AsNoTracking()
+            .Where(l => l.TenantId == tenantId && l.ReferenceType == BoutiquePOS.Application.Features.Returns.Common.CreditReturnRule.LedgerReferenceType
+                        && l.ReferenceId == ret.Id)
+            .SumAsync(l => (decimal?)l.AmountDelta, cancellationToken) ?? 0m);
+
         return Result<GetReturnById_Response>.Success(new GetReturnById_Response
         {
+            DuesLowered           = duesLowered,
+            MoneyRefundable       = Math.Max(0m, ret.TotalRefundableAmount - duesLowered),
             SaleReturnId          = ret.Id,
             OriginalSaleId        = ret.OriginalSaleId,
             InvoiceNumber         = ret.OriginalSale.Invoice?.InvoiceNumber ?? string.Empty,

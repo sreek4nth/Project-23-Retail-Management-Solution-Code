@@ -200,7 +200,9 @@ export default function ReturnDetailPage() {
 
       {justCreated && (
         <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', fontSize: '13px', color: 'var(--rs-success)' }}>
-          Return processed successfully. Record a refund below to complete the flow.
+          {(detail.duesLowered ?? 0) > 0 && (detail.moneyRefundable ?? detail.totalRefundableAmount) <= 0
+            ? <span data-testid="return-done-dues">Return processed. The goods lowered the dues still owed on this bill; no money is paid back.</span>
+            : <>Return processed successfully. Record a refund below to complete the flow.</>}
         </div>
       )}
 
@@ -215,8 +217,20 @@ export default function ReturnDetailPage() {
           <p style={{ fontWeight: 500, color: 'var(--rs-neutral-900)', margin: 0 }}>{new Date(detail.returnDate).toLocaleDateString('en-IN')}</p>
         </div>
         <div>
-          <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: '0 0 2px 0' }}>Refundable amount</p>
-          <p style={{ fontWeight: 600, color: 'var(--rs-primary)', margin: 0 }}>{formatMoney(detail.totalRefundableAmount)}</p>
+          {(detail.duesLowered ?? 0) > 0 ? (
+            // W5.1-4 (F-47): a return on a bill still owed on first lowers those dues; only the rest is money back.
+            <div data-testid="return-detail-dues">
+              <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: '0 0 2px 0' }}>Goods value {formatMoney(detail.totalRefundableAmount)}</p>
+              <p style={{ fontSize: '12px', color: 'var(--rs-neutral-900)', margin: '0 0 2px 0' }}>Lowered the dues still owed: {formatMoney(detail.duesLowered ?? 0)}</p>
+              <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: '0 0 2px 0' }}>Money to pay back</p>
+              <p style={{ fontWeight: 600, color: 'var(--rs-primary)', margin: 0 }}>{formatMoney(detail.moneyRefundable ?? 0)}</p>
+            </div>
+          ) : (
+            <>
+              <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: '0 0 2px 0' }}>Refundable amount</p>
+              <p style={{ fontWeight: 600, color: 'var(--rs-primary)', margin: 0 }}>{formatMoney(detail.totalRefundableAmount)}</p>
+            </>
+          )}
         </div>
         <div style={{ gridColumn: 'span 3' }}>
           <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: '0 0 2px 0' }}>Sale ID</p>
