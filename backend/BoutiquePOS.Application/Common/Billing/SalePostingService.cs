@@ -91,6 +91,12 @@ public static class SalePostingService
         var tenantId = input.TenantId;
         var calc = input.Calc;
 
+        // W6 F-84: seller name and GSTIN of the shop's legal entity; refused before anything is posted
+        // when a non-main entity has no GSTIN.
+        var (identity, identityError) = await InvoiceIdentity.ForShopAsync(context, tenantId, input.ShopId, cancellationToken);
+        if (identity is null)
+            return Result<Output>.Failure(identityError!, InvoiceIdentity.GstinMissing);
+
         var sale = new Sale
         {
             TenantId = tenantId,
@@ -234,9 +240,6 @@ public static class SalePostingService
 
         var invoiceNumber = await invoiceNumberGenerator.GenerateNextInvoiceNumberAsync(cancellationToken);
         var istNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, IstZone);
-        var gstConfigSnapshot = await context.GstConfigurations
-            .AsNoTracking()
-            .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.IsActive, cancellationToken);
         var invoice = new Invoice
         {
             TenantId = tenantId,
@@ -248,9 +251,9 @@ public static class SalePostingService
             CustomerNameSnapshot = input.Customer?.Name,
             CustomerMobileSnapshot = input.Customer?.MobileNumber,
             CustomerAddressSnapshot = input.Customer?.Address,
-            GstTypeSnapshot = gstConfigSnapshot?.DefaultGstType,
-            SupplierGstinSnapshot = gstConfigSnapshot?.GstRegistrationNumber,
-            LegalBusinessNameSnapshot = gstConfigSnapshot?.LegalBusinessName
+            GstTypeSnapshot = identity.GstType,
+            SupplierGstinSnapshot = identity.Gstin,
+            LegalBusinessNameSnapshot = identity.SellerName
         };
         context.Invoices.Add(invoice);
 

@@ -111,4 +111,5 @@ public enum AuditAction
     BackupEvidenceRecorded = 132, // W5 slice 6: a backup run or restore test result entered (owner)
     DiagnosticExported = 133,  // W5 slice 6: a redacted diagnostic file was exported
     DiagnosticDenied = 134,    // W5 slice 6: a diagnostic export was refused (not allowed for this user)
+    LegalEntityChanged = 135,  // W6 F-84: a legal entity's name or GSTIN changed (owner); saved bills keep theirs
 }

@@ -21,6 +21,10 @@ export const organizationService = {
   grantAccess: (request: GrantRequest) => apiClient.post('/organization/grants', request),
   revokeAccess: (grantId: string) => apiClient.post(`/organization/grants/${grantId}/revoke`),
 
+  // W6 F-84: owner sets or corrects a legal entity's name and GSTIN. Saved bills keep theirs.
+  updateEntity: (legalEntityId: string, name: string, gstin: string) =>
+    apiClient.put(`/organization/legal-entities/${legalEntityId}`, { name: name.trim(), gstin: gstin.trim() || null }),
+
   // parentId: the legal entity for a shop; the shop for a godown or counter.
   create: (kind: OrganizationKind, parentId: string, form: OrganizationFormData) => {
     const { name, code, gstin } = form;

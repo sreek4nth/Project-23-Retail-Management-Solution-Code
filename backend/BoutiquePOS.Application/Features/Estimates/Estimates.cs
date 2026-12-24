@@ -461,12 +461,10 @@ public class GetEstimate_Handler : IRequestHandler<GetEstimate_Query, Result<Est
                 l.ConvertedInvoiceNumber = numbers.GetValueOrDefault(l.ConvertedSaleId!.Value);
         }
         // W2 slice 9: issuer details for the estimate document (read only).
-        var gst = await _db.GstConfigurations.AsNoTracking()
-            .Where(g => g.TenantId == tenantId && g.IsActive)
-            .Select(g => new { g.LegalBusinessName, g.GstRegistrationNumber })
-            .FirstOrDefaultAsync(ct);
-        response.SellerName = gst?.LegalBusinessName;
-        response.SellerGstin = gst?.GstRegistrationNumber;
+        // W6 F-84: the issuer is the legal entity of the estimate's shop (same rule as bills).
+        var (seller, _) = await BoutiquePOS.Application.Common.Billing.InvoiceIdentity.ForShopAsync(_db, tenantId, e.ShopId, ct);
+        response.SellerName = seller?.SellerName;
+        response.SellerGstin = seller?.Gstin;
         if (e.ShopId is Guid shopId)
             response.ShopLabel = await _db.Shops.AsNoTracking().Where(s => s.Id == shopId)
                 .Select(s => s.Code + " – " + s.Name).FirstOrDefaultAsync(ct);
