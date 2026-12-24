@@ -56,6 +56,11 @@ public class CloseShift_Handler
             return Result<CloseShift_Response>.Failure(
                 "Cashiers can only close their own shift.", "shift_close_forbidden");
 
+        // W6-0b (GAP-W5-001): a manager closes another person's shift only in the manager's shops.
+        if (shift.CashierUserId != _user.UserId
+            && !await LegacyReportScope.RecordAllowedAsync(_db, tenantId, _user, shift.ShopId, cancellationToken))
+            return Result<CloseShift_Response>.Failure("This shift is outside your shops.", LegacyReportScope.OutsideYourShops);
+
         if (shift.Status != ShiftStatus.Open)
             return Result<CloseShift_Response>.Failure("Shift is already closed.");
 

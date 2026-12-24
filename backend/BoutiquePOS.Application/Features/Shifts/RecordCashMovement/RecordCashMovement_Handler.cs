@@ -52,6 +52,11 @@ public class RecordCashMovement_Handler
                 "Cashiers can only record cash movements against their own shift.",
                 "cash_movement_forbidden");
 
+        // W6-0b (GAP-W5-001): a manager records cash on another person's shift only in the manager's shops.
+        if (shift.CashierUserId != _user.UserId
+            && !await LegacyReportScope.RecordAllowedAsync(_db, tenantId, _user, shift.ShopId, cancellationToken))
+            return Result<RecordCashMovement_Response>.Failure("This shift is outside your shops.", LegacyReportScope.OutsideYourShops);
+
         if (shift.Status != ShiftStatus.Open)
             return Result<RecordCashMovement_Response>.Failure(
                 "Shift is closed; no further cash movements can be recorded.");

@@ -75,6 +75,19 @@ public class ListShifts_Handler : IRequestHandler<ListShifts_Query, Result<ListS
             query = query.Where(s => s.CashierUserId == request.CashierUserId.Value);
         }
 
+        // W6-0b (GAP-W5-001): a manager limited to some shops sees only the shifts of those shops
+        // (a shift opened before shops were used belongs to the main shop). Owners see every shop.
+        if (_user.Role != "Cashier")
+        {
+            var scope = await LegacyReportScope.ForAsync(_db, tenantId, _user, cancellationToken);
+            if (!scope.Everything)
+            {
+                var shopIds = scope.ShopIds.ToList();
+                var unassigned = scope.IncludeUnassigned;
+                query = query.Where(s => s.ShopId.HasValue ? shopIds.Contains(s.ShopId.Value) : unassigned);
+            }
+        }
+
         if (request.BusinessDate.HasValue)
         {
             query = query.Where(s => s.BusinessDate == request.BusinessDate.Value);
