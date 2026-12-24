@@ -32,6 +32,10 @@ public class ReopenShift_Handler
         if (shift is null)
             return Result<ReopenShift_Response>.Failure("Shift not found.");
 
+        // W6-0b (GAP-W5-001): a manager reopens a shift only in the manager's shops.
+        if (!await LegacyReportScope.RecordAllowedAsync(_db, tenantId, _user, shift.ShopId, cancellationToken))
+            return Result<ReopenShift_Response>.Failure("This shift is outside your shops.", LegacyReportScope.OutsideYourShops);
+
         if (shift.Status != ShiftStatus.Closed)
             return Result<ReopenShift_Response>.Failure("Shift is not closed; reopen applies only to a closed shift.");
 

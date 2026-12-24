@@ -43,6 +43,10 @@ public static class LegacyReportScope
         return scope.Everything;
     }
 
+    /// <summary>W6-0b (GAP-W5-001): may this user read or act on one record stamped with this shop (null = made before shops)?</summary>
+    public static async Task<bool> RecordAllowedAsync(IAppDbContext db, Guid tenantId, ICurrentUserContext user, Guid? shopId, CancellationToken ct) =>
+        Includes(await ForAsync(db, tenantId, user, ct), shopId);
+
     /// <summary>Is a record stamped with this shop (null = made before shops) inside the scope?</summary>
     public static bool Includes(Scope scope, Guid? shopId) =>
         scope.Everything || (shopId is Guid s ? scope.ShopIds.Contains(s) : scope.IncludeUnassigned);

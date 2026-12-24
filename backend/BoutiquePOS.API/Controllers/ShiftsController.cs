@@ -30,6 +30,7 @@ public class ShiftsController : ControllerBase
     // used only by Close and RecordCashMovement.
     private IActionResult FromResult<T>(Result<T> r) =>
         r.Code is "shift_close_forbidden" or "cash_movement_forbidden"
+            or BoutiquePOS.Application.Common.LegacyReportScope.OutsideYourShops   // W6-0b: another shop's shift
             ? StatusCode(StatusCodes.Status403Forbidden, new { error = r.Error, code = r.Code })
             : BadRequest(new { error = r.Error, code = r.Code });
 
@@ -114,7 +115,7 @@ public class ShiftsController : ControllerBase
     public async Task<IActionResult> Get(Guid shiftId, CancellationToken ct)
     {
         var result = await _mediator.Send(new GetShift_Query { ShiftId = shiftId }, ct);
-        if (!result.IsSuccess) return BadRequest(new { error = result.Error, code = result.Code });
+        if (!result.IsSuccess) return FromResult(result);
         return Ok(result.Data);
     }
 

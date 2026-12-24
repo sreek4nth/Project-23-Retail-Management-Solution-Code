@@ -37,7 +37,12 @@ public class GetOpenDues_Handler : IRequestHandler<GetOpenDues_Query, Result<Lis
     private readonly IAppDbContext _db;
     private readonly ITenantContext _tenant;
 
+    private readonly ICurrentUserContext? _user;
     public GetOpenDues_Handler(IAppDbContext db, ITenantContext tenant) { _db = db; _tenant = tenant; }
+
+    // W6-0b (GAP-W5-001): a receipt pays the dues of its shop's legal entity (W4), so a user limited to
+    // some shops sees the open dues of those shops' entities only (dues from before shops: main shop rule).
+    public GetOpenDues_Handler(IAppDbContext db, ITenantContext tenant, ICurrentUserContext user) { _db = db; _tenant = tenant; _user = user; }
 
     public async Task<Result<List<OpenDue>>> Handle(GetOpenDues_Query q, CancellationToken ct)
     {
@@ -54,6 +59,18 @@ public class GetOpenDues_Handler : IRequestHandler<GetOpenDues_Query, Result<Lis
             .Where(l => l.TenantId == tenantId && l.CustomerId == q.CustomerId && l.ReferenceType == OpeningBalanceRefs.Reversal && l.ReferenceId != null)
             .Select(l => l.ReferenceId!.Value).ToListAsync(ct);
         charges = charges.Where(c => !(c.ReferenceType == OpeningBalanceRefs.Opening && reversedOpenings.Contains(c.Id))).ToList();
+        if (_user is not null)
+        {
+            var scope = await LegacyReportScope.ForAsync(_db, tenantId, _user, ct);
+            if (!scope.Everything)
+            {
+                var shopIds = scope.ShopIds.ToList();
+                var entityIds = (await _db.Shops.AsNoTracking()
+                        .Where(s => s.TenantId == tenantId && shopIds.Contains(s.Id)).Select(s => s.LegalEntityId).ToListAsync(ct))
+                    .ToHashSet();
+                charges = charges.Where(c => c.LegalEntityId is Guid e ? entityIds.Contains(e) : scope.IncludeUnassigned).ToList();
+            }
+        }
 
         var ids = charges.Select(c => c.Id).ToList();
         var applied = (await _db.CustomerCollectionAllocations.AsNoTracking()

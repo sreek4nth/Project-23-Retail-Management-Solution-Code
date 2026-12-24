@@ -91,6 +91,11 @@ public class GetShift_Handler : IRequestHandler<GetShift_Query, Result<GetShift_
         if (_user.Role == "Cashier" && shift.CashierUserId != _user.UserId)
             return Result<GetShift_Response>.Failure("Unauthorized to view this shift.");
 
+        // W6-0b (GAP-W5-001): another person's shift only inside the user's shops.
+        if (shift.CashierUserId != _user.UserId
+            && !await LegacyReportScope.RecordAllowedAsync(_db, tenantId, _user, shift.ShopId, cancellationToken))
+            return Result<GetShift_Response>.Failure("This shift is outside your shops.", LegacyReportScope.OutsideYourShops);
+
         var cashier = await _db.Users
             .FirstOrDefaultAsync(u => u.Id == shift.CashierUserId, cancellationToken);
         var cashierName = cashier?.FullName ?? "Unknown";
