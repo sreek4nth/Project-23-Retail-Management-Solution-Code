@@ -5,6 +5,7 @@ using BoutiquePOS.Application.Features.Collections.GetOpenDues;
 using BoutiquePOS.Application.Features.Collections.RecordCollection;
 using BoutiquePOS.Application.Features.Returns.Common;
 using BoutiquePOS.Application.Features.Returns.GetReturnQuote;
+using BoutiquePOS.Application.Features.Returns.GetReturnById;
 using BoutiquePOS.Application.Features.Returns.ProcessExchange;
 using BoutiquePOS.Application.Features.Returns.ProcessReturn;
 using BoutiquePOS.Application.Features.Shifts.OpenShift;
@@ -193,6 +194,12 @@ public class W5_1_CreditReturn_Tests
         db.ChangeTracker.Clear();
         Assert.Equal(236m, await db.CustomerLedgers.AsNoTracking().Where(l => l.ReferenceType == "Sale" && l.ReferenceId == sale.SaleId).SumAsync(l => l.AmountDelta));
         Assert.Equal(236m, (await db.Sales.AsNoTracking().SingleAsync(x => x.Id == sale.SaleId)).GrandTotal);
+        // W5.1-4: the return's detail shows the split (goods 118 = dues lowered 118 + money back 0).
+        db.ChangeTracker.Clear();
+        var detail = await new GetReturnById_Handler(db, s.Tenant, new RefundReservationAttemptTracker(db.Database.GetConnectionString()!))
+            .Handle(new GetReturnById_Query { ReturnId = first.SaleReturnId }, default);
+        Assert.True(detail.IsSuccess, detail.Error);
+        Assert.Equal((118m, 118m, 0m), (detail.Data!.TotalRefundableAmount, detail.Data.DuesLowered, detail.Data.MoneyRefundable));
 
         // The customer pays the 118 still owed (UPI, oldest due first): nothing is open any more.
         db.ChangeTracker.Clear();

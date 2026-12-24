@@ -86,6 +86,12 @@ function saleBody(item, total) {
   };
 }
 const post = (body, key, signal) => call('POST', '/sales', body, { 'Idempotency-Key': key }, signal);
+// The bill-by-ID lookup returns the stored result as it was saved (property names may be "SaleId" or "saleId").
+const saleIdOf = (data) => {
+  if (!data || typeof data !== 'object') return undefined;
+  const hit = Object.entries(data).find(([k]) => k.toLowerCase() === 'saleid');
+  return hit ? hit[1] : undefined;
+};
 
 function stats(list) {
   const s = [...list].sort((a, b) => a - b);
@@ -133,12 +139,12 @@ async function main() {
   {
     const key = randomUUID(); const body = saleBody(item, total);
     const a = await post(body, key); const b = await post(body, key);
-    checks.push({ check: 'same ID sent again', ok: a.status === 200 && b.status === 200 && a.data?.saleId === b.data?.saleId, detail: `HTTP ${a.status}/${b.status}` });
+    checks.push({ check: 'same ID sent again', ok: a.status === 200 && b.status === 200 && !!saleIdOf(a.data) && saleIdOf(a.data) === saleIdOf(b.data), detail: `HTTP ${a.status}/${b.status}, same bill ${saleIdOf(a.data) === saleIdOf(b.data)}` });
   }
   {
     const key = randomUUID(); const body = saleBody(item, total);
     const [a, b] = await Promise.all([post(body, key), post(body, key)]);
-    checks.push({ check: 'same ID sent twice at once', ok: a.status === 200 && b.status === 200 && a.data?.saleId === b.data?.saleId, detail: `HTTP ${a.status}/${b.status}` });
+    checks.push({ check: 'same ID sent twice at once', ok: a.status === 200 && b.status === 200 && !!saleIdOf(a.data) && saleIdOf(a.data) === saleIdOf(b.data), detail: `HTTP ${a.status}/${b.status}, same bill ${saleIdOf(a.data) === saleIdOf(b.data)}` });
   }
   {
     const key = randomUUID(); const body = saleBody(item, total);
@@ -149,7 +155,8 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1500));
     const again = await post(body, key);
     const check = await call('GET', `/sales/by-idempotency-key/${key}`);
-    checks.push({ check: 'answer lost, sent again with the same ID', ok: again.status === 200 && check.status === 200 && check.data?.saleId === again.data?.saleId, detail: `HTTP ${again.status}, lookup ${check.status}` });
+    const same = !!saleIdOf(again.data) && saleIdOf(check.data) === saleIdOf(again.data);
+    checks.push({ check: 'answer lost, sent again with the same ID', ok: again.status === 200 && check.status === 200 && same, detail: `HTTP ${again.status}, lookup ${check.status}, lookup finds the same bill ${same}` });
   }
 
   const result = {

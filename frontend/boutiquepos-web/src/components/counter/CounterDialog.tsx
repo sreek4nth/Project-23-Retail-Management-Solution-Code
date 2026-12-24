@@ -29,7 +29,7 @@ export default function CounterDialog({ title, onClose, onKeyDown, width = '640p
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
           onKeyDown?.(e);
         }}
-        style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '16px 20px', width, maxWidth: '96vw', maxHeight: '90vh', overflowY: 'auto' }}
+        style={{ background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', borderRadius: 'var(--rs-radius)', padding: '16px 20px', width, maxWidth: '96vw', maxHeight: '90vh', overflowY: 'auto' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--rs-neutral-900)' }}>{title}</h3>
