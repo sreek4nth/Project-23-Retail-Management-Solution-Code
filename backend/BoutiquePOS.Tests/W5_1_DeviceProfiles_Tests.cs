@@ -121,6 +121,11 @@ public class W5_1_DeviceProfiles_Tests
         var tested = await Test(managerB, printerB.Data.Id, "Passed", "Synthetic sample aligned on screen only");
         Assert.True(tested.IsSuccess, tested.Error);
         Assert.Equal(("Passed", 1), (tested.Data!.LastTestOutcome, tested.Data.Version));
+        // W5.1-5: a change makes a new version that has not been tested; the earlier test does not carry over
+        var printerChange = new SaveDeviceProfile_Command { Id = printerB.Data.Id, ExpectedVersion = 1, Kind = "Printer", Alias = "Synthetic printer", Model = "Synthetic dot-matrix", Connection = "USB", ShopId = shopB, CounterId = counterB, PaperLayout = "text-40 on continuous paper" };
+        var printerV2 = await Save(managerB, printerChange);
+        Assert.True(printerV2.IsSuccess, printerV2.Error);
+        Assert.Equal((2, (string?)null, (DateTime?)null), (printerV2.Data!.Version, printerV2.Data.LastTestOutcome, printerV2.Data.LastTestAt));
 
         // the counter's profiles
         await using (var db = new BoutiqueDbContext(options, tenant))

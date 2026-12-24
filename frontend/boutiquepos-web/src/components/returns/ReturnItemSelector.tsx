@@ -183,7 +183,7 @@ export default function ReturnItemSelector({ items, selected, onChange, quote, s
               {selected.length} item type{selected.length !== 1 ? 's' : ''} selected
             </span>
             <div style={{ textAlign: 'right' }}>
-              <p style={{ margin: 0, fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Total Refundable</p>
+              <p style={{ margin: 0, fontSize: '11px', color: 'var(--rs-neutral-600)' }}>Value of goods returned</p>
               <p style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--rs-primary)' }}>{formatMoney(totalRefund)}</p>
             </div>
           </div>
