@@ -17,6 +17,7 @@ const KINDS: { kind: OpeningImportKind; label: string }[] = [
   { kind: 'Suppliers', label: 'Suppliers' },
   { kind: 'CustomerDues', label: 'Customer opening dues (they owe us)' },
   { kind: 'SupplierDues', label: 'Supplier opening dues (we owe them)' },
+  { kind: 'OpeningStock', label: 'Opening stock by shop / godown (with unit cost)' },
 ];
 const STATUS_TEXT: Record<string, string> = {
   New: 'New',
@@ -52,7 +53,7 @@ export default function OpeningImportPage() {
     setFileName(file.name);
     setRows(parsed.rows);
     if (parsed.rows.length === 0) setError('The file has no rows under the header.');
-    else if (parsed.badAmountRows.length > 0) setError(`Amount is not a plain number on row(s) ${parsed.badAmountRows.join(', ')}. Those rows will show as not valid.`);
+    else if (parsed.badAmountRows.length > 0) setError(`An amount, quantity or cost is not a plain number on row(s) ${parsed.badAmountRows.join(', ')}. Those rows will show as not valid.`);
   };
 
   const runPreview = async () => {
@@ -83,7 +84,8 @@ export default function OpeningImportPage() {
   };
 
   const result = receipt ?? preview;
-  const isDues = kind === 'CustomerDues' || kind === 'SupplierDues';
+  const isStock = kind === 'OpeningStock';
+  const isDues = kind === 'CustomerDues' || kind === 'SupplierDues' || isStock;   // money per business
 
   return (
     <div className="rms-page">
@@ -102,7 +104,8 @@ export default function OpeningImportPage() {
         </label>
         <p className="rms-muted" aria-label="Columns">
           CSV columns: <code>{COLUMNS[kind].join(',')}</code>
-          {isDues && ' — shop_code chooses the business books (main shop when empty); as_of_date is yyyy-mm-dd or dd-mm-yyyy.'}
+          {isDues && !isStock && ' — shop_code chooses the business books (main shop when empty); as_of_date is yyyy-mm-dd or dd-mm-yyyy.'}
+          {isStock && ' — quantity in the item\'s base unit; shop_code (main shop when empty) and godown_code choose the place; unit_cost sets the stock value. Import the catalog first, without stock.'}
         </p>
         <label>
           CSV file
@@ -128,8 +131,8 @@ export default function OpeningImportPage() {
 
           {result.entityTotals.length > 0 && (
             <ScrollBox>
-              <table aria-label="Dues per business">
-                <thead><tr><th style={th}>Business (books)</th><th style={th}>New rows</th><th style={th}>New amount</th><th style={th}>Already imported</th><th style={th}>Amount already imported</th></tr></thead>
+              <table aria-label={isStock ? 'Stock value per business' : 'Dues per business'}>
+                <thead><tr><th style={th}>Business (books)</th><th style={th}>New rows</th><th style={th}>{isStock ? 'New stock value' : 'New amount'}</th><th style={th}>Already imported</th><th style={th}>{isStock ? 'Stock value already imported' : 'Amount already imported'}</th></tr></thead>
                 <tbody>
                   {result.entityTotals.map((t) => (
                     <tr key={t.legalEntityId ?? 'none'}>
@@ -144,7 +147,7 @@ export default function OpeningImportPage() {
 
           <ScrollBox>
             <table aria-label="Rows">
-              <thead><tr><th style={th}>Row</th><th style={th}>Status</th><th style={th}>Key</th><th style={th}>Name</th>{isDues && <><th style={th}>Business</th><th style={th}>Amount</th></>}<th style={th}>Notes</th></tr></thead>
+              <thead><tr><th style={th}>Row</th><th style={th}>Status</th><th style={th}>Key</th><th style={th}>Name</th>{isDues && <><th style={th}>Business</th><th style={th}>{isStock ? 'Value' : 'Amount'}</th></>}<th style={th}>Notes</th></tr></thead>
               <tbody>
                 {result.rows.map((r) => (
                   <tr key={r.rowNumber}>

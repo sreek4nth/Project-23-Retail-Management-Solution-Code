@@ -1,5 +1,5 @@
 // W6-1a (W6-01): opening data import of customers, suppliers and opening dues (owner only).
-export type OpeningImportKind = 'Customers' | 'Suppliers' | 'CustomerDues' | 'SupplierDues';
+export type OpeningImportKind = 'Customers' | 'Suppliers' | 'CustomerDues' | 'SupplierDues' | 'OpeningStock';
 export type OpeningRowStatus = 'New' | 'AlreadyImported' | 'Conflict' | 'Invalid' | 'DuplicateInFile';
 
 export interface OpeningRowInput {
@@ -18,6 +18,11 @@ export interface OpeningRowInput {
   amount?: number;
   asOfDate?: string; // yyyy-MM-dd
   reference?: string;
+  // W6-1b opening stock
+  sku?: string;
+  godownCode?: string;
+  quantity?: number;
+  unitCost?: number;
 }
 
 export interface OpeningRowResult {

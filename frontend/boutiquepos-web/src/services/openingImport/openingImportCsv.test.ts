@@ -20,3 +20,12 @@ describe('opening data CSV (W6-1a)', () => {
     expect(parseOpeningCsv('').rows).toEqual([]);
   });
 });
+
+describe('opening stock CSV (W6-1b)', () => {
+  it('reads sku, place codes, quantity and unit cost', () => {
+    const { rows, badAmountRows } = parseOpeningCsv('sku,shop_code,godown_code,quantity,unit_cost,as_of_date\nPUTTI-20,S1,G1,2.5,640.75,31/03/2026\nBRUSH-4,,,x,10,2026-03-31\n');
+    expect(rows[0]).toEqual({ rowNumber: 1, sku: 'PUTTI-20', shopCode: 'S1', godownCode: 'G1', quantity: 2.5, unitCost: 640.75, asOfDate: '2026-03-31' });
+    expect(rows[1]).toEqual({ rowNumber: 2, sku: 'BRUSH-4', unitCost: 10, asOfDate: '2026-03-31' });
+    expect(badAmountRows).toEqual([2]);
+  });
+});
