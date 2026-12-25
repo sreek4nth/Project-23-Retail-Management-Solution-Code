@@ -25,6 +25,20 @@ public static class StockPlacementService
     public const string OpeningSource = "Opening";
     public const string TransferSource = "Transfer";
 
+    // W6-1b: a posting may name the exact place of one ledger row (opening stock at a chosen shop or godown).
+    // Set around the SaveChanges that adds the row; the place is then stored on its location movement.
+    private static readonly AsyncLocal<Dictionary<Guid, StockPlace>?> PlaceOverrides = new();
+
+    public static async Task<T> WithPlacesAsync<T>(IReadOnlyDictionary<Guid, StockPlace> places, Func<Task<T>> save)
+    {
+        var previous = PlaceOverrides.Value;
+        var map = previous is null ? new Dictionary<Guid, StockPlace>() : new Dictionary<Guid, StockPlace>(previous);
+        foreach (var (ledgerId, place) in places) map[ledgerId] = place;
+        PlaceOverrides.Value = map;
+        try { return await save(); }
+        finally { PlaceOverrides.Value = previous; }
+    }
+
     public static async Task<StockPlace?> DefaultPlaceAsync(IAppDbContext db, Guid tenantId, CancellationToken ct = default)
     {
         var shop = await db.Shops.AsNoTracking().IgnoreQueryFilters()
@@ -186,6 +200,7 @@ public static class StockPlacementService
     // Where a ledger movement happened: the bill's shop for sales and returns, else the default place.
     private static async Task<StockPlace> PlaceForLedgerAsync(IAppDbContext db, Guid tenantId, InventoryLedger ledger, StockPlace fallback, CancellationToken ct)
     {
+        if (PlaceOverrides.Value is { } overrides && overrides.TryGetValue(ledger.Id, out var chosen)) return chosen;   // W6-1b
         Guid? shopId = null;
         switch (ledger.MovementType)
         {

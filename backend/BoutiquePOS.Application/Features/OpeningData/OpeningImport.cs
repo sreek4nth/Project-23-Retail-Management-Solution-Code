@@ -45,8 +45,9 @@ public static class OpeningImportKinds
     public const string Suppliers = "Suppliers";
     public const string CustomerDues = "CustomerDues";
     public const string SupplierDues = "SupplierDues";
-    public static readonly string[] All = { Customers, Suppliers, CustomerDues, SupplierDues };
-    public static string JobKind(string kind) => "Opening" + kind;   // BulkJob.Kind (max 30)
+    public const string OpeningStock = "OpeningStock";   // W6-1b
+    public static readonly string[] All = { Customers, Suppliers, CustomerDues, SupplierDues, OpeningStock };
+    public static string JobKind(string kind) => kind == OpeningStock ? OpeningStock : "Opening" + kind;   // BulkJob.Kind (max 30)
     public static bool IsOpeningJob(string jobKind) => jobKind.StartsWith("Opening", StringComparison.Ordinal);
 }
 
@@ -83,6 +84,11 @@ public class OpeningRowInput
     public decimal? Amount { get; set; }
     public DateOnly? AsOfDate { get; set; }
     public string? Reference { get; set; }
+    // W6-1b opening stock
+    public string? Sku { get; set; }
+    public string? GodownCode { get; set; }
+    public decimal? Quantity { get; set; }
+    public decimal? UnitCost { get; set; }
 }
 
 public class OpeningRowResult
@@ -210,6 +216,7 @@ public class OpeningImport_Handler : IRequestHandler<OpeningImport_Command, Resu
                 OpeningImportKinds.Customers => await AddCustomerAsync(tenantId, input, ct),
                 OpeningImportKinds.Suppliers => await AddSupplierAsync(tenantId, input, ct),
                 OpeningImportKinds.CustomerDues => await AddCustomerDueAsync(input, plan.Targets[row.RowNumber], reason, ct),
+                OpeningImportKinds.OpeningStock => await OpeningStockRules.PostAsync(_db, tenantId, _user.UserId, input, plan.StockTargets[row.RowNumber], reason, ct),
                 _ => await AddSupplierDueAsync(tenantId, input, plan.Targets[row.RowNumber], reason, ct),
             };
             if (error is not null)
@@ -342,7 +349,9 @@ public class OpeningImport_Handler : IRequestHandler<OpeningImport_Command, Resu
             OperationKey = c.OperationKey is null ? null : OpeningRules.Trim(c.OperationKey, 64),
             ScopeLabel = c.Kind is OpeningImportKinds.CustomerDues or OpeningImportKinds.SupplierDues
                 ? "Opening dues, in the books of each row's shop entity (main shop when empty)"
-                : "Parties belong to the whole business",
+                : c.Kind == OpeningImportKinds.OpeningStock
+                    ? "Opening stock at each row's shop or godown (main shop when empty), valued at the row's unit cost"
+                    : "Parties belong to the whole business",
         };
     }
 }
@@ -374,6 +383,7 @@ public static class OpeningRules
         public OpeningPreview_Response Response { get; } = new();
         public Dictionary<int, OpeningRowInput> Inputs { get; } = new();
         public Dictionary<int, Target> Targets { get; } = new();
+        public Dictionary<int, OpeningStockRules.StockTarget> StockTargets { get; } = new();   // W6-1b
     }
 
     public static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -402,6 +412,7 @@ public static class OpeningRules
 
     public static async Task<Plan> PlanAsync(IAppDbContext db, Guid tenantId, string kind, List<OpeningRowInput> rows, CancellationToken ct)
     {
+        if (kind == OpeningImportKinds.OpeningStock) return await OpeningStockRules.PlanAsync(db, tenantId, rows, ct);   // W6-1b
         var plan = new Plan();
         var p = plan.Response;
         p.Kind = kind;

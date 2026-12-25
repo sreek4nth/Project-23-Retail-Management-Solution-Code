@@ -74,4 +74,24 @@ describe('OpeningImportPage (W6-1a)', () => {
     expect(box.textContent).toContain('Only the owner can import opening data.');
     expect(box.querySelector('input[type="file"]')).toBeNull();
   });
+
+  it('offers opening stock with its columns and calls the money a stock value (W6-1b)', async () => {
+    svc.preview.mockResolvedValue({ ...preview, kind: 'OpeningStock' });
+    await render();
+    const select = box.querySelector('select') as HTMLSelectElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'OpeningStock');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(box.textContent).toContain('sku,shop_code,godown_code,quantity,unit_cost,as_of_date,reference');
+    expect(box.textContent).toContain('Import the catalog first, without stock.');
+    const input = box.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [{ name: 'stock.csv', text: async () => 'sku,quantity,unit_cost,as_of_date\nSYN-1,2,50,2026-12-01\n' }] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await flush();
+    await act(async () => { button('Preview').click(); });
+    await flush();
+    expect(svc.preview).toHaveBeenCalledWith('OpeningStock', [{ rowNumber: 1, sku: 'SYN-1', quantity: 2, unitCost: 50, asOfDate: '2026-12-01' }]);
+    expect(box.textContent).toContain('New stock value');
+  });
 });

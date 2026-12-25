@@ -8,12 +8,16 @@ export const COLUMNS: Record<OpeningImportKind, string[]> = {
   Suppliers: ['name', 'gstin', 'mobile', 'email', 'contact_person', 'address', 'city', 'state', 'pincode'],
   CustomerDues: ['mobile', 'shop_code', 'amount', 'as_of_date', 'reference'],
   SupplierDues: ['supplier_code', 'gstin', 'name', 'shop_code', 'amount', 'as_of_date', 'reference'],
+  OpeningStock: ['sku', 'shop_code', 'godown_code', 'quantity', 'unit_cost', 'as_of_date', 'reference'],
 };
+
+const NUMBER_FIELDS = new Set<keyof OpeningRowInput>(['amount', 'quantity', 'unitCost']);
 
 const FIELD: Record<string, keyof OpeningRowInput> = {
   name: 'name', mobile: 'mobile', phone: 'mobile', email: 'email', address: 'address', contact_person: 'contactPerson',
   gstin: 'gstin', city: 'city', state: 'state', pincode: 'pincode', supplier_code: 'supplierCode', shop_code: 'shopCode',
   amount: 'amount', as_of_date: 'asOfDate', reference: 'reference',
+  sku: 'sku', godown_code: 'godownCode', quantity: 'quantity', unit_cost: 'unitCost',
 };
 
 /** yyyy-mm-dd stays; dd-mm-yyyy or dd/mm/yyyy becomes yyyy-mm-dd; anything else is sent as typed (the server refuses it). */
@@ -35,10 +39,10 @@ export function parseOpeningCsv(text: string): { rows: OpeningRowInput[]; badAmo
       const field = FIELD[h];
       const raw = (cells[j] ?? '').trim();
       if (!field || raw === '') return;
-      if (field === 'amount') {
+      if (NUMBER_FIELDS.has(field)) {
         const n = Number(raw);
-        if (Number.isFinite(n)) row.amount = n;
-        else badAmountRows.push(i);
+        if (Number.isFinite(n)) (row as unknown as Record<string, number>)[field] = n;
+        else if (!badAmountRows.includes(i)) badAmountRows.push(i);
       } else if (field === 'asOfDate') {
         row.asOfDate = normaliseDate(raw);
       } else {
