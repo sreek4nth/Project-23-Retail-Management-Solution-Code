@@ -6,12 +6,12 @@ change after seeing the numbers on the real shop computer (GAP-W5-002, DEC-10). 
 evidence.
 
 All data is synthetic: item codes start with `SYNV-`, customer mobiles with `70000`. The scripts refuse any address
-that is not `localhost`. The password is typed with `Read-Host`; it is never printed or written.
+that is not `localhost`. The password is typed with `Read-Host -AsSecureString` (hidden on screen); it is never printed or written.
 
 ## 1. Build the volume (owner)
 ```powershell
 $env:P23_API = "http://localhost:5210/api"; $env:P23_STORE = "c4-walkthrough"; $env:P23_EMAIL = "owner@c4walkthrough.test"
-$env:P23_PASSWORD = Read-Host "Password"
+$sec = Read-Host "Password" -AsSecureString; $env:P23_PASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password; Remove-Variable sec
 $env:P23_ITEMS = "3000"; $env:P23_CUSTOMERS = "2000"
 node scripts/load/seed-volume.mjs
 ```
@@ -20,7 +20,7 @@ import screens' APIs (preview, then import). Running it again adds nothing. The 
 
 ## 2. Add bills (cashier, with an open shift)
 ```powershell
-$env:P23_EMAIL = "cashier@c4walkthrough.test"; $env:P23_PASSWORD = Read-Host "Password"
+$env:P23_EMAIL = "cashier@c4walkthrough.test"; $sec = Read-Host "Password" -AsSecureString; $env:P23_PASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password; Remove-Variable sec
 $env:P23_CODE = "SYNV-00001"; $env:P23_COUNTERS = "4"; $env:P23_BILLS = "50"
 node scripts/load/counter-load.mjs
 ```
@@ -28,7 +28,7 @@ This is the W5.1 counter load: lookup, scan, posting and the exactly-once checks
 
 ## 3. Time the reads (owner)
 ```powershell
-$env:P23_EMAIL = "owner@c4walkthrough.test"; $env:P23_PASSWORD = Read-Host "Password"
+$env:P23_EMAIL = "owner@c4walkthrough.test"; $sec = Read-Host "Password" -AsSecureString; $env:P23_PASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password; Remove-Variable sec
 $env:P23_USERS = "3"; $env:P23_REPEAT = "10"
 node scripts/load/read-load.mjs
 Remove-Item Env:P23_PASSWORD

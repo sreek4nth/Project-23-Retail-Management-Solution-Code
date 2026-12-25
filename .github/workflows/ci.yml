@@ -94,6 +94,16 @@ jobs:
           python3 scripts/verify-trx.py ci-evidence/backend/*.trx | tee ci-evidence/backend/verify.txt
           { echo "### Backend"; echo '```'; cat ci-evidence/backend/verify.txt; echo "migrations applied: $(cat ci-evidence/backend/migration-count.txt 2>/dev/null)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: AT-01..AT-10 component evidence (W6-4; never an acceptance result)
+        if: always()
+        run: |
+          rc=0
+          python3 scripts/acceptance/at-component-report.py scripts/acceptance/at-map.json ci-evidence/backend/*.trx \
+            > ci-evidence/backend/at-component.md || rc=$?
+          cat ci-evidence/backend/at-component.md
+          cat ci-evidence/backend/at-component.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

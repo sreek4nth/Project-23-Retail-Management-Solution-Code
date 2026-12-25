@@ -1,0 +1,65 @@
+{
+  "_about": "W6-4: maps customer acceptance scenarios AT-01..AT-10 to the automated tests that give COMPONENT evidence. A green component row never closes an AT row: the integrated run needs approved customer samples, witnesses and signed disposition (Set 04 06_Customer_Acceptance). Synthetic data only.",
+  "scenarios": [
+    {
+      "id": "AT-01",
+      "scope": "NR-01..03 two-shop access, first shop bills / second fulfils, entity ledgers, deny other shop",
+      "classes": ["W1_ShopAccess_Validation_Tests", "W1_ShopAccess_Db_Tests", "W1_OrganizationScope_Validation_Tests", "W1_OrganizationScope_Db_Tests", "W4_Deliveries_Tests", "W4_EntityBooks_Tests", "W6_0b_ShopScope_HttpTests", "W6_F84_InvoiceIdentity_Tests", "W5_1_LegacyScope_Tests", "TenantIsolationTests"],
+      "not_covered": ["Cross-entity B2B billing and delivery waits for DEC-01 (refused today, by design)", "B2B invoice to a registered customer GSTIN is not separately evidenced", "Approved owner/accountant sample and witness"]
+    },
+    {
+      "id": "AT-02",
+      "scope": "NR-04..08 search without code, classification, units, rates, history, copied estimates",
+      "classes": ["W1_ProductSearch_Tests", "W1_BrandRule_Tests", "W1_Units_Tests", "W1_VariantUnits_Tests", "W1_LineUnits_Tests", "W2_SaleUnits_Tests", "W1_BillingRates_Tests", "W1_VariantRates_Tests", "W1_PriceHistory_Tests", "W2_Estimates_Tests"],
+      "not_covered": ["Which classification is mandatory is a customer rule (not inferred; brand rule defaults to optional)", "Approved sample items, units and rates"]
+    },
+    {
+      "id": "AT-03",
+      "scope": "NR-09..10 convert estimate, cash/UPI/card/credit/mixed, return/refund, no double post",
+      "classes": ["W2_EstimateConversion_Tests", "CompleteSaleTenderMappingTests", "CreditSale_Completion_Tests", "C4_G02_CreditSale_HttpTests", "C4_P0_ReturnRefund_Tests", "C4_P0C_RefundRecoveryTests", "W2_ReturnRetry_Tests", "W5_1_CreditReturn_Tests", "ProcessExchange_SettlementTests", "W2_BillingIntegrity_Tests", "W2_OperationStatus_Tests", "W4_OperationKeys_Tests"],
+      "not_covered": ["UPI/card are recorded tenders only; no payment confirmation (out of scope)", "Approved sample bills"]
+    },
+    {
+      "id": "AT-04",
+      "scope": "NR-11..12 purchase, free stock, bill/CD, freight, tax, return, payable/valuation/cost",
+      "classes": ["W3_PurchaseCosting_Tests", "W3_PurchaseQuantities_Tests", "W3_SupplierSettlement_Tests", "W3_GoodsReceiptPlace_Tests", "GoodsReceipt_CostLayerTests", "PostSupplierBill_MatchTests", "SupplierBillDiscrepancy_Tests", "SupplierUnbilledReceipt_Tests", "PostPurchaseReturn_Tests", "W4_Payables_Tests", "SupplierPayablesReport_Tests", "InventoryValuationReport_Tests"],
+      "not_covered": ["Approved supplier sample bills and the accountant's costing rule set"]
+    },
+    {
+      "id": "AT-05",
+      "scope": "NR-13 read PDF/scan into draft, correct line, reject duplicate/unreadable, post once",
+      "classes": ["W3_SupplierDocuments_Tests", "W3_ReviewWorkspace_Tests", "W3_Ocr_Tests", "W3_ExtractionProvider_Tests", "W3_DocumentTemplates_Tests"],
+      "not_covered": ["Actual agreed supplier PDFs/scans", "External AI stays disabled (not approved)"]
+    },
+    {
+      "id": "AT-06",
+      "scope": "NR-14..15 stock history, shortage, count/damage, replenishment, unit/branch reconcile",
+      "classes": ["W2_StockPlacement_Tests", "W2_StockCount_Tests", "DisposeStock_Tests", "RequestDamagedStockToken_Tests", "StockAdjustment_CostLayerTests", "W6_1b_OpeningStock_Tests", "DashboardSummary_Tests"],
+      "not_covered": ["Minimum stock / replenishment list has a frontend test only (MinimumStockPage.test.tsx), no backend test", "Shortage policy is a customer rule", "Approved stock sample"]
+    },
+    {
+      "id": "AT-07",
+      "scope": "NR-16..18 opening dues, credit sales, payments, partial allocation, reversals, expense, DayBook",
+      "classes": ["CustomerOpeningBalance_Tests", "W6_1a_OpeningImport_Tests", "W4_Receivables_Tests", "RecordCollection_Tests", "CollectionReversal_Tests", "GetCollections_Tests", "CustomerBalancesReport_Tests", "W4_DayBook_Tests", "W4_CashierClose_Tests", "DailyReconciliation_Tests", "RecordCashMovement_Tests", "CloseShift_Tests"],
+      "not_covered": ["Approved opening balances from Xenia (DEC-10)", "Physical cash count witnessed on site"]
+    },
+    {
+      "id": "AT-08",
+      "scope": "NR-19..21 painter commission, return, manual payout, report filters, print, manual sharing",
+      "classes": ["W5_Commission_Tests", "W5_Print_Tests", "W2_Reprint_Tests", "W5_BusinessReports_Tests", "W5_UpiQr_Tests", "MarginReport_Tests", "TaxHsnReport_Tests"],
+      "not_covered": ["Actual printer paper and alignment (GAP-W5.1-001)", "Manual sharing demo on the customer's phone", "No automated payout and no WhatsApp API (not authorized)"]
+    },
+    {
+      "id": "AT-09",
+      "scope": "NR-22..24 unauthorized access/export denied, export during billing, migration, restore, failure and retry",
+      "classes": ["C4_ValSec_HttpAuthorizationAndTenantIsolation_Tests", "W6_0a_Security_HttpTests", "Dsec7AuthBoundaryTests", "C4_G05_FinancialAuthorization_HttpTests", "W2_CostVisibility_Tests", "W1_LoginEvents_Tests", "W1_SupportAccess_Tests", "W1_JwtSecretPolicy_Tests", "W1_HealthAndCorrelation_Http_Tests", "W5_BulkJobs_Tests", "W5_AdminOps_Tests", "W5_1_OperationTimings_Tests", "Dcore2ConcurrencyTests", "W6_1a_OpeningImport_Tests"],
+      "not_covered": ["Backup restore into an isolated copy is a manual check (W6-2 runbook), not an automated test", "Export during billing timing (W6-3 run, targets not approved)", "Real migration of approved Xenia data (DEC-10)"]
+    },
+    {
+      "id": "AT-10",
+      "scope": "NR-25 customer representative end-to-end day, hardware, defects dispositioned, signed readiness",
+      "classes": [],
+      "not_covered": ["Needs the customer representative, actual hardware, defect disposition and signed readiness; nothing automated can stand in"]
+    }
+  ]
+}

@@ -15,9 +15,9 @@
 // Before running: start the backend; sign in on screen as the same user and open a shift at a shop and counter;
 // have a synthetic item with stock whose exact code you pass in P23_CODE (enough stock for every bill).
 //
-// PowerShell example (type the password when asked by Read-Host, so it is not kept in history):
+// PowerShell example (type the password when asked by Read-Host -AsSecureString, so it is not kept in history):
 //   $env:P23_API = "http://localhost:5210/api"; $env:P23_STORE = "c4-walkthrough"; $env:P23_EMAIL = "cashier@c4walkthrough.test"
-//   $env:P23_PASSWORD = Read-Host "Password"; $env:P23_CODE = "<synthetic item code>"
+//   $sec = Read-Host "Password" -AsSecureString; $env:P23_PASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password; Remove-Variable sec; $env:P23_CODE = "<synthetic item code>"
 //   node scripts/load/counter-load.mjs
 //   Remove-Item Env:P23_PASSWORD
 //
