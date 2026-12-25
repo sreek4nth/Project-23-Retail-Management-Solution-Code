@@ -15,6 +15,7 @@ import { monitoringService } from '../services/integrations/monitoringService';
 import { purchaseOrderService } from '../services/purchaseOrders/purchaseOrderService';
 import KpiCard from '../components/reports/KpiCard';
 import OwnerDashboard from '../components/dashboard/OwnerDashboard';
+import BackupWarning from '../components/dashboard/BackupWarning';
 import type { DashboardSummary } from '../types/reports';
 
 const fmt = (n: number) =>
@@ -92,6 +93,9 @@ export default function DashboardPage() {
               : 'Business overview — figures cover all your shops together.'}
         </p>
       </div>
+
+      {/* W6-2: backup needs attention (owner only, as the backup records on the server). */}
+      {(user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin') && <BackupWarning />}
 
       {/* W5 slice 5 (W5-05): owner / manager figures by scope, tied to posted records, with drill-down. */}
       {managerData && <OwnerDashboard />}

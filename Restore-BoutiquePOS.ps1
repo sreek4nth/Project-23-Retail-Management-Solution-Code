@@ -4,7 +4,9 @@ param(
     [string]$TargetDb = "boutiquepos_c1_restoretest",
     [string]$DbUser = "postgres",
     [string]$DbPassword = $env:PGPASSWORD,
-    [string]$PgBin = ""
+    [string]$PgBin = "",
+    # W6-2: the live database to compare counts with (counts differ when something was posted after the backup).
+    [string]$SourceDb = "boutiquepos_c1"
 )
 $ErrorActionPreference = "Stop"
 # W5-7: find the PostgreSQL tools (any installed version), not one fixed version folder.
@@ -59,6 +61,36 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "  Restored backup SHA-256: $sha"
     Write-Host "  Migrations in copy:    $migrations"
     Write-Host "  Bills in copy:         $bills"
+
+    # W6-2: row counts of the main records in the copy and in the live database. A difference means either that
+    # something was posted after the backup was taken, or that the restore is incomplete - check which.
+    $tables = @('__EFMigrationsHistory', 'sales', 'invoices', 'sale_items', 'customers', 'Suppliers', 'customer_ledgers',
+        'supplier_ledgers', 'supplier_bills', 'inventory_stocks', 'inventory_ledger', 'location_stocks', 'posted_operations', 'audit_logs')
+    $sql = (($tables | ForEach-Object { "SELECT '$_' AS t, count(*) FROM `"$_`"" }) -join " UNION ALL ") + ";"
+    $copyCounts = @{}; $liveCounts = @{}
+    ($sql | & $psql -U $DbUser -d $TargetDb -t -A -F '|') | Where-Object { $_ } | ForEach-Object { $cells = $_ -split '\|'; $copyCounts[$cells[0]] = $cells[1] }
+    $liveRows = $sql | & $psql -U $DbUser -d $SourceDb -t -A -F '|'
+    $liveOk = ($LASTEXITCODE -eq 0)
+    if ($liveOk) { $liveRows | Where-Object { $_ } | ForEach-Object { $cells = $_ -split '\|'; $liveCounts[$cells[0]] = $cells[1] } }
+    Write-Host "Counts (copy / live '$SourceDb'):" -ForegroundColor Cyan
+    $diff = 0
+    foreach ($t in $tables) {
+        $c = $copyCounts[$t]
+        $l = if ($liveOk) { $liveCounts[$t] } else { "?" }
+        if ($c -eq $l) { $mark = "same" } else { $mark = "DIFFERENT"; $diff++ }
+        Write-Host ("  {0,-22} {1,10} / {2,-10} {3}" -f $t, $c, $l, $mark)
+    }
+    if ($diff -eq 0) { Write-Host "All counts are the same as the live database." -ForegroundColor Green }
+    else { Write-Host "$diff count(s) differ: check whether anything was posted after the backup was taken." -ForegroundColor Yellow }
+
+    # W6-2: an isolated service on the copy (another port; the live service and database are not touched).
+    Write-Host "To start an isolated service on this copy (new PowerShell window, in the backend folder):" -ForegroundColor Cyan
+    Write-Host '  $sec = Read-Host "DB password" -AsSecureString'
+    Write-Host "  `$pw  = [System.Net.NetworkCredential]::new('', `$sec).Password"
+    Write-Host ('  $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=' + $TargetDb + ';Username=' + $DbUser + ';Password=$pw"')
+    Write-Host '  Remove-Variable pw, sec'
+    Write-Host '  dotnet run --project BoutiquePOS.API --no-launch-profile --urls http://localhost:5299'
+    Write-Host '  Then open http://localhost:5299/health/ready - it must answer Healthy.'
 } else {
     Write-Host "ERROR: restore failed with exit code $LASTEXITCODE" -ForegroundColor Red
     exit 1

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import BackupDiagnosticsPage from './BackupDiagnosticsPage';
+import BackupDiagnosticsPage, { receiptFields } from './BackupDiagnosticsPage';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -81,5 +81,29 @@ describe('Backup & diagnostics (W5 slice 6)', () => {
     await act(async () => { root.render(<MemoryRouter><BackupDiagnosticsPage /></MemoryRouter>); });
     expect(box.textContent).toContain('for the owner');
     expect(svc.backup).not.toHaveBeenCalled();
+  });
+
+  it('fills the backup form from the script receipt and refuses a file that is not one (W6-2)', async () => {
+    const receipt = JSON.stringify({ file: 'boutiquepos_backup_20261224_210000.sql', database: 'boutiquepos_c1', ranAtUtc: '2026-12-24 15:30', sizeBytes: 23622440, sha256: 'B'.repeat(64), copiedTo: 'E:\\Backups', copyVerified: true });
+    const f = receiptFields(receipt)!;
+    expect(f.sha256).toBe('b'.repeat(64));
+    expect(f.sizeBytes).toBe('23622440');
+    expect(f.method).toBe('Backup script (pg_dump) + checked second copy');
+    expect(f.notes).toBe('Receipt boutiquepos_backup_20261224_210000.sql');
+    expect(new Date(f.ranAt).toISOString()).toBe('2026-12-24T15:30:00.000Z');
+    expect(JSON.stringify(f)).not.toContain('Backups');   // the copy path is not stored
+    expect(receiptFields('not json')).toBeNull();
+    expect(receiptFields(JSON.stringify({ sha256: 'x', ranAtUtc: '2026-12-24 15:30' }))).toBeNull();
+
+    svc.backup.mockResolvedValue(overview());
+    await act(async () => { root.render(<MemoryRouter><BackupDiagnosticsPage /></MemoryRouter>); });
+    await flush();
+    const input = box.querySelector('input[aria-label="Fill from receipt"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [{ name: 'r.json', text: async () => receipt }] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await flush();
+    expect((box.querySelector('input[aria-label="SHA-256"]') as HTMLInputElement).value).toBe('b'.repeat(64));
+    expect((box.querySelector('input[aria-label="Size (bytes)"]') as HTMLInputElement).value).toBe('23622440');
+    expect(box.textContent).toContain('Filled from the receipt');
   });
 });
