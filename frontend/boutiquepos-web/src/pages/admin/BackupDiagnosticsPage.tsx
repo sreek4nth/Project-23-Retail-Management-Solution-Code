@@ -33,6 +33,25 @@ const localNow = () => {
 // W5-7: a pasted script line may carry its label ("SHA-256:  e46a…"); keep only the value. The server still checks 64 hex.
 const cleanSha = (s: string) => s.trim().replace(/^sha-?256\s*:?\s*/i, '').trim().toLowerCase();
 
+// W6-2: the .json receipt Backup-BoutiquePOS.ps1 writes next to each backup. Filling the form from it saves copying
+// the size and SHA-256 by hand. Nothing in the receipt is a password; the copy path is not stored.
+export interface BackupReceipt { file?: string; ranAtUtc?: string; sizeBytes?: number; sha256?: string; copyVerified?: boolean }
+export function receiptFields(text: string): { ranAt: string; sizeBytes: string; sha256: string; method: string; notes: string } | null {
+  let r: BackupReceipt;
+  try { r = JSON.parse(text.replace(/^\uFEFF/, '')) as BackupReceipt; } catch { return null; }
+  if (!r || typeof r.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(r.sha256) || typeof r.ranAtUtc !== 'string') return null;
+  const at = new Date(`${r.ranAtUtc.trim().replace(' ', 'T')}:00Z`);
+  if (Number.isNaN(at.getTime())) return null;
+  const local = new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return {
+    ranAt: local,
+    sizeBytes: typeof r.sizeBytes === 'number' ? String(r.sizeBytes) : '',
+    sha256: r.sha256.toLowerCase(),
+    method: r.copyVerified ? 'Backup script (pg_dump) + checked second copy' : 'Backup script (pg_dump)',
+    notes: r.file ? `Receipt ${r.file}` : '',
+  };
+}
+
 export default function BackupDiagnosticsPage() {
   const { user } = useAuth();
   const isOwner = user?.role === 'BoutiqueOwner' || user?.role === 'SuperAdmin';
@@ -77,6 +96,16 @@ export default function BackupDiagnosticsPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const fillFromReceipt = async (file: File | undefined) => {
+    setError('');
+    setMessage('');
+    if (!file) return;
+    const fields = receiptFields(await file.text());
+    if (!fields) { setError('That file is not a backup receipt (.json written by the backup script).'); return; }
+    setForm((f) => ({ ...f, kind: 'Backup', outcome: 'Succeeded', ...fields }));
+    setMessage('Filled from the receipt. Check the values, then press Record.');
   };
 
   const download = async () => {
@@ -128,6 +157,9 @@ export default function BackupDiagnosticsPage() {
       {data && (
         <section aria-label="Record a result" style={{ ...box, padding: 12, marginBottom: 16 }}>
           <h3 style={{ fontSize: 15, margin: '0 0 8px 0' }}>Record a result (copy it from the script's output)</h3>
+          <label style={{ display: 'block', fontSize: 13, marginBottom: 8 }}>Fill from receipt (.json next to the backup){' '}
+            <input aria-label="Fill from receipt" type="file" accept=".json,application/json" onChange={(e) => void fillFromReceipt(e.target.files?.[0])} />
+          </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end' }}>
             <label>What<br />
               <select aria-label="What" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as RecordBackupInput['kind'] })}>
