@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // W6-3 (W6-03; NR-25): builds a representative data volume on a LOCAL demo system with SYNTHETIC data only, through
 // the normal owner import APIs (same checks, preview then import, replay-safe). Never point it at customer data.
-//   - P23_ITEMS synthetic items (default 3000) with a stock quantity, via the catalog import (5000 rows per job at most);
+//   - P23_ITEMS synthetic items (default 3000) with a stock quantity, via the catalog import, in batches of P23_BATCH rows (default 250);
 //   - P23_CUSTOMERS synthetic customers (default 2000), via the opening data import.
 // Bills are added with counter-load.mjs (P23_BILLS x P23_COUNTERS; use P23_CODE=SYNV-00001, which has 1000 in stock). Running this again adds nothing: every row is
 // "already imported". Item codes start with SYNV- and customer mobiles with 70000, so they are easy to tell apart.
 //
 // PowerShell (sign in as the OWNER; type the password when asked):
 //   $env:P23_API = "http://localhost:5210/api"; $env:P23_STORE = "c4-walkthrough"; $env:P23_EMAIL = "owner@c4walkthrough.test"
-//   $env:P23_PASSWORD = Read-Host "Password"
+//   $sec = Read-Host "Password" -AsSecureString; $env:P23_PASSWORD = [System.Net.NetworkCredential]::new('', $sec).Password; Remove-Variable sec
 //   node scripts/load/seed-volume.mjs
 //   Remove-Item Env:P23_PASSWORD
 import { randomUUID } from 'node:crypto';
@@ -17,6 +17,8 @@ import { apiBase, client, env, required } from './lib.mjs';
 const api = apiBase();
 const need = required(['P23_STORE', 'P23_EMAIL', 'P23_PASSWORD']);
 const ITEMS = Math.max(1, Number(env('P23_ITEMS', '3000')));
+// W6-5: smaller batches keep each request well under the client's 5-minute response limit and show progress.
+const BATCH = Math.max(1, Math.min(5000, Number(process.env.P23_BATCH || 250)));
 const CUSTOMERS = Math.max(0, Number(env('P23_CUSTOMERS', '2000')));
 const { call, signIn } = client(api, need.P23_STORE);
 const brands = ['Synthetic Asian', 'Synthetic Berger', 'Synthetic Nerolac', 'Synthetic Dulux', 'Synthetic Indigo'];
@@ -49,10 +51,11 @@ async function ensureNamed(path, names) {
 async function catalog() {
   await ensureNamed('/Categories', kinds.map((k) => `Synthetic ${k}`));
   await ensureNamed('/Brands', brands);
-  for (let start = 1; start <= ITEMS; start += 5000) {
+  for (let start = 1; start <= ITEMS; start += BATCH) {
     const rows = [];
-    for (let i = start; i < Math.min(start + 5000, ITEMS + 1); i++) rows.push(itemRow(i));
+    for (let i = start; i < Math.min(start + BATCH, ITEMS + 1); i++) rows.push(itemRow(i));
     const t = performance.now();
+    console.log(`Items ${start}-${start + rows.length - 1}: checking...`);
     const p = await call('POST', '/catalog/import/preview', { rows });
     if (p.status !== 200) { console.error(`Catalog preview failed (HTTP ${p.status}): ${JSON.stringify(p.data).slice(0, 300)}`); process.exit(1); }
     const previewMs = Math.round(performance.now() - t);
@@ -66,11 +69,12 @@ async function catalog() {
 
 async function customers() {
   if (CUSTOMERS === 0) return;
-  for (let start = 1; start <= CUSTOMERS; start += 5000) {
+  for (let start = 1; start <= CUSTOMERS; start += BATCH) {
     const rows = [];
-    for (let i = start; i < Math.min(start + 5000, CUSTOMERS + 1); i++)
+    for (let i = start; i < Math.min(start + BATCH, CUSTOMERS + 1); i++)
       rows.push({ rowNumber: i, name: `Synthetic Customer ${String(i).padStart(5, '0')}`, mobile: `70000${String(i).padStart(5, '0')}` });
     const t = performance.now();
+    console.log(`Customers ${start}-${start + rows.length - 1}: checking...`);
     const p = await call('POST', '/opening-import/preview', { kind: 'Customers', rows });
     if (p.status !== 200) { console.error(`Customer preview failed (HTTP ${p.status}): ${JSON.stringify(p.data).slice(0, 300)}`); process.exit(1); }
     const previewMs = Math.round(performance.now() - t);

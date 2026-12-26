@@ -36,6 +36,13 @@ const cleanSha = (s: string) => s.trim().replace(/^sha-?256\s*:?\s*/i, '').trim(
 // W6-2: the .json receipt Backup-BoutiquePOS.ps1 writes next to each backup. Filling the form from it saves copying
 // the size and SHA-256 by hand. Nothing in the receipt is a password; the copy path is not stored.
 export interface BackupReceipt { file?: string; ranAtUtc?: string; sizeBytes?: number; sha256?: string; copyVerified?: boolean }
+// W6-5: the "How" text follows "What" while it is still one of the two default texts (a typed text is kept).
+const DEFAULT_METHOD: Record<string, string> = { Backup: 'Backup script (pg_dump)', RestoreTest: 'Restore script (psql)' };
+export function withKind<T extends { kind: string; method: string }>(form: T, kind: T['kind']): T {
+  const isDefault = form.method.trim() === '' || Object.values(DEFAULT_METHOD).includes(form.method.trim());
+  return { ...form, kind, method: isDefault ? (DEFAULT_METHOD[kind] ?? form.method) : form.method };
+}
+
 export function receiptFields(text: string): { ranAt: string; sizeBytes: string; sha256: string; method: string; notes: string } | null {
   let r: BackupReceipt;
   try { r = JSON.parse(text.replace(/^\uFEFF/, '')) as BackupReceipt; } catch { return null; }
@@ -162,7 +169,7 @@ export default function BackupDiagnosticsPage() {
           </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end' }}>
             <label>What<br />
-              <select aria-label="What" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as RecordBackupInput['kind'] })}>
+              <select aria-label="What" value={form.kind} onChange={(e) => setForm(withKind(form, e.target.value as RecordBackupInput['kind']))}>
                 <option value="Backup">Backup run</option>
                 <option value="RestoreTest">Restore test</option>
               </select>

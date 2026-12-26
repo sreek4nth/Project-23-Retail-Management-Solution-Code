@@ -8,6 +8,24 @@ evidence.
 All data is synthetic: item codes start with `SYNV-`, customer mobiles with `70000`. The scripts refuse any address
 that is not `localhost`. The password is typed with `Read-Host -AsSecureString` (hidden on screen); it is never printed or written.
 
+## 0. Before you start (W6-5)
+- **Use a separate copy, not the demo database.** The volume stays in the database it is imported into. Restore a backup
+  into `boutiquepos_c1_restoretest` (Backup_and_Recovery_Runbook.md, section 4) and start the backend on it.
+- **Use the shop's real size** (items, customers, bills per day) when it is known; 3000 / 2000 are placeholders, not
+  customer numbers.
+- **Turn off the SQL console log** for the timing run (it slows the server a lot). In the backend window, before `dotnet run`:
+  ```powershell
+  $sec = Read-Host "DB password" -AsSecureString; $pw = [System.Net.NetworkCredential]::new('', $sec).Password
+  $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=boutiquepos_c1_restoretest;Username=postgres;Password=$pw"
+  Remove-Variable pw, sec
+  ${env:Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command} = "Warning"
+  dotnet run --project BoutiquePOS.API
+  ```
+  Close that window afterwards and start the backend normally in a new one, to go back to the demo database.
+- The seed imports in batches of `P23_BATCH` rows (default 250). A large import holds the item and stock records until
+  it finishes, so other screens wait: run big imports outside shop hours. (Laptop finding 2026-12-26: 3000 items in one
+  job did not finish within 5 minutes with the SQL log on, and screens showed "Loading" meanwhile.)
+
 ## 1. Build the volume (owner)
 ```powershell
 $env:P23_API = "http://localhost:5210/api"; $env:P23_STORE = "c4-walkthrough"; $env:P23_EMAIL = "owner@c4walkthrough.test"

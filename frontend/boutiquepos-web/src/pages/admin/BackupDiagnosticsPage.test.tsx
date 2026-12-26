@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import BackupDiagnosticsPage, { receiptFields } from './BackupDiagnosticsPage';
+import BackupDiagnosticsPage, { receiptFields, withKind } from './BackupDiagnosticsPage';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -58,7 +58,7 @@ describe('Backup & diagnostics (W5 slice 6)', () => {
     await act(async () => { setSelect('Backup restored', sha); });
     await act(async () => { button('Record').click(); });
     await flush();
-    expect(svc.record.mock.calls[0][0]).toMatchObject({ kind: 'RestoreTest', outcome: 'Succeeded', restoredSha256: sha });
+    expect(svc.record.mock.calls[0][0]).toMatchObject({ kind: 'RestoreTest', outcome: 'Succeeded', restoredSha256: sha, method: 'Restore script (psql)' });
     expect(svc.record.mock.calls[0][0].sha256).toBeUndefined();
     expect(box.querySelector('[data-testid="restore-state"]')!.textContent).toContain('Latest backup restore-tested');
   });
@@ -105,5 +105,13 @@ describe('Backup & diagnostics (W5 slice 6)', () => {
     expect((box.querySelector('input[aria-label="SHA-256"]') as HTMLInputElement).value).toBe('b'.repeat(64));
     expect((box.querySelector('input[aria-label="Size (bytes)"]') as HTMLInputElement).value).toBe('23622440');
     expect(box.textContent).toContain('Filled from the receipt');
+  });
+
+  it('the How text follows What while it is a default text, and a typed text is kept (W6-5)', () => {
+    const base = { kind: 'Backup', method: 'Backup script (pg_dump)' };
+    expect(withKind(base, 'RestoreTest').method).toBe('Restore script (psql)');
+    expect(withKind({ kind: 'RestoreTest', method: 'Restore script (psql)' }, 'Backup').method).toBe('Backup script (pg_dump)');
+    expect(withKind({ kind: 'Backup', method: 'Manual copy to USB' }, 'RestoreTest').method).toBe('Manual copy to USB');
+    expect(withKind({ kind: 'Backup', method: '' }, 'RestoreTest').method).toBe('Restore script (psql)');
   });
 });
