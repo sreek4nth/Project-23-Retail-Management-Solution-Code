@@ -36,11 +36,14 @@ the approved policy (Settings: `backup.frequency`), or the last attempt failed.
 ```powershell
 .\Restore-BoutiquePOS.ps1 -BackupFile .\backups\boutiquepos_backup_YYYYMMDD_HHMMSS.sql
 ```
+- Uses the password file from section 2 when it exists; otherwise set `PGPASSWORD` first, as in section 1.
 - Restores into `boutiquepos_c1_restoretest` (the name must contain `restoretest`; it is dropped and re-created).
 - Prints the counts of the main tables in the copy and in the live database. "DIFFERENT" means something was posted
   after the backup, or the restore is incomplete - check which before recording the result.
-- Prints how to start an **isolated service** on the copy (port 5299). Check `http://localhost:5299/health/ready`.
-- Record the restore test on the backup page (Restore test > Backup restored = the backup's SHA-256).
+- Prints how to start an **isolated service** on the copy (port 5299, a random one-time login key, `--no-build`).
+  Check `http://localhost:5299/health/ready`: it answers `"status":"ready"` and `"database":"connected"`. Stop it with Ctrl+C.
+- Record the restore test on the backup page (What = Restore test, How = Restore script (psql), Backup restored = the
+  backup's SHA-256). An audit row written by recording the backup itself shows as one extra `audit_logs` row in live.
 
 ## Not covered here (open gates)
 - An approved backup policy and retention (DEC-10), an off-site copy service and its cost, and recovery targets

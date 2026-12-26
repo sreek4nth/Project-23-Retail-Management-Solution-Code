@@ -20,6 +20,10 @@ export default function GstInvoicePage() {
   const [invoice, setInvoice] = useState<GstInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // W6-5: the server answers "Sale not found." for a bill that does not exist or belongs to a shop this user
+  // cannot see. Then there is nothing to void, so the Void button is not offered. Other failures (for example
+  // "Invoice not generated") keep the button: voiding stays independent of the invoice view (C4 P0-B).
+  const [saleNotVisible, setSaleNotVisible] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   // C4 P0-5: void flow.
   const [voidOpen, setVoidOpen] = useState(false);
@@ -33,11 +37,18 @@ export default function GstInvoicePage() {
   const load = async () => {
     setLoading(true);
     setError('');
+    setSaleNotVisible(false);
     try {
       const data = await gstInvoiceService.getGstInvoice(saleId!);
       setInvoice(data);
-    } catch {
-      setError('Failed to load GST invoice. The sale may not exist or GST is not configured.');
+    } catch (e) {
+      const serverError = (e as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
+      if (serverError === 'Sale not found.') {
+        setSaleNotVisible(true);
+        setError('This bill was not found, or it belongs to a shop you cannot see.');
+      } else {
+        setError('Failed to load GST invoice. The sale may not exist or GST is not configured.');
+      }
     } finally {
       setLoading(false);
     }
@@ -121,7 +132,7 @@ export default function GstInvoicePage() {
       )}
 
       {/* C4 P0-B: void action is independent of GST invoice retrieval. */}
-      {saleId && !loading && !invoice?.cancelledAt && !voidResult && (
+      {saleId && !loading && !saleNotVisible && !invoice?.cancelledAt && !voidResult && (
         <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'flex-end' }}>
           <button
             onClick={() => setVoidOpen(true)}

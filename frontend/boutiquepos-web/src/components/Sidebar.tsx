@@ -354,7 +354,7 @@ export default function Sidebar() {
             )}
             {isOwner && (
               <NavLink to="/admin/support-access" style={({ isActive }) => getLinkStyle(isActive)}>
-                🛟 Support Access
+                🤝 Support Access
               </NavLink>
             )}
             {/* W5 slice 6: backup evidence and diagnostics (owner, as the API) */}

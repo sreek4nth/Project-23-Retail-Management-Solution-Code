@@ -35,12 +35,15 @@ if ($TargetDb -notmatch 'restoretest') {
     exit 1
 }
 
-if ([string]::IsNullOrEmpty($DbPassword)) { throw "Set PGPASSWORD or pass -DbPassword." }
+# W6-5: like the backup script, the PostgreSQL password file of this Windows user (written by Register-BackupTask.ps1)
+# is enough; psql reads it itself, so no password is typed or kept here.
+$pgpass = Join-Path $env:APPDATA "postgresql\pgpass.conf"
+if ([string]::IsNullOrEmpty($DbPassword) -and -not (Test-Path $pgpass)) { throw "Set PGPASSWORD, pass -DbPassword, or create the password file with Register-BackupTask.ps1." }
 if (-not (Test-Path $BackupFile)) {
     Write-Host "ERROR: Backup file '$BackupFile' not found." -ForegroundColor Red
     exit 1
 }
-$env:PGPASSWORD = $DbPassword
+if (-not [string]::IsNullOrEmpty($DbPassword)) { $env:PGPASSWORD = $DbPassword }
 $psql = Find-PgTool "psql" $PgBin
 # W5 slice 6: the checksum of the backup being restored (record it with the restore test result).
 $sha = (Get-FileHash -Algorithm SHA256 -Path $BackupFile).Hash.ToLowerInvariant()
@@ -89,8 +92,14 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "  `$pw  = [System.Net.NetworkCredential]::new('', `$sec).Password"
     Write-Host ('  $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=' + $TargetDb + ';Username=' + $DbUser + ';Password=$pw"')
     Write-Host '  Remove-Variable pw, sec'
-    Write-Host '  dotnet run --project BoutiquePOS.API --no-launch-profile --urls http://localhost:5299'
-    Write-Host '  Then open http://localhost:5299/health/ready - it must answer Healthy.'
+    # W6-5: without a launch profile the service runs as Production and refuses the placeholder login key, so it gets
+    # a random one-time key here (never typed or saved; gone when the window closes). --no-build: the live service may
+    # be running and holding the build files.
+    Write-Host '  $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)'
+    Write-Host '  $env:Jwt__Secret = [Convert]::ToBase64String($b); Remove-Variable b'
+    Write-Host '  dotnet run --project BoutiquePOS.API --no-launch-profile --no-build --urls http://localhost:5299'
+    Write-Host '  Then open http://localhost:5299/health/ready - it must answer "status":"ready" and "database":"connected".'
+    Write-Host '  Stop it with Ctrl+C and close that window.'
 } else {
     Write-Host "ERROR: restore failed with exit code $LASTEXITCODE" -ForegroundColor Red
     exit 1
