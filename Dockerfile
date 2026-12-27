@@ -17,6 +17,8 @@ RUN npm run build
 
 # ---- Backend build ----------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# W7-0 (W7-03, G-03): the commit this image is built from (no .git in the build context). CI passes the exact SHA.
+ARG SOURCE_REVISION=unknown
 WORKDIR /src/backend
 COPY backend/BoutiquePOS.sln backend/dotnet-tools.json ./
 COPY backend/BoutiquePOS.Domain/BoutiquePOS.Domain.csproj BoutiquePOS.Domain/
@@ -25,7 +27,7 @@ COPY backend/BoutiquePOS.Infrastructure/BoutiquePOS.Infrastructure.csproj Boutiq
 COPY backend/BoutiquePOS.API/BoutiquePOS.API.csproj BoutiquePOS.API/
 RUN dotnet restore BoutiquePOS.API/BoutiquePOS.API.csproj
 COPY backend/ ./
-RUN dotnet publish BoutiquePOS.API/BoutiquePOS.API.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish BoutiquePOS.API/BoutiquePOS.API.csproj -c Release -o /app/publish --no-restore -p:SourceRevisionId=$SOURCE_REVISION
 
 # ---- Migrations bundle ------------------------------------------------------
 FROM build AS bundle
@@ -51,6 +53,8 @@ ENTRYPOINT ["./efbundle"]
 
 # ---- Runtime ----------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 # W3 slice 7: OCR program for scanned supplier bills (Tesseract, Apache-2.0), run by the API as a
 # separate process with a time limit. English language data only. No network use.
 RUN apt-get update \

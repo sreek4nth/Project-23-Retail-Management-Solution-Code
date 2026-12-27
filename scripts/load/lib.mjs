@@ -31,9 +31,13 @@ export function client(api, store) {
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     return { status: res.status, data, bytes: text.length };
   }
-  async function signIn(email, password) {
+  // W7-0: { exit: false } returns { failed: status } instead of stopping the script (smoke check).
+  async function signIn(email, password, { exit = true } = {}) {
     const r = await call('POST', '/Auth/login', { email, password, tenantSlug: store });
-    if (r.status !== 200 || !r.data?.token) { console.error(`Sign-in failed (HTTP ${r.status}).`); process.exit(1); }
+    if (r.status !== 200 || !r.data?.token) {
+      if (!exit) return { failed: r.status };
+      console.error(`Sign-in failed (HTTP ${r.status}).`); process.exit(1);
+    }
     token = r.data.token;
     return r.data;
   }

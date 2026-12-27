@@ -47,6 +47,7 @@ describe('admin centre (W5.1-3)', () => {
       if (url === '/operations/timings') return Promise.resolve({ data: { from: '', to: '', truncated: false, limitedToYourShops: true,
         basis: 'Server time.', target: 'No approved target: times are recorded only (GAP-W5-002, DEC-10).',
         rows: [{ operationType: 'CompleteSale', typeName: 'Sale', attempts: 21, posted: 20, failed: 1, pending: 0, uncertain: 0, retried: 0, timed: 21, p50Ms: 1000, p95Ms: 1900, maxMs: 2000 }] } });
+      if (url === '/system/build') return Promise.resolve({ data: { revision: '450bc55195be4c93bd8bb36383100daf04e11636', environment: 'Development' } });
       if (url === '/sales/by-idempotency-key/key-123') return Promise.resolve({ data: { saleId: 's1', invoiceNumber: 'INV/26-27/0009' } });
       return Promise.reject(new Error('unexpected ' + url));
     });
@@ -59,6 +60,8 @@ describe('admin centre (W5.1-3)', () => {
     expect(box.textContent).toContain('No approved target');
     expect(box.textContent).toContain('Only your shops are included.');
     expect(q('admin-local-times')?.textContent).toContain('120 ms');
+    expect(q('admin-build')?.textContent).toContain('450bc55195be');
+    expect(q('admin-build')?.textContent).toContain('Development');
 
     await act(async () => { (q('admin-check-bill') as HTMLButtonElement).click(); });
     await flush();
@@ -74,5 +77,6 @@ describe('admin centre (W5.1-3)', () => {
     await flush();
     expect(q('admin-find-none')).not.toBeNull();
     expect(box.textContent).toContain('Only an owner or manager can see posting times.');
+    expect(q('admin-build')?.textContent).toContain('could not be read');
   });
 });
