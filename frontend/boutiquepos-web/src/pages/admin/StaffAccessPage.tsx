@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
 import { getApiError } from '../../api/apiError';
 import GrantAccessForm, { CAPABILITY_LABEL } from '../../components/organization/GrantAccessForm';
+import StaffLogins from '../../components/organization/StaffLogins';
 import { organizationService } from '../../services/organization/organizationService';
 import { useShop } from '../../shop/ShopContext';
 import type { ShopGrant, StaffMember } from '../../types/organization';
@@ -75,6 +76,9 @@ export default function StaffAccessPage() {
         </p>
       )}
       {(!grants || !scope) && !error && <p>Loading…</p>}
+
+      {/* W6-C06: switch staff logins off / on and change their role (a switched-on login gives back its shop access). */}
+      <StaffLogins onChanged={load} />
 
       {grants && scope && (
         <>

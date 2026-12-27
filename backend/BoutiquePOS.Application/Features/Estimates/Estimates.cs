@@ -462,7 +462,7 @@ public class GetEstimate_Handler : IRequestHandler<GetEstimate_Query, Result<Est
         }
         // W2 slice 9: issuer details for the estimate document (read only).
         // W6 F-84: the issuer is the legal entity of the estimate's shop (same rule as bills).
-        var (seller, _) = await BoutiquePOS.Application.Common.Billing.InvoiceIdentity.ForShopAsync(_db, tenantId, e.ShopId, ct);
+        var (seller, _, _) = await BoutiquePOS.Application.Common.Billing.InvoiceIdentity.ForShopAsync(_db, tenantId, e.ShopId, ct);
         response.SellerName = seller?.SellerName;
         response.SellerGstin = seller?.Gstin;
         if (e.ShopId is Guid shopId)

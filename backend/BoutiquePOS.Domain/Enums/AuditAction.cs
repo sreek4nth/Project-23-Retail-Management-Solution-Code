@@ -112,4 +112,5 @@ public enum AuditAction
     DiagnosticExported = 133,  // W5 slice 6: a redacted diagnostic file was exported
     DiagnosticDenied = 134,    // W5 slice 6: a diagnostic export was refused (not allowed for this user)
     LegalEntityChanged = 135,  // W6 F-84: a legal entity's name or GSTIN changed (owner); saved bills keep theirs
+    StaffChanged = 136,        // W6-C06: a staff login switched off / on or its role changed (owner); earlier sign-ins stop working
 }

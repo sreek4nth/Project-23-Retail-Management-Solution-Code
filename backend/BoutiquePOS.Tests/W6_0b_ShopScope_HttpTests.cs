@@ -12,6 +12,10 @@ using BoutiquePOS.Domain.Entities;
 using BoutiquePOS.Domain.Entities.Billing;
 using BoutiquePOS.Domain.Entities.Catalog;
 using BoutiquePOS.Domain.Entities.Customer;
+using BoutiquePOS.Domain.Entities.Estimates;
+using BoutiquePOS.Domain.Entities.Inventory;
+using BoutiquePOS.Domain.Entities.Operations;
+using BoutiquePOS.Domain.Entities.Printing;
 using BoutiquePOS.Domain.Entities.Organization;
 using BoutiquePOS.Domain.Entities.Returns;
 using BoutiquePOS.Domain.Entities.Shifts;
@@ -82,16 +86,20 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
         db.Products.Add(product);
         db.ProductVariants.Add(new ProductVariant { TenantId = tid, ProductId = product.Id, Sku = "SYN-W6B-" + sfx, SellingPrice = 118m, CostPrice = 50m, IsActive = true });
 
+        var invoiceIds = new Dictionary<Guid, Guid>();
         Sale Bill(Guid shop, decimal total, string number)
         {
             var sale = new Sale { TenantId = tid, CashierUserId = owner.Id, CustomerId = customer.Id, ShopId = shop, SubTotal = total, TaxableTotal = total / 1.18m, GstTotal = total - total / 1.18m, GrandTotal = total, CreatedAt = now };
             db.Sales.Add(sale);
-            db.Invoices.Add(new Invoice { TenantId = tid, SaleId = sale.Id, InvoiceNumber = number, InvoiceDate = today, GrandTotal = total, CustomerNameSnapshot = customer.Name });
+            var invoice = new Invoice { TenantId = tid, SaleId = sale.Id, InvoiceNumber = number, InvoiceDate = today, GrandTotal = total, CustomerNameSnapshot = customer.Name };
+            db.Invoices.Add(invoice);
+            invoiceIds[sale.Id] = invoice.Id;
             return sale;
         }
         var invoiceB = "SYNB-" + sfx;
         var saleA = Bill(a.Id, 1111.11m, "SYNA-" + sfx);
         var saleB = Bill(b.Id, 2222.22m, invoiceB);
+        var invoiceIdB = invoiceIds[saleB.Id];
         var returnB = new SaleReturn { TenantId = tid, OriginalSaleId = saleB.Id, ReturnReason = "Synthetic B", Status = ReturnStatus.Approved, TotalRefundableAmount = 4321.09m, ProcessedByUserId = owner.Id, ShopId = b.Id, ReturnDate = now };
         db.SaleReturns.Add(returnB);
         var shiftB = new Shift
@@ -110,12 +118,49 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
             TenantId = tid, CustomerId = customer.Id, AmountDelta = 2222.22m, BalanceAfter = 2222.22m, State = CustomerLedgerState.Posted,
             ReferenceType = "Sale", ReferenceId = saleB.Id, ShopId = b.Id, LegalEntityId = entityB.Id, PostedAt = now, CreatedByUserId = owner.Id,
         });
+        // W6-C02 (W6 review): marker records for the seven probes that were NOT_VERIFIED by marker, so the owner's answer
+        // proves the data is there before the manager's answer is checked for its absence.
+        var productB = new Product { TenantId = tid, CategoryId = category.Id, Name = "SYNB-ITEM-" + sfx, GstRate = 18m, IsActive = true, ProductCode = "SYNB-P-" + sfx };
+        db.Products.Add(productB);
+        var variantB = new ProductVariant { TenantId = tid, ProductId = productB.Id, Sku = "SYNB-V-" + sfx, SellingPrice = 2222.22m, CostPrice = 100m, IsActive = true };
+        db.ProductVariants.Add(variantB);
+        db.SaleItems.Add(new SaleItem
+        {
+            TenantId = tid, SaleId = saleB.Id, ProductVariantId = variantB.Id, Quantity = 1m, UnitPrice = 2222.22m, GstRate = 18m, TaxInclusiveSnapshot = true,
+            TaxableAmount = 1883.24m, GstAmount = 338.98m, LineTotal = 2222.22m, ProductNameSnapshot = productB.Name, SkuSnapshot = variantB.Sku,
+        });
+        db.StockCounts.Add(new StockCount
+        {
+            TenantId = tid, CountNumber = "SYNB-CNT-" + sfx, LocationKind = StockLocationKind.Shop, LocationId = b.Id, ShopId = b.Id,
+            Status = StockCountStatus.Submitted, CountedByUserId = owner.Id, SubmittedAt = now,
+        });
+        db.OperationAttempts.Add(new OperationAttempt
+        {
+            TenantId = tid, OperationKey = "SYNB-OP-" + sfx, OperationType = BoutiquePOS.Application.Common.Operations.OperationJournal.Sale,
+            Status = OperationAttemptStatus.Failed, UserId = owner.Id, ShopId = b.Id, StartedAt = now, LastAttemptAt = now, AttemptCount = 1,
+        });
+        db.Estimates.Add(new Estimate
+        {
+            TenantId = tid, EstimateNumber = "SYNB-EST-" + sfx, ShopId = b.Id, CreatedByUserId = owner.Id, CustomerName = customer.Name,
+            SubTotal = 2222.22m, TaxableTotal = 1883.24m, GstTotal = 338.98m, GrandTotal = 2222.22m,
+        });
+        db.DeliveryTasks.Add(new DeliveryTask
+        {
+            TenantId = tid, TaskNumber = "SYNB-DLV-" + sfx, SaleId = saleB.Id, InvoiceNumber = invoiceB, IssuingShopId = b.Id, IssuingLegalEntityId = entityB.Id,
+            SupplyingShopId = b.Id, SupplyingKind = StockLocationKind.Shop, SupplyingLocationId = b.Id, CreatedByUserId = owner.Id,
+        });
+        db.InvoicePrintLogs.Add(new InvoicePrintLog
+        {
+            TenantId = tid, InvoiceId = invoiceIdB, PrintedByUserId = owner.Id, PrintedAt = now, PrintType = "Original", Reason = "SYNB-PRINT-" + sfx, ShopId = b.Id,
+        });
+
         var keyB = "w6b-key-b-" + sfx;
         db.PostedOperations.Add(new PostedOperation { TenantId = tid, OperationKey = keyB, OperationType = "Sale", RequestFingerprint = "x", ResponseJson = JsonSerializer.Serialize(new { SaleId = saleB.Id, InvoiceNumber = invoiceB }) });
         await db.SaveChangesAsync();
 
         return new World(tid, owner.Id, managerA.Id, a.Id, b.Id, customer.Id, saleA.Id, saleB.Id, returnB.Id, shiftB.Id, invoiceB, keyB,
-            new[] { invoiceB, "2222.22", "4321.09", "7777.77", "6543.21", "SYNB-COL-" + sfx });
+            new[] { invoiceB, "2222.22", "4321.09", "7777.77", "6543.21", "SYNB-COL-" + sfx,
+                    "SYNB-ITEM-" + sfx, "SYNB-CNT-" + sfx, "SYNB-OP-" + sfx, "3333.33", "SYNB-EST-" + sfx, "SYNB-DLV-" + sfx, "SYNB-PRINT-" + sfx });
     }
 
     private HttpClient Client(Guid userId, string role, Guid tenantId)
@@ -139,7 +184,7 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
         yield return ("business summary (shop B)", $"/api/business-reports/summary?scope=Shop&shopId={w.ShopB}&from={from}&to={to}");
         yield return ("business documents (shop B)", $"/api/business-reports/documents?scope=Shop&shopId={w.ShopB}&from={from}&to={to}");
         yield return ("business documents (group)", $"/api/business-reports/documents?scope=Group&from={from}&to={to}");
-        yield return ("business items (group)", $"/api/business-reports/items?scope=Group&from={from}&to={to}");
+        yield return ("business items (group)", $"/api/business-reports/items?scope=Group&dimension=product&from={from}&to={to}");
         yield return ("legacy sales report", $"/api/reports/sales?fromDate={from}&toDate={to}");
         yield return ("legacy customers report", $"/api/reports/customers?fromDate={from}&toDate={to}");
         yield return ("legacy tax / HSN report", $"/api/reports/tax-hsn?fromDate={from}&toDate={to}");
@@ -180,6 +225,7 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
         var manager = Client(w.ManagerAId, "StoreManager", w.TenantId);
         var owner = Client(w.OwnerId, "BoutiqueOwner", w.TenantId);
         var leaks = new List<string>();
+        var ownerBlind = new List<string>();
         _out.WriteLine("Probe | owner status, shop B data seen | manager A status | shop B data in manager's answer");
         foreach (var (label, url) in Probes(w))
         {
@@ -192,10 +238,25 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
             var leaked = res.IsSuccessStatusCode && found.Count > 0;
             _out.WriteLine($"{label} | {(int)ownerRes.StatusCode}, {(ownerSees ? "yes" : "no")} | {(int)res.StatusCode} | {(leaked ? "LEAK: " + string.Join(", ", found) : "none")}");
             if (leaked) leaks.Add($"{label} ({url}) returned {(int)res.StatusCode} with {string.Join(", ", found)}");
+            if (OwnerMustSeeMarker.Contains(label) && !ownerSees) ownerBlind.Add($"{label} ({url}) owner {(int)ownerRes.StatusCode}");
             Assert.NotEqual(HttpStatusCode.InternalServerError, res.StatusCode);
         }
         Assert.True(leaks.Count == 0, "Shop B data reached the shop A manager:\n" + string.Join("\n", leaks));
+        // W6-C02: for these probes the marker must be visible to the owner, or the manager's empty answer proves nothing.
+        Assert.True(ownerBlind.Count == 0, "The owner did not see shop B's marker, so the probe is not verified:\n" + string.Join("\n", ownerBlind));
     }
+
+    // The 21 probes PASS at W6-0b plus the 7 that were NOT_VERIFIED by marker (W6-C02). The other 7 are refused (403) to the
+    // manager and carry no shop B data for the owner either (PASS by refusal).
+    private static readonly HashSet<string> OwnerMustSeeMarker = new()
+    {
+        "dashboard summary", "business summary (group)", "business summary (shop B)", "business documents (shop B)", "business documents (group)",
+        "legacy sales report", "customer balances CSV export", "daily reconciliation", "day book shop B", "return history", "shift list",
+        "customer purchase history", "customer collections", "customer open dues", "bill of shop B", "GST invoice of shop B",
+        "return of shop B", "returnable items of shop B bill", "returnable items by B invoice number", "shift of shop B", "bill by B operation key",
+        // W6-C02
+        "business items (group)", "exception list", "operation status list", "customer spending summary", "estimates", "deliveries", "print history of shop B",
+    };
 
     [PostgreSqlC1Fact]
     public async Task The_older_whole_business_reports_stay_owner_only_and_the_markers_are_visible_to_the_owner()

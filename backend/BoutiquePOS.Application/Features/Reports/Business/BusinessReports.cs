@@ -231,7 +231,9 @@ internal static class ReportScopes
     {
         var q = db.SupplierBills.AsNoTracking().Where(b => b.TenantId == tenantId && b.PostedAt != null && b.VoidedAt == null
                                                           && b.State != SupplierBillState.Draft && b.State != SupplierBillState.Voided
-                                                          && b.BillDate >= from && b.BillDate <= to);
+                                                          && b.BillDate >= from && b.BillDate <= to
+                                                          // W6-C04: an opening supplier due (W6-1a) is a balance brought forward, not a purchase
+                                                          && !(b.PurchaseOrderId == null && b.BillNumber.StartsWith(BoutiquePOS.Application.Features.OpeningData.OpeningSupplierDues.Prefix) && !b.Lines.Any()));
         if (sc.Everything) return q;
         var ids = sc.ShopIds;
         var unassigned = sc.IncludeUnassigned;

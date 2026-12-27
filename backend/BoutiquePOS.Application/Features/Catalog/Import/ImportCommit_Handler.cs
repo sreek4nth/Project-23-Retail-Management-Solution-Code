@@ -277,7 +277,7 @@ public class ImportCommit_Handler : IRequestHandler<ImportCommit_Command, Result
                         IsActive = true
                     };
                     _context.Products.Add(product);
-                    await _context.SaveChangesAsync(cancellationToken);
+                    // W6-C01: saved with the row's other records below (one round trip per row, not three).
                     productByCode[productCode] = product;
                 }
 
@@ -295,7 +295,6 @@ public class ImportCommit_Handler : IRequestHandler<ImportCommit_Command, Result
                     IsActive = true
                 };
                 _context.ProductVariants.Add(variant);
-                await _context.SaveChangesAsync(cancellationToken);
                 variantBySku[sku!] = variant;
 
                 // Barcode alias if provided.
@@ -343,6 +342,10 @@ public class ImportCommit_Handler : IRequestHandler<ImportCommit_Command, Result
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);
+                // W6-C01: the rows saved so far are not tracked any longer, so each save (change detection, books and
+                // stock placement scans) looks at this row only instead of every row imported before it. The
+                // dictionaries above keep the ids; nothing saved is changed again.
+                if (_context is DbContext tracked) tracked.ChangeTracker.Clear();
 
                 rowResults.Add(new ImportCommitRowResult
                 {

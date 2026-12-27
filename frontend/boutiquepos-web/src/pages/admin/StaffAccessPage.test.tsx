@@ -8,7 +8,7 @@ import StaffAccessPage from './StaffAccessPage';
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 vi.mock('../../services/organization/organizationService', () => ({
-  organizationService: { getStaff: vi.fn(), getGrants: vi.fn(), revokeAccess: vi.fn() },
+  organizationService: { getStaff: vi.fn(), getGrants: vi.fn(), revokeAccess: vi.fn(), getStaffAccounts: vi.fn().mockResolvedValue({ data: [] }) },
 }));
 
 vi.mock('../../shop/ShopContext', () => ({

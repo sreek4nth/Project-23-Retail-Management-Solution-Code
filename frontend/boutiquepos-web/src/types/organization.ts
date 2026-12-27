@@ -70,6 +70,16 @@ export interface StaffMember {
   role: string;
 }
 
+// W6-C06: a staff login (manager or cashier), also when switched off.
+export interface StaffAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  role: 'StoreManager' | 'Cashier';
+  isActive: boolean;
+  activeShopGrants: number;
+}
+
 export interface ShopGrant {
   id: string;
   userId: string;

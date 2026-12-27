@@ -93,9 +93,9 @@ public static class SalePostingService
 
         // W6 F-84: seller name and GSTIN of the shop's legal entity; refused before anything is posted
         // when a non-main entity has no GSTIN.
-        var (identity, identityError) = await InvoiceIdentity.ForShopAsync(context, tenantId, input.ShopId, cancellationToken);
+        var (identity, identityError, identityCode) = await InvoiceIdentity.ForShopAsync(context, tenantId, input.ShopId, cancellationToken);
         if (identity is null)
-            return Result<Output>.Failure(identityError!, InvoiceIdentity.GstinMissing);
+            return Result<Output>.Failure(identityError!, identityCode ?? InvoiceIdentity.GstinMissing);
 
         var sale = new Sale
         {

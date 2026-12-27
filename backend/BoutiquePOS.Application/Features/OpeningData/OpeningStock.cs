@@ -192,6 +192,18 @@ public static class OpeningStockRules
             .FromSqlRaw("SELECT * FROM inventory_stocks WHERE \"TenantId\" = {0} AND \"ProductVariantId\" = {1} FOR UPDATE", tenantId, target.VariantId)
             .ToListAsync(ct);
         var stock = await db.InventoryStocks.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.ProductVariantId == target.VariantId, ct);
+
+        // W6-C03: the plan was made before this row lock. Checked again under the lock: a sale, receipt, entry or
+        // adjustment saved in between makes the item ineligible, and the whole import is then rolled back (the
+        // handler keeps nothing of the batch). Postings that lock the same stock row after this point wait for the
+        // import's transaction, so they come after the opening.
+        var saved = await db.InventoryLedger.AsNoTracking()
+            .Where(l => l.TenantId == tenantId && l.ProductVariantId == target.VariantId)
+            .Select(l => new { l.QuantityChange, l.Reason }).ToListAsync(ct);
+        var openingQty = saved.Where(l => l.Reason.StartsWith(ReasonPrefix)).Sum(l => l.QuantityChange);
+        if (saved.Any(l => !l.Reason.StartsWith(ReasonPrefix)) || (stock?.QuantityOnHand ?? 0m) != openingQty)
+            return "This item got other stock movements while the import was running (for example a sale or a receipt). Preview the file again.";
+
         decimal before;
         if (stock is null)
         {
@@ -229,7 +241,15 @@ public static class OpeningStockRules
         db.InventoryLedger.Add(ledger);
 
         var places = target.Place is null ? new Dictionary<Guid, StockPlace>() : new Dictionary<Guid, StockPlace> { [ledger.Id] = target.Place };
-        await StockPlacementService.WithPlacesAsync(places, () => db.SaveChangesAsync(ct));
+        try
+        {
+            await StockPlacementService.WithPlacesAsync(places, () => db.SaveChangesAsync(ct));
+        }
+        catch (DbUpdateException)
+        {
+            // W6-C03: the item's stock row was created by another posting at the same moment (unique per item).
+            return "This item got other stock movements while the import was running (for example a sale or a receipt). Preview the file again.";
+        }
         return null;
     }
 }
