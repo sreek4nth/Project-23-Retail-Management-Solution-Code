@@ -56,7 +56,7 @@ Do each journey with the keyboard only once, and once at a narrow window (about 
 | Manager (all shops) | Counter bill; estimate to bill; return; purchase and goods receipt; stock count approval; supplier payment; DayBook. | Owner-only: staff access, support access, backup, opening import, inventory ledger, valuation. |
 | Manager limited to shop A | Same as manager, in shop A only. | Any shop B bill, shift, stock, collection or report (server 403/404, nothing saved). |
 | Cashier | Open shift; scan and bill; cash/UPI/card/credit tender; reprint; close shift with note count. | Manager functions: HSN create/map, supplier pages and APIs, price override without PIN, stock adjustment, reports. |
-| Switched-off user | — | Next request after switch-off is refused; switching back on does not revive the old session. |
+| Switched-off user | — | Owner: Staff Access → Staff logins → Switch off (with a reason). The open session's next request is refused; Switch on does not revive it; a new sign-in works (W6-C06). |
 
 The cashier can open the `/suppliers` page but the server refuses its data (tidy-up noted in W6-0b); record it as seen.
 

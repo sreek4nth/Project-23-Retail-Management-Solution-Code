@@ -6,6 +6,7 @@ import type {
   OrganizationFormData,
   OrganizationKind,
   ShopGrant,
+  StaffAccount,
   StaffMember,
 } from '../../types/organization';
 
@@ -20,6 +21,13 @@ export const organizationService = {
   getGrants: () => apiClient.get<ShopGrant[]>('/organization/grants'),
   grantAccess: (request: GrantRequest) => apiClient.post('/organization/grants', request),
   revokeAccess: (grantId: string) => apiClient.post(`/organization/grants/${grantId}/revoke`),
+
+  // W6-C06: staff logins, switch off / on and role (owner only; the server checks). Earlier sign-ins stop working.
+  getStaffAccounts: () => apiClient.get<StaffAccount[]>('/organization/staff/accounts'),
+  setStaffActive: (userId: string, isActive: boolean, reason: string) =>
+    apiClient.post<StaffAccount>(`/organization/staff/${userId}/active`, { isActive, reason: reason.trim() }),
+  setStaffRole: (userId: string, role: StaffAccount['role'], reason: string) =>
+    apiClient.post<StaffAccount>(`/organization/staff/${userId}/role`, { role, reason: reason.trim() }),
 
   // W6 F-84: owner sets or corrects a legal entity's name and GSTIN. Saved bills keep theirs.
   updateEntity: (legalEntityId: string, name: string, gstin: string) =>

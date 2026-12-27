@@ -4,7 +4,7 @@
     {
       "id": "AT-01",
       "scope": "NR-01..03 two-shop access, first shop bills / second fulfils, entity ledgers, deny other shop",
-      "classes": ["W1_ShopAccess_Validation_Tests", "W1_ShopAccess_Db_Tests", "W1_OrganizationScope_Validation_Tests", "W1_OrganizationScope_Db_Tests", "W4_Deliveries_Tests", "W4_EntityBooks_Tests", "W6_0b_ShopScope_HttpTests", "W6_F84_InvoiceIdentity_Tests", "W5_1_LegacyScope_Tests", "TenantIsolationTests"],
+      "classes": ["W1_ShopAccess_Validation_Tests", "W1_ShopAccess_Db_Tests", "W1_OrganizationScope_Validation_Tests", "W1_OrganizationScope_Db_Tests", "W4_Deliveries_Tests", "W4_EntityBooks_Tests", "W6_0b_ShopScope_HttpTests", "W6_F84_InvoiceIdentity_Tests", "W5_1_LegacyScope_Tests", "TenantIsolationTests", "W6_C05_EntityIdentity_NegativePath_Tests"],
       "not_covered": ["Cross-entity B2B billing and delivery waits for DEC-01 (refused today, by design)", "B2B invoice to a registered customer GSTIN is not separately evidenced", "Approved owner/accountant sample and witness"]
     },
     {
@@ -22,7 +22,7 @@
     {
       "id": "AT-04",
       "scope": "NR-11..12 purchase, free stock, bill/CD, freight, tax, return, payable/valuation/cost",
-      "classes": ["W3_PurchaseCosting_Tests", "W3_PurchaseQuantities_Tests", "W3_SupplierSettlement_Tests", "W3_GoodsReceiptPlace_Tests", "GoodsReceipt_CostLayerTests", "PostSupplierBill_MatchTests", "SupplierBillDiscrepancy_Tests", "SupplierUnbilledReceipt_Tests", "PostPurchaseReturn_Tests", "W4_Payables_Tests", "SupplierPayablesReport_Tests", "InventoryValuationReport_Tests"],
+      "classes": ["W3_PurchaseCosting_Tests", "W3_PurchaseQuantities_Tests", "W3_SupplierSettlement_Tests", "W3_GoodsReceiptPlace_Tests", "GoodsReceipt_CostLayerTests", "PostSupplierBill_MatchTests", "SupplierBillDiscrepancy_Tests", "SupplierUnbilledReceipt_Tests", "PostPurchaseReturn_Tests", "W4_Payables_Tests", "SupplierPayablesReport_Tests", "InventoryValuationReport_Tests", "W6_C04_OpeningSupplierDue_Tests"],
       "not_covered": ["Approved supplier sample bills and the accountant's costing rule set"]
     },
     {
@@ -34,13 +34,13 @@
     {
       "id": "AT-06",
       "scope": "NR-14..15 stock history, shortage, count/damage, replenishment, unit/branch reconcile",
-      "classes": ["W2_StockPlacement_Tests", "W2_StockCount_Tests", "DisposeStock_Tests", "RequestDamagedStockToken_Tests", "StockAdjustment_CostLayerTests", "W6_1b_OpeningStock_Tests", "DashboardSummary_Tests"],
+      "classes": ["W2_StockPlacement_Tests", "W2_StockCount_Tests", "DisposeStock_Tests", "RequestDamagedStockToken_Tests", "StockAdjustment_CostLayerTests", "W6_1b_OpeningStock_Tests", "DashboardSummary_Tests", "W6_C03_OpeningStockConcurrency_Tests"],
       "not_covered": ["Minimum stock / replenishment list has a frontend test only (MinimumStockPage.test.tsx), no backend test", "Shortage policy is a customer rule", "Approved stock sample"]
     },
     {
       "id": "AT-07",
       "scope": "NR-16..18 opening dues, credit sales, payments, partial allocation, reversals, expense, DayBook",
-      "classes": ["CustomerOpeningBalance_Tests", "W6_1a_OpeningImport_Tests", "W4_Receivables_Tests", "RecordCollection_Tests", "CollectionReversal_Tests", "GetCollections_Tests", "CustomerBalancesReport_Tests", "W4_DayBook_Tests", "W4_CashierClose_Tests", "DailyReconciliation_Tests", "RecordCashMovement_Tests", "CloseShift_Tests"],
+      "classes": ["CustomerOpeningBalance_Tests", "W6_1a_OpeningImport_Tests", "W4_Receivables_Tests", "RecordCollection_Tests", "CollectionReversal_Tests", "GetCollections_Tests", "CustomerBalancesReport_Tests", "W4_DayBook_Tests", "W4_CashierClose_Tests", "DailyReconciliation_Tests", "RecordCashMovement_Tests", "CloseShift_Tests", "W6_C04_OpeningSupplierDue_Tests"],
       "not_covered": ["Approved opening balances from Xenia (DEC-10)", "Physical cash count witnessed on site"]
     },
     {
@@ -52,7 +52,7 @@
     {
       "id": "AT-09",
       "scope": "NR-22..24 unauthorized access/export denied, export during billing, migration, restore, failure and retry",
-      "classes": ["C4_ValSec_HttpAuthorizationAndTenantIsolation_Tests", "W6_0a_Security_HttpTests", "Dsec7AuthBoundaryTests", "C4_G05_FinancialAuthorization_HttpTests", "W2_CostVisibility_Tests", "W1_LoginEvents_Tests", "W1_SupportAccess_Tests", "W1_JwtSecretPolicy_Tests", "W1_HealthAndCorrelation_Http_Tests", "W5_BulkJobs_Tests", "W5_AdminOps_Tests", "W5_1_OperationTimings_Tests", "Dcore2ConcurrencyTests", "W6_1a_OpeningImport_Tests"],
+      "classes": ["C4_ValSec_HttpAuthorizationAndTenantIsolation_Tests", "W6_0a_Security_HttpTests", "Dsec7AuthBoundaryTests", "C4_G05_FinancialAuthorization_HttpTests", "W2_CostVisibility_Tests", "W1_LoginEvents_Tests", "W1_SupportAccess_Tests", "W1_JwtSecretPolicy_Tests", "W1_HealthAndCorrelation_Http_Tests", "W5_BulkJobs_Tests", "W5_AdminOps_Tests", "W5_1_OperationTimings_Tests", "Dcore2ConcurrencyTests", "W6_1a_OpeningImport_Tests", "W6_C06_StaffLifecycle_HttpTests", "W6_C01_CatalogImportBatch_Tests"],
       "not_covered": ["Backup restore into an isolated copy is a manual check (W6-2 runbook), not an automated test", "Export during billing timing (W6-3 run, targets not approved)", "Real migration of approved Xenia data (DEC-10)"]
     },
     {

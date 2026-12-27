@@ -56,6 +56,22 @@ stock at the main place, sales report, stock valuation, customer balances, catal
 list and a 2000-row opening-import preview. Each prints count, errors, p50, p95 and slowest, and is written to
 `scripts/load/read-load-results-*.json` with the machine and settings (git-ignored; copy it to the review repo).
 
+## 3b. Import timing by batch size (W6-C01)
+On the isolated copy, quiet log, owner signed in:
+```powershell
+$env:P23_SIZES = "100,250,500,1000"
+node scripts/load/import-timing.mjs
+```
+For each batch size it imports new synthetic items (`SYNT-...`, with stock) and times item search, barcode lookup,
+stock at the main place and the dashboard before ("idle") and during the import. To see billing during an import,
+run `counter-load.mjs` (section 2) in a second window at the same time. The results file
+`scripts/load/import-timing-results-*.json` is the W6-C01 evidence (it holds no password).
+
+Change in W6-C01 (code, measured by this script): the catalog import saved each new row in up to three round trips and
+kept every saved row in the change tracker, so each save scanned all earlier rows (cost growing with the square of the
+batch). Each row is now one save and saved rows are no longer tracked. Results, rejection rules, replay and the
+all-or-nothing transaction are unchanged. Until the measured results are accepted, large imports stay outside billing hours.
+
 ## 4. Proposed targets (NOT approved)
 | Measure | Proposed p95 | Notes |
 |---|---|---|

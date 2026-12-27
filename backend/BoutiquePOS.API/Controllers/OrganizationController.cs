@@ -82,6 +82,40 @@ public class OrganizationController : ControllerBase
         return Ok(result.Data);
     }
 
+    // W6-C06: staff logins (managers and cashiers, also switched-off ones), switch off / on and role change (owner).
+    [HttpGet("staff/accounts")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> ListStaffAccounts()
+    {
+        var result = await _mediator.Send(new ListStaffAccounts_Query());
+        return Ok(result.Data);
+    }
+
+    [HttpPost("staff/{userId:guid}/active")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> SetStaffActive(Guid userId, [FromBody] SetStaffActive_Command command)
+    {
+        command.UserId = userId;
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Data) : StaffFailure(result.Code, result.Error);
+    }
+
+    [HttpPost("staff/{userId:guid}/role")]
+    [Authorize(Policy = PolicyNames.RequireOwner)]
+    public async Task<IActionResult> SetStaffRole(Guid userId, [FromBody] SetStaffRole_Command command)
+    {
+        command.UserId = userId;
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Data) : StaffFailure(result.Code, result.Error);
+    }
+
+    private IActionResult StaffFailure(string? code, string? error) => code switch
+    {
+        StaffErrors.NotFound => NotFound(new { error, code }),
+        StaffErrors.Self or StaffErrors.NotStaff => StatusCode(StatusCodes.Status403Forbidden, new { error, code }),
+        _ => BadRequest(new { error, code }),
+    };
+
     [HttpGet("grants")]
     [Authorize(Policy = PolicyNames.RequireOwner)]
     public async Task<IActionResult> ListGrants([FromQuery] Guid? userId, [FromQuery] Guid? shopId, [FromQuery] bool includeInactive = false)
