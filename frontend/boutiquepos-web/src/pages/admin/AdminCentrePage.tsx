@@ -15,6 +15,7 @@ import { timingsService, type OperationTimings } from '../../services/operations
 import { clearPerf, perfStats, type PerfStats } from '../../services/operations/perfLog';
 import { checkPendingSale, pendingSaleText } from '../../services/billing/pendingSale';
 import type { OperationItem, OperationStatus } from '../../types/operations';
+import { buildService, type BuildIdentity } from '../../services/system/buildService';
 
 const ms = (n: number | null | undefined) => (n == null ? '-' : n >= 1000 ? `${(n / 1000).toFixed(2)} s` : `${n} ms`);
 const KIND_NAME: Record<PerfStats['kind'], string> = { lookup: 'Item lookup', scanToCart: 'Scan to cart', posting: 'Bill posting' };
@@ -51,6 +52,7 @@ export default function AdminCentrePage() {
   const [timings, setTimings] = useState<OperationTimings | null>(null);
   const [timingsError, setTimingsError] = useState<string | null>(null);
   const [local, setLocal] = useState<PerfStats[]>(() => perfStats());
+  const [build, setBuild] = useState<BuildIdentity | null>(null);
 
   const find = async () => {
     const s = key.trim();
@@ -76,6 +78,7 @@ export default function AdminCentrePage() {
       .then((r) => [st, r.data.totalCount] as const)))
       .then((pairs) => setCounts(Object.fromEntries(pairs)))
       .catch(() => setCounts(null));
+    buildService.get().then(setBuild);
     timingsService.get({})
       .then((r) => setTimings(r.data))
       .catch((err) => setTimingsError(getApiError(err, 'Could not load the posting times.').message));
@@ -176,6 +179,18 @@ export default function AdminCentrePage() {
           <button type="button" onClick={() => setLocal(perfStats())}>Refresh</button>
           <button type="button" onClick={() => { clearPerf(); setLocal(perfStats()); }}>Clear</button>
         </div>
+      </section>
+
+      <section style={box} aria-label="This build">
+        <h2 style={{ fontSize: '15px', margin: '0 0 4px' }}>This build</h2>
+        <p data-testid="admin-build" style={{ margin: 0, fontSize: '13px' }}>
+          {build
+            ? <>Server source revision <code title={build.revision}>{build.revision === 'unknown' ? 'unknown' : build.revision.slice(0, 12)}</code> · {build.environment}</>
+            : 'The server build could not be read.'}
+        </p>
+        <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--rs-neutral-600, #4b5563)' }}>
+          On the first trading day this must be the tested release commit (cutover checklist).
+        </p>
       </section>
 
       <section style={box} aria-label="Tools">

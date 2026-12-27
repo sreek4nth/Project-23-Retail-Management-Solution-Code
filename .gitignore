@@ -78,3 +78,4 @@ scripts/load/results-*.json
 # W6-3: read-load results (evidence goes to the review repository)
 scripts/load/read-load-results-*.json
 scripts/load/import-timing-results-*.json
+scripts/cutover/smoke-results-*.json
