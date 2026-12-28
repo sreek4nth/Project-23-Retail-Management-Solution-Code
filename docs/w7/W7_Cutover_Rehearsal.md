@@ -65,8 +65,8 @@ Write its SHA-256.
 
 ## R6. Smoke check at the release commit
 Third window (code folder), as in the comment at the top of `scripts/cutover/first-day-smoke.mjs`, with
-`$env:P23_EXPECT_SHA = (git rev-parse HEAD)`, the three demo logins and the approved shops (`ALL`, `C1`, `C1` for the
-demo staff). Expected: result **PASS** (every mandatory check passed).
+`$env:P23_EXPECT_SHA = (git rev-parse HEAD)`, the three demo logins, the approved shops (`ALL`, `C1`, `C1` for the
+demo staff) and `$env:P23_SHOP_INVENTORY` = every shop code shown on the owner's **Shops & Counters** page (W7-3). Expected: result **PASS** (every mandatory check passed).
 Then by hand: cashier opens a shift, makes one cash sale of W7REH-01 (qty 1), prints the receipt. Admin centre →
 **This build** shows the release commit.
 

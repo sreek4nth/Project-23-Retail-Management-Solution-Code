@@ -36,7 +36,7 @@ function server(over = {}) {
 }
 
 const fullEnv = (extra = {}) => ({
-  P23_STORE: 'c4', P23_EXPECT_SHA: SHA,
+  P23_STORE: 'c4', P23_EXPECT_SHA: SHA, P23_SHOP_INVENTORY: 'C1,C2,S3',
   P23_OWNER_EMAIL: 'owner@x', P23_OWNER_PASSWORD: 'pw', P23_OWNER_SHOPS: 'ALL',
   P23_MANAGER_EMAIL: 'manager@x', P23_MANAGER_PASSWORD: 'pw', P23_MANAGER_SHOPS: 'C1',
   P23_CASHIER_EMAIL: 'cashier@x', P23_CASHIER_PASSWORD: 'pw', P23_CASHIER_SHOPS: 'c1',
@@ -45,7 +45,6 @@ const fullEnv = (extra = {}) => ({
 const run = (env, over) => runSmoke({ root: 'http://localhost:5210', plan: planFromEnv(env), fetchImpl: server(over) });
 const byId = (r, id) => r.checks.find((c) => c.id === id);
 
-test.only_dbg = 1;
 test('every mandatory check passes: release PASS, 14 mandatory checks', async () => {
   const r = await run(fullEnv());
   assert.equal(r.result, RESULT.PASS);
@@ -80,7 +79,7 @@ test('a required role without credentials refuses the PASS (INCOMPLETE), not sil
 });
 
 test('a role that is not required is an optional diagnostic and does not change the result', async () => {
-  const env = fullEnv({ P23_REQUIRED_ROLES: 'OWNER,MANAGER' }); delete env.P23_CASHIER_PASSWORD;
+  const env = fullEnv({ P23_REQUIRED_ROLES: 'OWNER,MANAGER', P23_OMIT_ROLES: 'CASHIER' }); delete env.P23_CASHIER_PASSWORD;
   const r = await run(env);
   assert.equal(r.result, RESULT.PASS);
   assert.equal(byId(r, 'cashier.signin').mandatory, false);
@@ -129,4 +128,51 @@ test('rules: shop comparison, parsing and the overall result', () => {
   assert.equal(overall([]), RESULT.INCOMPLETE);
   assert.equal(overall([{ mandatory: true, result: 'CHECK' }]), RESULT.INCOMPLETE);
   assert.equal(overall([{ mandatory: false, result: 'FAIL' }, { mandatory: true, result: 'PASS' }]), RESULT.PASS);
+});
+
+// W7-3 (review of the W7 corrections, GAP-W7-001 residual): role list bound to the release roles; ALL reconciled.
+test('W7-3: an empty or separator-only required-role list is a configuration FAIL', async () => {
+  for (const value of [',', ' , ,', ';']) {
+    const r = await run(fullEnv({ P23_REQUIRED_ROLES: value }));
+    assert.equal(r.result, RESULT.FAIL, `value "${value}"`);
+    assert.ok(r.checks.some((c) => c.id.startsWith('config') && c.mandatory && c.result === 'FAIL'), `value "${value}"`);
+  }
+  const plan = planFromEnv(fullEnv({ P23_REQUIRED_ROLES: ',' }));
+  assert.match(plan.configErrors.join(' | '), /no role in it/);
+});
+
+test('W7-3: a release role left out without an explicit omission is a FAIL (no accidental omission)', async () => {
+  const r = await run(fullEnv({ P23_REQUIRED_ROLES: 'OWNER,MANAGER' }));
+  assert.equal(r.result, RESULT.FAIL);
+  assert.match(r.checks.filter((c) => c.id === 'config').map((c) => c.detail).join(' | '), /CASHIER is not required and not explicitly omitted/);
+});
+
+test('W7-3: OWNER can never be omitted; a role both required and omitted is a FAIL', async () => {
+  const r1 = await run(fullEnv({ P23_OMIT_ROLES: 'OWNER' }));
+  assert.equal(r1.result, RESULT.FAIL);
+  assert.match(r1.checks.filter((c) => c.id === 'config').map((c) => c.detail).join(' | '), /OWNER is always required/);
+  const r2 = await run(fullEnv({ P23_REQUIRED_ROLES: 'OWNER,MANAGER,CASHIER', P23_OMIT_ROLES: 'CASHIER' }));
+  assert.equal(r2.result, RESULT.FAIL);
+});
+
+test('W7-3: the default (no P23_REQUIRED_ROLES) requires all three release roles; an explicit omission is honoured', async () => {
+  const p = planFromEnv(fullEnv());
+  assert.deepEqual(p.roles.filter((r) => r.required).map((r) => r.key), ['OWNER', 'MANAGER', 'CASHIER']);
+  assert.deepEqual(p.configErrors, []);
+  const env = fullEnv({ P23_OMIT_ROLES: 'MANAGER' }); delete env.P23_MANAGER_EMAIL; delete env.P23_MANAGER_PASSWORD;
+  const r = await run(env);
+  assert.equal(r.result, RESULT.PASS);
+  assert.equal(r.checks.filter((c) => c.mandatory).length, 10);
+});
+
+test('W7-3: ALL is reconciled with the approved shop inventory', async () => {
+  const noInv = fullEnv(); delete noInv.P23_SHOP_INVENTORY;
+  const r1 = await run(noInv);
+  assert.equal(byId(r1, 'owner.shops').result, 'NOT_VERIFIED');
+  assert.equal(r1.result, RESULT.INCOMPLETE);
+  const r2 = await run(fullEnv({ P23_SHOP_INVENTORY: 'C1,C2' }));
+  assert.equal(byId(r2, 'owner.shops').result, 'FAIL');
+  assert.equal(r2.result, RESULT.FAIL);
+  const r3 = await run(fullEnv(), { users: { 'owner@x': { ...USERS['owner@x'], scope: { allShops: true, shops: [{ code: 'C1' }, { code: 'C2' }, { code: 'S3' }, { code: 'X9' }] } } } });
+  assert.equal(byId(r3, 'owner.shops').result, 'FAIL');
 });
