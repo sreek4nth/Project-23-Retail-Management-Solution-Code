@@ -71,7 +71,10 @@ Any NO = No-Go. Do not start section 2.
 
 Run `node scripts/cutover/first-day-smoke.mjs` with `P23_EXPECT_SHA` = the release commit (full 40 characters),
 the three roles' logins and each role's **approved shops** (`P23_OWNER_SHOPS = ALL`, `P23_MANAGER_SHOPS` /
-`P23_CASHIER_SHOPS` = the approved shop codes from the staff list). The result must be **PASS**: every mandatory check
+`P23_CASHIER_SHOPS` = the approved shop codes from the staff list) and `P23_SHOP_INVENTORY` = **every** approved shop
+code of the organization (so `ALL` is reconciled with the approved shop list). All three roles are required; a role the
+approved release has no staff for is left out only by naming it in `P23_OMIT_ROLES` (never OWNER), and the omission is
+recorded in the release record (W7-3). The result must be **PASS**: every mandatory check
 passed. **FAIL** or **INCOMPLETE** (something missing, not run or not verified) = no trading; fix and run again. Then by hand (`W7_First_Day_Checklist.md` part A): one real sale at the counter, its receipt,
 and the cashier's shift open. Admin centre → **This build** must show the release commit.
 

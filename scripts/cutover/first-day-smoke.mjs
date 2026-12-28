@@ -6,8 +6,10 @@
 // Exit code: 0 PASS, 1 FAIL, 2 INCOMPLETE. Results go to scripts/cutover/smoke-results-<time>.json
 // (no password, no token, no customer data).
 //
-// PowerShell (passwords typed hidden). Required by default: OWNER, MANAGER, CASHIER (P23_REQUIRED_ROLES to change).
+// PowerShell (passwords typed hidden). Required: OWNER, MANAGER, CASHIER. W7-3: a role the approved release does not
+// have is left out only by naming it in P23_OMIT_ROLES (OWNER never); an empty role list is a FAIL.
 //   $env:P23_API = "http://localhost:5210/api"; $env:P23_STORE = "c4-walkthrough"
+//   $env:P23_SHOP_INVENTORY = "C1,S2"                   # EVERY approved shop code of the organization (to reconcile ALL)
 //   $env:P23_EXPECT_SHA = (git rev-parse HEAD)          # the approved release commit, full 40 characters
 //   $env:P23_OWNER_EMAIL = "owner@c4walkthrough.test";     $env:P23_OWNER_SHOPS = "ALL"
 //   $env:P23_MANAGER_EMAIL = "manager@c4walkthrough.test"; $env:P23_MANAGER_SHOPS = "C1"   # approved shop codes
@@ -32,9 +34,12 @@ const { checks, result } = await runSmoke({ root, plan, log: print });
 
 const notPass = checks.filter((c) => c.mandatory && c.result !== 'PASS');
 const out = {
-  script: 'first-day-smoke.mjs (W7-03, W7-2 mandatory acceptance)', at: new Date().toISOString(), api: root, store: plan.store,
+  script: 'first-day-smoke.mjs (W7-03, W7-2 mandatory acceptance, W7-3 role and inventory binding)', at: new Date().toISOString(), api: root, store: plan.store,
   expectedRevision: plan.expectSha || null,
   requiredRoles: plan.roles.filter((r) => r.required).map((r) => r.key),
+  omittedRoles: (process.env.P23_OMIT_ROLES ?? '').split(',').map((r) => r.trim().toUpperCase()).filter(Boolean),
+  approvedShopInventory: plan.shopInventory,
+  configErrors: plan.configErrors,
   approvedShops: Object.fromEntries(plan.roles.map((r) => [r.key, r.expectShops ? (r.expectShops.all ? 'ALL' : r.expectShops.codes) : null])),
   note: 'Read-only smoke. Release PASS only when every mandatory check is PASS. A sale and a shift close are checked by hand (W7_First_Day_Checklist.md).',
   checks, result,

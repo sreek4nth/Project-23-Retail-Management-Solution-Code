@@ -34,6 +34,22 @@ function stub(state) {
       return id ? json(200, { saleId: id }) : json(404, 'Sale not found.');
     }
     if (p === '/api/inventory/current-stock') return json(200, state.stock ?? []);
+    // W7-3: stock per place (paged) and the balance reports. state.stock is the main shop's stock unless
+    // state.placeStock is given; a godown with its own stock can be added; state.broken makes one answer bad.
+    const places = state.places ?? [{ kind: 'Shop', locationId: 'c1', code: 'C1', label: 'C1 - main shop' }, { kind: 'Godown', locationId: 'g1', code: 'G1', label: 'G1 - godown' }];
+    if (p === '/api/stock-places') return state.broken === 'places' ? json(500, {}) : json(200, places);
+    const m = p.match(/^\/api\/stock-places\/(\w+)\/([\w-]+)\/stock$/);
+    if (m) {
+      const key = `${m[1]}:${m[2]}`;
+      const all = (state.placeStock ?? { 'Shop:c1': (state.stock ?? []).map((s) => ({ sku: s.sku, quantityHere: s.quantityOnHand })) })[key] ?? [];
+      const page = Number(u.searchParams.get('page')), size = Number(u.searchParams.get('pageSize'));
+      let items = all.slice((page - 1) * size, page * size);
+      if (state.broken === 'stockRow') items = items.map(({ sku }) => ({ sku }));
+      const totalCount = state.broken === 'stockTotal' ? all.length + 5 : all.length;
+      return json(200, { items, totalCount });
+    }
+    if (p === '/api/reports/customer-balances') return json(200, { rows: state.customers ?? [] });
+    if (p === '/api/reports/supplier-payables') return state.broken === 'suppliers' ? json(403, {}) : json(200, { rows: state.suppliers ?? [] });
     return json(404, {});
   };
 }
@@ -144,4 +160,72 @@ test('compare: stock of a sheet item differs (another movement not re-entered) -
   const r = await sheetAnd(reentered({}, { stock: [{ sku: 'W7REH-01', quantityOnHand: 8 }] }), { noOtherActions: true });
   assert.equal(r.stock[0].result, 'DIFFERENT');
   assert.equal(r.result, RESULT.NOT_RECONCILED);
+});
+
+// ---- W7-3 (review of the W7 corrections, GAP-W7-002 residual) ----
+test('W7-3: stock is compared per place for every item: a godown difference in a non-bill item is NOT_RECONCILED', async () => {
+  const goods = (q) => ({ 'Shop:c1': [{ sku: 'W7REH-01', quantityHere: 9 }], 'Godown:g1': [{ sku: 'PRA001', quantityHere: q }] });
+  const { oldC, newC } = await pair(OLD(), NEW());
+  const sheet = await listAfterRollback({ oldC, newC, cutoff: CUT });
+  sheet.otherActions = [];
+  const p = await pair({ ...OLD(), placeStock: goods(5) }, { ...reentered(), placeStock: goods(0) });
+  const r = await compareAfterReentry({ sheet, oldC: p.oldC, newC: p.newC });
+  const row = r.stock.find((s) => s.sku === 'PRA001');
+  assert.deepEqual([row.place, row.preserved, row.restored, row.result], ['G1 - godown', 5, 0, 'DIFFERENT']);
+  assert.equal(r.stockCheck.status, 'DIFFERENT');
+  assert.equal(r.result, RESULT.NOT_RECONCILED);
+  const ok = await pair({ ...OLD(), placeStock: goods(5) }, { ...reentered(), placeStock: goods(5) });
+  const r2 = await compareAfterReentry({ sheet, oldC: ok.oldC, newC: ok.newC });
+  assert.equal(r2.result, RESULT.RECONCILED);
+  assert.equal(r2.stockCheck.places, 2);
+});
+
+test('W7-3: the same quantity in the wrong place is a difference (not hidden by the total)', async () => {
+  const { oldC, newC } = await pair(OLD(), NEW());
+  const sheet = await listAfterRollback({ oldC, newC, cutoff: CUT });
+  sheet.otherActions = [];
+  const p = await pair({ ...OLD(), placeStock: { 'Shop:c1': [{ sku: 'W7REH-01', quantityHere: 9 }] } },
+    { ...reentered(), placeStock: { 'Godown:g1': [{ sku: 'W7REH-01', quantityHere: 9 }] } });
+  const r = await compareAfterReentry({ sheet, oldC: p.oldC, newC: p.newC });
+  assert.equal(r.stock.filter((s) => s.result === 'DIFFERENT').length, 2);
+  assert.equal(r.result, RESULT.NOT_RECONCILED);
+});
+
+test('W7-3: unavailable or malformed stock answers can never reconcile', async () => {
+  for (const broken of ['places', 'stockRow', 'stockTotal']) {
+    const r = await sheetAnd({ ...reentered(), broken }, { noOtherActions: true });
+    assert.equal(r.stockCheck.status, 'UNAVAILABLE', broken);
+    assert.equal(r.result, RESULT.NOT_RECONCILED, broken);
+  }
+});
+
+test('W7-3: customer dues and supplier payables are compared; a difference or an unavailable report is NOT_RECONCILED', async () => {
+  const cust = (b) => [{ customerId: 'cu-1', name: 'Synthetic Customer', postedBalance: b }];
+  const { oldC, newC } = await pair(OLD(), NEW());
+  const sheet = await listAfterRollback({ oldC, newC, cutoff: CUT });
+  sheet.otherActions = [];
+  const p1 = await pair({ ...OLD(), customers: cust(500) }, { ...reentered(), customers: cust(0) });
+  const r1 = await compareAfterReentry({ sheet, oldC: p1.oldC, newC: p1.newC });
+  assert.equal(r1.balances.find((b) => b.name === 'customer dues').status, 'DIFFERENT');
+  assert.equal(r1.result, RESULT.NOT_RECONCILED);
+  const p2 = await pair({ ...OLD(), customers: cust(500) }, { ...reentered(), customers: cust(500), broken: 'suppliers' });
+  const r2 = await compareAfterReentry({ sheet, oldC: p2.oldC, newC: p2.newC });
+  assert.equal(r2.balances.find((b) => b.name === 'supplier payables').status, 'UNAVAILABLE');
+  assert.equal(r2.result, RESULT.NOT_RECONCILED);
+});
+
+test('W7-3: an incomplete list stops the run (no silent omission by paging)', async () => {
+  const fake = (answers) => {
+    let i = 0;
+    return { root: 'http://x', call: async () => answers[Math.min(i++, answers.length - 1)] };
+  };
+  const { pages } = await import('./after-rollback-core.mjs');
+  await assert.rejects(pages(fake([{ status: 200, data: { items: [1, 2], totalCount: 5 } }, { status: 200, data: { items: [], totalCount: 5 } }]), '/x', 2, 'list'), /empty but only 2 of 5/);
+  await assert.rejects(pages(fake([{ status: 200, data: { items: [1] } }]), '/x', 2, 'list'), /no total count/);
+  await assert.rejects(pages(fake([{ status: 200, data: { items: [1, 2], totalCount: 4 } }, { status: 200, data: { items: [3, 4], totalCount: 6 } }]), '/x', 2, 'list'), /total changed/);
+  await assert.rejects(pages(fake([{ status: 500, data: null }]), '/x', 2, 'list'), /HTTP 500/);
+  await assert.rejects(pages(fake([{ status: 200, data: { items: [1, 2], totalCount: 9 } }]), '/x', 2, 'list', 3), /more than 3 pages/);
+  assert.deepEqual(await pages(fake([{ status: 200, data: { items: [1, 2], totalCount: 3 } }, { status: 200, data: { items: [3], totalCount: 3 } }]), '/x', 2, 'list'), [1, 2, 3]);
+  const r = await sheetAnd({ ...reentered(), broken: 'stockTotal' }, { noOtherActions: true });
+  assert.match(r.stockCheck.detail, /empty but only/);
 });

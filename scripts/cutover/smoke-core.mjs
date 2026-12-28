@@ -7,6 +7,11 @@
 //             for every required role: signin, role (exact), shops (exact match with the approved scope), denied
 //             (owner-only staff list: owner 200, manager / cashier 403)
 // Results:    PASS (all mandatory PASS) | FAIL (any mandatory FAIL) | INCOMPLETE (otherwise: something missing)
+// W7-3 (review of the W7 corrections, GAP-W7-001 residual): the required roles are bound to the release roles.
+//             OWNER, MANAGER and CASHIER are required unless a role is explicitly omitted in P23_OMIT_ROLES (the
+//             approved release has no such staff); OWNER can never be omitted; an empty or separator-only role list,
+//             an unknown role and a role both required and omitted are configuration FAILs. "ALL" is reconciled with
+//             the approved shop inventory (P23_SHOP_INVENTORY = every approved shop code of the organization).
 //
 // Pure module: no environment, files or process exit here (see first-day-smoke.mjs); fetch is injected for tests.
 
@@ -18,12 +23,23 @@ const ROLE_DEFS = {
 };
 const SHA_RE = /^[0-9a-f]{40}$/;
 
-/** Builds the run plan from environment-like values. Never throws; problems become NOT_RUN / NOT_VERIFIED checks. */
+/** Builds the run plan from environment-like values. Never throws; problems become FAIL / NOT_RUN / NOT_VERIFIED checks. */
 export function planFromEnv(env) {
   const get = (k) => (env[k] ?? '').toString().trim();
-  const required = (get('P23_REQUIRED_ROLES') || 'OWNER,MANAGER,CASHIER')
-    .split(',').map((r) => r.trim().toUpperCase()).filter(Boolean);
-  const unknown = required.filter((r) => !ROLE_DEFS[r]);
+  const list = (text) => [...new Set(text.split(',').map((r) => r.trim().toUpperCase()).filter(Boolean))];
+  const configErrors = [];
+  const given = get('P23_REQUIRED_ROLES');
+  const omitted = list(get('P23_OMIT_ROLES'));
+  let required = given ? list(given) : Object.keys(ROLE_DEFS).filter((r) => !omitted.includes(r));
+  if (given && required.length === 0) configErrors.push('P23_REQUIRED_ROLES has no role in it (empty or only separators)');
+  const unknown = [...required, ...omitted].filter((r) => !ROLE_DEFS[r]);
+  for (const r of Object.keys(ROLE_DEFS)) {
+    const isReq = required.includes(r), isOmit = omitted.includes(r);
+    if (isReq && isOmit) configErrors.push(`${r} is both required and omitted`);
+    else if (!isReq && !isOmit) configErrors.push(`${r} is not required and not explicitly omitted (P23_OMIT_ROLES)`);
+  }
+  if (omitted.includes('OWNER') || !required.includes('OWNER')) configErrors.push('OWNER is always required');
+  required = required.filter((r) => ROLE_DEFS[r]);
   const roles = Object.keys(ROLE_DEFS).map((key) => ({
     key,
     required: required.includes(key),
@@ -32,7 +48,11 @@ export function planFromEnv(env) {
     expectShops: parseShops(get(`P23_${key}_SHOPS`)),
     ...ROLE_DEFS[key],
   })).filter((r) => r.required || r.email);
-  return { store: get('P23_STORE'), expectSha: get('P23_EXPECT_SHA').toLowerCase(), roles, unknownRoles: unknown };
+  const inventory = parseShops(get('P23_SHOP_INVENTORY'));
+  return {
+    store: get('P23_STORE'), expectSha: get('P23_EXPECT_SHA').toLowerCase(), roles, unknownRoles: [...new Set(unknown)],
+    configErrors: [...new Set(configErrors)], shopInventory: inventory && !inventory.all ? inventory.codes : null,
+  };
 }
 
 /** "ALL" -> { all: true }; "C1, s3" -> { codes: ['C1','S3'] }; empty -> null (not approved). */
@@ -44,13 +64,17 @@ export function parseShops(text) {
 }
 
 /** Compares the returned my-scope answer with the approved scope. Returns { result, detail }. */
-export function compareShops(expect, scope) {
+export function compareShops(expect, scope, inventory = null) {
   const got = Array.isArray(scope?.shops) ? [...new Set(scope.shops.map((s) => String(s.code ?? '').toUpperCase()))].sort() : [];
   const gotText = scope?.allShops ? `all shops (${got.join(', ')})` : got.join(', ') || 'no shop';
   if (!expect) return { result: 'NOT_VERIFIED', detail: `got ${gotText}; no approved scope given (P23_<ROLE>_SHOPS)` };
-  if (expect.all) return scope?.allShops === true
-    ? { result: 'PASS', detail: gotText }
-    : { result: 'FAIL', detail: `expected all shops, got ${gotText}` };
+  if (expect.all) {
+    if (scope?.allShops !== true) return { result: 'FAIL', detail: `expected all shops, got ${gotText}` };
+    if (!inventory) return { result: 'NOT_VERIFIED', detail: `got ${gotText}; ALL not reconciled: no approved shop inventory (P23_SHOP_INVENTORY)` };
+    const sameAll = got.length === inventory.length && got.every((c, i) => c === inventory[i]);
+    return sameAll ? { result: 'PASS', detail: `${gotText} = approved inventory` }
+      : { result: 'FAIL', detail: `expected all of ${inventory.join(', ')}, got ${gotText}` };
+  }
   if (scope?.allShops === true) return { result: 'FAIL', detail: `expected only ${expect.codes.join(', ')}, got ${gotText}` };
   const same = got.length === expect.codes.length && got.every((c, i) => c === expect.codes[i]);
   return same ? { result: 'PASS', detail: gotText } : { result: 'FAIL', detail: `expected ${expect.codes.join(', ')}, got ${gotText}` };
@@ -95,7 +119,9 @@ export async function runSmoke({ root, plan, fetchImpl = fetch, log = () => {} }
     }
   };
 
-  for (const r of plan.unknownRoles ?? []) add(`role.${r.toLowerCase()}`, `required role ${r} is known`, true, 'FAIL', 'unknown role name in P23_REQUIRED_ROLES');
+  for (const e of plan.configErrors ?? []) add('config', `release role configuration`, true, 'FAIL', e);
+  if (!(plan.roles ?? []).some((r) => r.required)) add('config.roles', 'at least one required release role', true, 'FAIL', 'no required role');
+  for (const r of plan.unknownRoles ?? []) add(`role.${r.toLowerCase()}`, `required role ${r} is known`, true, 'FAIL', 'unknown role name in P23_REQUIRED_ROLES / P23_OMIT_ROLES');
   if (!plan.store) add('store', 'store ID given (P23_STORE)', true, 'NOT_RUN', 'P23_STORE not set');
 
   const ready = await call('GET', '/health/ready');
@@ -129,7 +155,7 @@ export async function runSmoke({ root, plan, fetchImpl = fetch, log = () => {} }
     const scope = await call('GET', '/api/organization/my-scope', token);
     if (scope.status !== 200) add(`${tag}.shops`, `${tag} shop scope = approved`, m, 'FAIL', `HTTP ${scope.status}`);
     else {
-      const cmp = compareShops(role.expectShops, scope.data);
+      const cmp = compareShops(role.expectShops, scope.data, plan.shopInventory);
       add(`${tag}.shops`, `${tag} shop scope = approved`, m, cmp.result, cmp.detail);
     }
 

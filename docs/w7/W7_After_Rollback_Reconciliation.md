@@ -79,14 +79,23 @@ node scripts/cutover/after-rollback.mjs compare scripts\cutover\after-rollback-s
 |---|---|
 | Each bill | the restored system has a bill with the **same invoice number**, **same total, items and tenders** (MATCH); missing = NOT_REENTERED; different = MISMATCH (the number went to another bill) |
 | Extra bills | no bill on the restored system after the cutoff that is not a re-entry from the sheet |
-| Stock | for every item on the re-entered bills, stock on the restored system = stock on the preserved one |
+| Stock (W7-3) | at **every shop and godown**, for **every item**, stock on the restored system = stock on the preserved one (the same quantity in another place is a difference) |
+| Customer dues (W7-3) | every customer's posted balance: restored = preserved |
+| Supplier payables (W7-3) | every supplier's payable and unbilled receipts: restored = preserved |
 | Tenders | cash / UPI / card totals of the re-entered bills = the sheet's |
+| Complete reading (W7-3) | every list and report was read completely; a page missing, an answer not HTTP 200 or in an unexpected shape, or a total that changed while reading gives **NOT_RECONCILED** (or no sheet for `list`) - never a pass |
 
 Result: **RECONCILED** (exit 0): bills, stock and tenders agree and nothing else was lost.
 **NEEDS_SIGNOFF** (exit 2): bills agree; non-bill lines exist and must all be ticked. **NOT_RECONCILED** (exit 1):
 stop, fix by re-entering what is missing (never by editing or voiding), run compare again.
 
-Stock agrees only when every stock-moving line has been re-entered; the comparison is for the items on the bills.
+Stock, dues and payables agree only when every line that moves them has been re-entered (purchases, returns,
+collections, supplier payments too), so these checks also confirm the non-bill lines that move stock or money.
+
+**Checked by hand and recorded in section 6** (no automated comparison yet): the shift cash and day book (expected
+cash, cash movements, expenses), purchase quantities and costs line by line against the supplier documents, the tax on
+re-entered supplier bills, and any settings or staff change on the sheet. Run `compare` with nobody posting on either
+server.
 
 ## 6. Approval before trading resumes
 
@@ -97,6 +106,8 @@ Stock agrees only when every stock-moving line has been re-entered; the comparis
 | Sheet file, lines, bills re-entered | |
 | Compare result and file | RECONCILED / NEEDS_SIGNOFF (all lines ticked) |
 | Paper bills and receipts checked against the sheet | yes / no |
+| Stock per place, customer dues, supplier payables (compare) | MATCH / MATCH / MATCH |
+| By hand: shift cash and day book; purchase lines and tax; settings / staff lines | checked by, time |
 | Owner: trading may resume (name, time, signature) | |
 | Accountant informed if any invoice number did not match | |
 

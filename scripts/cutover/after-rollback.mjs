@@ -9,6 +9,8 @@
 //   node scripts/cutover/after-rollback.mjs list      -> after-rollback-sheet-<time>.json and .csv (the re-entry sheet)
 //   node scripts/cutover/after-rollback.mjs compare <sheet.json>
 //        -> after-rollback-compare-<time>.json; exit 0 RECONCILED, 2 NEEDS_SIGNOFF, 1 NOT_RECONCILED
+// W7-3: stock is compared per shop and godown for every item, customer dues and supplier payables for every row; a
+// list or report that cannot be read completely gives NOT_RECONCILED (exit 1).
 // Procedure and sign-off: docs/w7/W7_After_Rollback_Reconciliation.md. Files hold no password or token; the sheet holds
 // bill details (customer names and mobiles of the bills to re-enter): keep it with the shop's records, never in Git.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -41,7 +43,11 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 if (mode === 'list') {
   const cutoff = new Date(env('P23_CUTOFF'));
   if (Number.isNaN(cutoff.getTime())) { console.error('P23_CUTOFF is not a date-time (use the backup\'s "Ran at (UTC)", e.g. 2026-12-28T05:25:00Z).'); process.exit(2); }
-  const sheet = await listAfterRollback({ oldC, newC, cutoff });
+  let sheet;
+  try { sheet = await listAfterRollback({ oldC, newC, cutoff }); } catch (e) {
+    console.error(`No sheet written - could not read everything: ${e.message}`);
+    process.exit(1);
+  }
   const file = join(here, `after-rollback-sheet-${stamp}`);
   writeFileSync(`${file}.json`, JSON.stringify(sheet, null, 2));
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -64,10 +70,20 @@ if (mode === 'list') {
 const sheetFile = process.argv[3];
 if (!sheetFile) { console.error('Give the sheet: after-rollback.mjs compare <after-rollback-sheet-...json>'); process.exit(2); }
 const sheet = JSON.parse(readFileSync(sheetFile, 'utf8'));
-const res = await compareAfterReentry({ sheet, oldC, newC });
+let res;
+try { res = await compareAfterReentry({ sheet, oldC, newC }); } catch (e) {
+  // W7-3: a list that cannot be read completely is never a reconciliation.
+  console.error(`NOT_RECONCILED - could not read everything: ${e.message}`);
+  process.exit(1);
+}
 for (const b of res.bills) console.log(`${b.result.padEnd(14)} ${b.invoiceNumber}  ${b.detail}`);
 for (const e of res.extraBills) console.log(`EXTRA          ${e.reference ?? e.operationKey}  a bill made after the rollback point that is not on the sheet`);
-for (const s of res.stock) console.log(`${s.result.padEnd(14)} stock ${s.sku}: preserved ${s.preserved}, restored ${s.restored}`);
+console.log(`Stock per shop / godown: ${res.stockCheck.status} (${res.stockCheck.detail})`);
+for (const s of res.stock) console.log(`${s.result.padEnd(14)} stock ${s.sku} at ${s.place}: preserved ${s.preserved}, restored ${s.restored}`);
+for (const b of res.balances) {
+  console.log(`${b.name[0].toUpperCase() + b.name.slice(1)}: ${b.status} (${b.detail})`);
+  for (const d of b.differences) console.log(`DIFFERENT      ${b.name}: ${d.name} ${d.field} preserved ${d.preserved}, restored ${d.restored}`);
+}
 console.log(`Tenders: sheet ${JSON.stringify(res.tenders.sheet)}, re-entered ${JSON.stringify(res.tenders.reentered)} - ${res.tenders.same ? 'same' : 'DIFFERENT'}`);
 console.log(res.note);
 const file = join(here, `after-rollback-compare-${stamp}.json`);
