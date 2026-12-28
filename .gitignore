@@ -79,3 +79,5 @@ scripts/load/results-*.json
 scripts/load/read-load-results-*.json
 scripts/load/import-timing-results-*.json
 scripts/cutover/smoke-results-*.json
+scripts/cutover/after-rollback-sheet-*
+scripts/cutover/after-rollback-compare-*.json

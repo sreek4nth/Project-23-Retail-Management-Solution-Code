@@ -69,8 +69,10 @@ Any NO = No-Go. Do not start section 2.
 
 ## 6. Smoke check at the release commit (W7-03)
 
-Run `node scripts/cutover/first-day-smoke.mjs` with `P23_EXPECT_SHA` = the release commit (steps in the script).
-All checks PASS. Then by hand (`W7_First_Day_Checklist.md` part A): one real sale at the counter, its receipt,
+Run `node scripts/cutover/first-day-smoke.mjs` with `P23_EXPECT_SHA` = the release commit (full 40 characters),
+the three roles' logins and each role's **approved shops** (`P23_OWNER_SHOPS = ALL`, `P23_MANAGER_SHOPS` /
+`P23_CASHIER_SHOPS` = the approved shop codes from the staff list). The result must be **PASS**: every mandatory check
+passed. **FAIL** or **INCOMPLETE** (something missing, not run or not verified) = no trading; fix and run again. Then by hand (`W7_First_Day_Checklist.md` part A): one real sale at the counter, its receipt,
 and the cashier's shift open. Admin centre → **This build** must show the release commit.
 
 ## 7. First trading day: observe, pause, roll back
@@ -83,7 +85,7 @@ recorded), Operation status, counter times, printer and scanner, cashier questio
 | A bill result is "not recorded" | Admin centre: check the bill by its ID; resend with the same ID only (never retype the bill) | Cashier with manager |
 | Printer or scanner fails | Continue with typed item search; reprint later (numbered copy); swap device (Support playbook 4.3) | Manager |
 | Totals wrong after a posting type (for example returns or credit) | **Pause** that posting type: tell staff to stop it; continue normal cash billing if unaffected; record the case | Rollback decision owner |
-| Server down and not back in 15 minutes, or database damaged | Restore the rollback point (section 4) into a new database, point the server at it, re-enter bills made after the backup from the paper list | Rollback decision owner |
+| Server down and not back in 15 minutes, or database damaged | Restore the rollback point (section 4) into a new database, point the server at it, then **`W7_After_Rollback_Reconciliation.md`** (preserve the old database, list what was lost, re-enter in order before any new bill, reconcile, owner signs) before staff sign in again | Rollback decision owner |
 | Opening balances found wrong | Do not edit invoices. Record the difference; correct only by an approved opening correction | Owner with CA |
 | Repeated failures the team cannot explain | **Roll back to Xenia**: stop the new system, keep its database untouched for review, resume Xenia from the freeze export, keep paper bills of the day | Rollback decision owner |
 

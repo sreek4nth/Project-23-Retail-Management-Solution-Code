@@ -65,7 +65,8 @@ Write its SHA-256.
 
 ## R6. Smoke check at the release commit
 Third window (code folder), as in the comment at the top of `scripts/cutover/first-day-smoke.mjs`, with
-`$env:P23_EXPECT_SHA = (git rev-parse HEAD)` and the three demo logins. Expected: every line PASS.
+`$env:P23_EXPECT_SHA = (git rev-parse HEAD)`, the three demo logins and the approved shops (`ALL`, `C1`, `C1` for the
+demo staff). Expected: result **PASS** (every mandatory check passed).
 Then by hand: cashier opens a shift, makes one cash sale of W7REH-01 (qty 1), prints the receipt. Admin centre →
 **This build** shows the release commit.
 
@@ -81,7 +82,21 @@ Simulate "the day went wrong after the sale":
 3. Start the backend on `boutiquepos_c1_rollback_restoretest` (as R3, other database name). Run the smoke check
    again: PASS. Stock by place C1 for W7REH-01 shows 10 (the sale is not in the rollback point). Write the time
    (**rollback ready**). Rollback time = ready − start.
-4. Stop the backend. Start the normal backend on the demo database again.
+4. Keep both copies. Go on with R8.
+
+## R8. After-rollback reconciliation (W7-2, review Finding B)
+The cutover copy is now the **preserved** database (it has the R6 shift and sale); the rollback copy is the
+**restored** one. Follow `W7_After_Rollback_Reconciliation.md`:
+1. Back up the cutover copy (`.\Backup-BoutiquePOS.ps1 -DatabaseName boutiquepos_c1_cutover_restoretest`).
+2. Start an isolated server on the cutover copy at port 5299 (steps printed by the restore script), keep the
+   rollback copy's server on 5210.
+3. `node scripts/cutover/after-rollback.mjs list` with `P23_CUTOFF` = the R5 backup's "Ran at (UTC)". Expected: one
+   bill (the R6 sale) plus the shift open, in time order.
+4. On the rollback copy (5210): cashier opens the shift, re-enters the sale exactly as on the sheet. Expected: the
+   **same invoice number** as R6.
+5. `node scripts/cutover/after-rollback.mjs compare <sheet.json>`. Expected: the bill MATCH, stock MATCH, tenders same;
+   result NEEDS_SIGNOFF (the shift line is ticked by hand), then the owner signs the section 6 table.
+6. Stop both servers. Start the normal backend on the demo database again.
 
 ## Sheet (send this back)
 
@@ -95,6 +110,7 @@ Simulate "the day went wrong after the sale":
 | R6 smoke (JSON file) and sale / receipt / This build | | |
 | R7 counts differ only by the R6 shift, sale and sign-ins; smoke PASS on the rollback copy; stock back to 10 | | |
 | R7 rollback time (minutes) | | |
+| R8 sheet lines; re-entered invoice number = original; compare result | | |
 
 Evidence: the two smoke JSON files, the restore summaries (copy from the window), screenshots of the reconcile
 screens and This build. Never attach `.sql` backups or receipts with passwords; neither contains one, but backups

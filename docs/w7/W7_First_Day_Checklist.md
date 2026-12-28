@@ -10,6 +10,7 @@ Used in the rehearsal on synthetic data, and on the authorized first trading day
 |---|---|---|---|
 | A1 | Server ready, database connected | smoke script line `ready` | |
 | A2 | Running build = release commit | smoke script line `build` (PASS); Admin centre → This build | |
+| A2b | Smoke result is **PASS** (every mandatory check), not FAIL or INCOMPLETE | smoke script last line; JSON file kept | |
 | A3 | Owner lands on Overview with all shops | sign in as owner; smoke `owner.shops` | |
 | A4 | Manager sees only the granted shops | sign in as manager; shop switcher; smoke `manager.shops` | |
 | A5 | Cashier lands on billing for the granted shop; owner-only screens refused | sign in as cashier; smoke `cashier.denied` (403) | |
