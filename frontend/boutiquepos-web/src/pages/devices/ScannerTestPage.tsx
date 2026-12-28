@@ -50,7 +50,10 @@ export default function ScannerTestPage() {
     if (lookUp && code && !ignored) {
       try {
         const r = await productSearchService.findByCode(code);
-        read.found = r.data.length === 1 ? `${r.data[0].productName} (${r.data[0].sku})` : r.data.length === 0 ? 'not found' : 'more than one item';
+        const one = r.data.length === 1 ? r.data[0] : null;
+        // W7-4: a pack barcode shows the unit one scan adds.
+        read.found = one ? `${one.productName} (${one.sku})${one.scannedUnitId ? ` - 1 ${one.scannedUnitCode} = ${one.scannedUnitFactor}` : ''}`
+          : r.data.length === 0 ? 'not found' : 'more than one item';
       } catch {
         read.found = 'lookup failed';
       }

@@ -3,6 +3,7 @@ import { COST_HIDDEN } from '../../services/catalog/costText';
 import { useParams, useNavigate } from 'react-router-dom';
 import { VariantForm } from '../../components/catalog/VariantForm';
 import VariantUnitsPanel from '../../components/catalog/VariantUnitsPanel';
+import VariantBarcodesPanel from '../../components/catalog/VariantBarcodesPanel';
 import VariantRatesPanel from '../../components/catalog/VariantRatesPanel';
 import PriceHistoryPanel from '../../components/catalog/PriceHistoryPanel';
 import { useAuth } from '../../auth/useAuth';
@@ -24,6 +25,7 @@ export default function ProductVariantsPage() {
   const [pageError, setPageError] = useState('');
   // W1 slice 6b: the item whose units are shown under the table.
   const [unitsFor, setUnitsFor] = useState<ProductVariant | null>(null);
+  const [barcodesFor, setBarcodesFor] = useState<ProductVariant | null>(null); // W7-4 (GAP-W7-003)
   // W1 slice 7a: the item whose rates are shown under the table.
   const [ratesFor, setRatesFor] = useState<ProductVariant | null>(null);
   // W1 slice 7b: the item whose price history is shown (Owner/Manager only, it shows cost).
@@ -209,6 +211,12 @@ export default function ProductVariantsPage() {
                       Rates
                     </button>
                     <button
+                      onClick={() => setBarcodesFor(v)}
+                      style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
+                    >
+                      Barcodes
+                    </button>
+                    <button
                       onClick={() => setUnitsFor(v)}
                       style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}
                     >
@@ -252,6 +260,17 @@ export default function ProductVariantsPage() {
           sku={ratesFor.sku}
           canChange={canChangeUnits}
           onClose={() => setRatesFor(null)}
+        />
+      )}
+
+      {barcodesFor && productId && (
+        <VariantBarcodesPanel
+          key={barcodesFor.id}
+          productId={productId}
+          variantId={barcodesFor.id}
+          sku={barcodesFor.sku}
+          canChange={canChangeUnits}
+          onClose={() => setBarcodesFor(null)}
         />
       )}
 

@@ -84,7 +84,7 @@ public class VariantUnitsController : ControllerBase
     private IActionResult Failure(string? code, string? error) => code switch
     {
         "NOT_FOUND" => NotFound(new { error }),
-        "BASE_ALREADY_SET" or "DUPLICATE_UNIT" => Conflict(new { error }),
+        "BASE_ALREADY_SET" or "DUPLICATE_UNIT" or "UNIT_USED_BY_BARCODE" => Conflict(new { error }),
         _ => BadRequest(new { error }),
     };
 }

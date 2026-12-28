@@ -242,6 +242,13 @@ public class VariantUnits_Remove_Handler : IRequestHandler<VariantUnits_Remove_C
             return Result<List<VariantUnitDto>>.Failure("Unit not found on this item.", "NOT_FOUND");
         if (row.IsBase)
             return Result<List<VariantUnitDto>>.Failure("The base unit cannot be removed.", "BASE_CANNOT_REMOVE");
+        // W7-4 (GAP-W7-003): a barcode that sells in this unit would otherwise scan a unit the item no longer has.
+        var barcode = await _db.ProductVariantBarcodes.AsNoTracking()
+            .Where(b => b.ProductVariantId == request.VariantId && b.TenantId == tenantId && b.UnitOfMeasureId == row.UnitOfMeasureId)
+            .Select(b => b.Barcode).FirstOrDefaultAsync(ct);
+        if (barcode is not null)
+            return Result<List<VariantUnitDto>>.Failure(
+                $"Barcode {barcode} sells in this unit. Correct or remove the barcode first.", "UNIT_USED_BY_BARCODE");
 
         _db.ProductVariantUnits.Remove(row);
         await _db.SaveChangesAsync(ct);
