@@ -13,4 +13,6 @@ is not authorized.** Everything here is rehearsed on synthetic copies until the 
 | `W7_Training_Guide.md` | Cashier, manager and owner sessions on the deployed screens; sign-off | NR-25, UX-08 |
 | `W7_Configuration_Readiness.md` | First-day configuration to be filled from approved values | G-15 |
 | `W7_Release_Notes_RC.md` | What the candidate does, what changed, known limitations | G-03, G-04 |
-| `../../scripts/cutover/first-day-smoke.mjs` | Read-only smoke check, including the running build's commit | W7-03 |
+| `W7_After_Rollback_Reconciliation.md` | After a restore: preserve, list what was lost, re-enter in order, reconcile, sign before trading | W7-01 (Finding B) |
+| `../../scripts/cutover/first-day-smoke.mjs` | Read-only smoke check; release PASS only when every mandatory check passed (expected commit, required roles, approved shops) | W7-03 (Finding A) |
+| `../../scripts/cutover/after-rollback.mjs` | Read-only re-entry sheet and reconciliation after a rollback | W7-01 (Finding B) |

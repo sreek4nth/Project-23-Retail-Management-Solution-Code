@@ -138,6 +138,12 @@ jobs:
           mkdir -p ../../ci-evidence/frontend
           npx vitest run --reporter=default --reporter=junit --outputFile=../../ci-evidence/frontend/vitest-junit.xml
 
+      - name: Cutover script tests (W7-2, release smoke acceptance and after-rollback reconciliation)
+        run: |
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=../../ci-evidence/frontend/cutover-scripts-junit.xml \
+            "../../scripts/cutover/*.test.mjs"
+
       - name: Production build
         env:
           VITE_API_URL: /api
@@ -147,6 +153,7 @@ jobs:
         if: always()
         run: |
           { echo "### Frontend"; echo '```'; node -v; npm -v; grep -o 'tests="[0-9]*" failures="[0-9]*" errors="[0-9]*"' ../../ci-evidence/frontend/vitest-junit.xml | head -n 1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Cutover scripts (W7-2)"; echo '```'; f=../../ci-evidence/frontend/cutover-scripts-junit.xml; echo "tests=$(grep -o '<testcase ' $f | wc -l) failures=$(grep -o '<failure' $f | wc -l)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v4
         if: always()
