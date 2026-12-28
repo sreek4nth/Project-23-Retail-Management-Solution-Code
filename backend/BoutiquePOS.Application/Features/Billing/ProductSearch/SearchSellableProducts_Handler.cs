@@ -37,6 +37,12 @@ public class SearchSellableProducts_Response
     public decimal GstRate { get; set; }
     public decimal QuantityAvailable { get; set; }
     public bool IsTaxInclusive { get; set; }
+
+    // W7-4 (GAP-W7-003): set when the code is exactly a barcode that sells in one of the item's units (the BOX
+    // barcode of a pack of 12 PCS): one scan adds 1 of that unit. Null = 1 base unit, as before.
+    public Guid? ScannedUnitId { get; set; }
+    public string? ScannedUnitCode { get; set; }
+    public decimal? ScannedUnitFactor { get; set; }
 }
 
 public class SearchSellableProducts_Handler
@@ -121,6 +127,42 @@ public class SearchSellableProducts_Handler
                 IsTaxInclusive = v.Product.IsTaxInclusive
             })
             .ToListAsync(cancellationToken);
+
+        // W7-4 (GAP-W7-003): the unit of a barcode that is exactly the code. A unit barcode whose unit is no longer
+        // an active unit of the item never adds the item in another unit: it is left out (the cashier looks the item
+        // up), unless the code is also the item's SKU.
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm) && results.Count > 0)
+        {
+            var exact = request.SearchTerm.Trim().ToLower();
+            var ids = results.Select(r => r.ProductVariantId).ToList();
+            var unitHits = await _context.ProductVariantBarcodes.AsNoTracking()
+                .Where(b => b.TenantId == tenantId && ids.Contains(b.ProductVariantId) && b.UnitOfMeasureId != null && b.Barcode.ToLower() == exact)
+                .Select(b => new
+                {
+                    b.ProductVariantId,
+                    UnitId = b.UnitOfMeasureId!.Value,
+                    b.UnitOfMeasure!.Code,
+                    b.UnitOfMeasure.IsActive,
+                    Factor = _context.ProductVariantUnits
+                        .Where(u => u.TenantId == tenantId && u.ProductVariantId == b.ProductVariantId && u.UnitOfMeasureId == b.UnitOfMeasureId && !u.IsBase)
+                        .Select(u => (decimal?)u.Factor).FirstOrDefault(),
+                })
+                .ToListAsync(cancellationToken);
+            foreach (var hit in unitHits)
+            {
+                var row = results.First(r => r.ProductVariantId == hit.ProductVariantId);
+                if (hit.IsActive && hit.Factor is > 0m)
+                {
+                    row.ScannedUnitId = hit.UnitId;
+                    row.ScannedUnitCode = hit.Code;
+                    row.ScannedUnitFactor = hit.Factor;
+                }
+                else if (request.ExactCode && !string.Equals(row.Sku, request.SearchTerm.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    results.Remove(row);
+                }
+            }
+        }
 
         return Result<List<SearchSellableProducts_Response>>.Success(results);
     }

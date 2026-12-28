@@ -19,7 +19,7 @@ import { useAuth } from '../../auth/useAuth';
 import { useShop } from '../../shop/ShopContext';
 import { validateCartForCheckout } from '../../services/billing/cartValidator';
 import { salesService } from '../../services/billing/salesService';
-import { scanToCart } from '../../services/billing/scannerService';
+import { scanToCart, scanUnitOf, scanUnitRefusal } from '../../services/billing/scannerService';
 import ManagerApprovalDialog from '../../components/billing/ManagerApprovalDialog';
 import CreditOverLimitApproval from '../../components/billing/CreditOverLimitApproval';
 import ShiftStatusBanner from '../../components/shifts/ShiftStatusBanner';
@@ -234,7 +234,16 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     }));
   };
 
-  const handleSelect = (item: SellableProductSearchResult): boolean => {
+  const handleSelect = (item: SellableProductSearchResult, scanned = false): boolean | string => {
+    // W7-4 (GAP-W7-003): a scanned barcode can sell in one of the item's units (1 BOX = 12 PCS). A scan never
+    // mixes units on one line: scanning the pack barcode of an item billed in another unit (or the other way
+    // round) is not added, and the cashier is told which unit the line is in. Picking from the item search
+    // works as before (base unit; the line's unit can be changed on the line).
+    const scanUnit = scanned ? scanUnitOf(item) : null;
+    if (scanned) {
+      const refusal = scanUnitRefusal(cartRef.current.find((c) => c.productVariantId === item.productVariantId), item.sku, scanUnit);
+      if (refusal) return refusal;
+    }
     if (canChooseRate && !cartItems.some((c) => c.productVariantId === item.productVariantId)) {
       void loadRates(item.productId, item.productVariantId);
     }
@@ -274,8 +283,9 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           sellingPrice: item.sellingPrice,
           gstRate: item.gstRate,
           quantityAvailable: item.quantityAvailable,
-          quantity: 1,
+          quantity: scanUnit ? Number(scanUnit.factor.toFixed(6)) : 1,
           isTaxInclusive: item.isTaxInclusive,
+          ...(scanUnit ? { unitId: scanUnit.unitId, unitCode: scanUnit.code, unitFactor: scanUnit.factor, enteredQuantity: 1 } : {}),
         },
       ];
     };
@@ -455,7 +465,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     const result = await timed('scanToCart', () => scanToCart(
       barcode,
       (b) => productSearchService.findByCode(b), // W2 slice 1: exact code only (GAP-W0-001)
-      (item) => handleSelect(item)
+      (item) => handleSelect(item, true) // W7-4: a pack barcode adds 1 of its unit
     ), (r) => r.ok);
     // W5.1-1 (Set 02 09: unknown barcode opens lookup without adding a line; manual search after a failure).
     // The code is put in the item search, but the focus stays in the scan box so the next scans are not typed
@@ -862,7 +872,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           <div data-counter-keys style={{ flex: 2, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '6px 8px' }}>
             <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
               if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
-              const added = handleSelect(item); backToScan(); return added;
+              const added = handleSelect(item); backToScan(); return added === true;
             }} />
           </div>
         </div>

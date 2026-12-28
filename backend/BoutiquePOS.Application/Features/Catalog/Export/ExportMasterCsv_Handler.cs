@@ -103,8 +103,10 @@ public class ExportMasterCsv_Handler : IRequestHandler<ExportMasterCsv_Query, Re
             .ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
 
         // A variant may have 0..N barcodes; join with ";" for the single CSV cell.
+        // W7-4 (GAP-W7-003): the cell keeps its meaning "scans as 1 base unit"; a barcode that sells in another unit
+        // (for example a BOX barcode) is not in it - it is shown on the item's Barcodes panel.
         var barcodesByVariant = await _context.ProductVariantBarcodes
-            .Where(b => b.TenantId == tenantId && variantIds.Contains(b.ProductVariantId))
+            .Where(b => b.TenantId == tenantId && variantIds.Contains(b.ProductVariantId) && b.UnitOfMeasureId == null)
             .Select(b => new { b.ProductVariantId, b.Barcode })
             .ToListAsync(cancellationToken)
             .ContinueWith(t => t.Result

@@ -1173,12 +1173,18 @@ namespace BoutiquePOS.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("UnitOfMeasureId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("UnitOfMeasureId")
+                        .HasDatabaseName("ix_product_variant_barcodes_unit");
 
                     b.HasIndex("TenantId", "Barcode")
                         .IsUnique();
@@ -6830,7 +6836,14 @@ namespace BoutiquePOS.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("BoutiquePOS.Domain.Entities.Catalog.UnitOfMeasure", "UnitOfMeasure")
+                        .WithMany()
+                        .HasForeignKey("UnitOfMeasureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ProductVariant");
+
+                    b.Navigation("UnitOfMeasure");
                 });
 
             modelBuilder.Entity("BoutiquePOS.Domain.Entities.Catalog.ProductVariantUnit", b =>

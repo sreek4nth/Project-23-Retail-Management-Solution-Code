@@ -283,6 +283,12 @@ public class BoutiqueDbContext : DbContext, IAppDbContext
                   .WithMany(v => v.Barcodes)
                   .HasForeignKey(e => e.ProductVariantId)
                   .OnDelete(DeleteBehavior.Cascade);
+            // W7-4 (GAP-W7-003): optional sell unit of the barcode (null = base unit).
+            entity.HasOne(e => e.UnitOfMeasure)
+                  .WithMany()
+                  .HasForeignKey(e => e.UnitOfMeasureId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.UnitOfMeasureId).HasDatabaseName("ix_product_variant_barcodes_unit");
         });
 
         // Phase 2: Inventory

@@ -12,6 +12,11 @@ export interface SellableProductSearchResult {
   gstRate: number;
   quantityAvailable: number;
   isTaxInclusive: boolean;
+  // W7-4 (GAP-W7-003): the code was a barcode that sells in one of the item's units (for example BOX = 12 PCS);
+  // one scan adds 1 of that unit. Absent = 1 base unit.
+  scannedUnitId?: string | null;
+  scannedUnitCode?: string | null;
+  scannedUnitFactor?: number | null;
 }
 
 // ─── Billing Cart (3.2) + Discount Engine (3.3) + GST (3.4) ───────────────────

@@ -23,3 +23,19 @@ export interface VariantUnit {
   factor: number; // base units in 1 of this unit; 1 for the base unit
   isBase: boolean;
 }
+
+// W7-4 (GAP-W7-003): one barcode of an item (GET /api/products/{productId}/variants/{variantId}/barcodes).
+export interface VariantBarcode {
+  id: string;
+  barcode: string;
+  unitId: string | null; // null = scans as 1 base unit
+  unitCode: string | null;
+  factor: number; // base units added by one scan
+  note: string | null;
+}
+
+export interface VariantBarcodeInput {
+  barcode: string;
+  unitId: string | null;
+  note: string | null;
+}
