@@ -1,4 +1,5 @@
 // W1 slice 4a: always shows the current legal entity and shop.
+import Icon from './ui/Icon';
 import { useShop } from '../shop/ShopContext';
 
 export default function ShopSwitcher() {
@@ -25,7 +26,8 @@ export default function ShopSwitcher() {
 
   return (
     <div className="rms-shop">
-      <div className="rms-muted">{currentShop ? currentShop.legalEntityName : 'Choose your shop'}</div>
+      <Icon name="shop" />
+      <span className="rms-muted">{currentShop ? currentShop.legalEntityName : 'Choose your shop'}</span>
       {scope.shops.length === 1 ? (
         <strong>{scope.shops[0].code} – {scope.shops[0].name}</strong>
       ) : (
@@ -43,7 +45,7 @@ export default function ShopSwitcher() {
       )}
       {/* GAP-W1-021: remove this line when transactions are linked to shops. */}
       {scope.shops.length > 1 && (
-                <div className="rms-muted">
+        <div className="rms-muted rms-shop-note">
           {billOpen ? 'Finish, hold or clear the bill to change shop.' : 'Sales and stock still cover all shops.'}
         </div>
       )}
