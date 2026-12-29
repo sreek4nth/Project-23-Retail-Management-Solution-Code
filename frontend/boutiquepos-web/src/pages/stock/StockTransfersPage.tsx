@@ -1,3 +1,5 @@
+// P1 trial page (productization): the page layout of Aliya's design package (ui-page, filter panel, two steps side
+// by side, tables) applied by hand; same calls, rules and texts. A list that did not load now says so (no "No transfers").
 // W2 slice 8b (NR-14; check W2-03): move stock between shops and godowns, and the transfer history.
 // The server checks ManageStock in both shops and that the "from" place has enough.
 import { useEffect, useState } from 'react';
@@ -30,11 +32,12 @@ export default function StockTransfersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [history, setHistory] = useState<StockTransfer[]>([]);
 
   const loadHistory = () => stockPlacesService.transfers({ pageSize: 25 })
-    .then(({ data }) => setHistory(data.items))
-    .catch(() => {});
+    .then(({ data }) => { setHistory(data.items); setFailed(false); })
+    .catch(() => setFailed(true));
 
   useEffect(() => {
     stockPlacesService.places()
@@ -74,39 +77,42 @@ export default function StockTransfersPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Stock transfer</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page is-form">
+      <h1 className="ui-title">Stock transfer</h1>
+      <p className="ui-sub">
         Move stock between shops and godowns. The total stock of the business does not change.
       </p>
-      {error && <div role="alert" style={{ color: 'var(--rs-danger)', marginBottom: '12px' }}>{error}</div>}
-      {message && <div role="status" style={{ color: 'var(--rs-success, #15803d)', marginBottom: '12px' }}>{message}</div>}
+      {error && <div role="alert" className="ui-note is-danger">{error}</div>}
+      {message && <div role="status" className="ui-note is-success">{message}</div>}
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        <label>From<br />
+      <div className="ui-panel ui-filters">
+        <label>From
           <select aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)}>
             <option value="">Choose…</option>
             {places.map((p) => <option key={placeValue(p)} value={placeValue(p)}>{p.label}</option>)}
           </select>
         </label>
-        <label>To<br />
+        <label>To
           <select aria-label="To" value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">Choose…</option>
             {places.map((p) => <option key={placeValue(p)} value={placeValue(p)}>{p.label}</option>)}
           </select>
         </label>
-        <label style={{ flex: 1, minWidth: '200px' }}>Note<br />
+        <label className="grow">Note
           <input aria-label="Note" style={{ width: '100%' }} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
 
-      <div style={{ marginBottom: '12px' }}><ProductSearchPanel onSelect={addItem} /></div>
+      <div className="ui-work">
+      <section className="ui-panel ui-pick"><h3>1. Choose items</h3><ProductSearchPanel onSelect={addItem} /></section>
+      <section className="ui-panel"><h3>2. Quantity to move</h3>
+      {lines.length === 0 && <p className="ui-empty">Choose an item on the left. It appears here.</p>}
       {lines.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '12px' }}>
-          <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th>Quantity (base unit)</th><th /></tr></thead>
+        <div className="ui-table-wrap"><table className="ui-table" style={{ marginBottom: '12px' }}>
+          <thead><tr><th>Item</th><th>Quantity (base unit)</th><th /></tr></thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.productVariantId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+              <tr key={l.productVariantId}>
                 <td>{l.productName}<br /><small>{l.sku}</small></td>
                 <td>
                   <input aria-label={`Quantity ${l.sku}`} inputMode="decimal" style={{ width: '90px' }} value={l.quantity}
@@ -119,21 +125,24 @@ export default function StockTransfersPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
-      <button type="button" className="rms-button" disabled={busy || lines.length === 0} onClick={() => void submit()}>
+      <button type="button" className="ui-button is-primary" disabled={busy || lines.length === 0} onClick={() => void submit()}>
         {busy ? 'Moving…' : 'Move stock'}
       </button>
+      </section>
+      </div>
 
-      <h2 style={{ marginTop: '32px' }}>Recent transfers</h2>
-      {history.length === 0 ? <p>No transfers yet.</p> : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+      <h2 className="ui-title">Recent transfers</h2>
+      {failed && <p role="alert" className="rms-error">Transfers could not be loaded. Refresh the page.</p>}
+      {history.length === 0 ? !failed && <p>No transfers yet.</p> : (
+        <div className="ui-panel is-flush ui-table-wrap"><table className="ui-table">
           <thead>
-            <tr style={{ textAlign: 'left' }}><th>Number</th><th>Date</th><th>From → To</th><th>Items</th><th>By</th></tr>
+            <tr><th>Number</th><th>Date</th><th>From → to</th><th>Items</th><th>By</th></tr>
           </thead>
           <tbody>
             {history.map((t) => (
-              <tr key={t.stockTransferId} data-testid={`transfer-${t.transferNumber}`} style={{ borderTop: '1px solid var(--rs-neutral-200)', verticalAlign: 'top' }}>
+              <tr key={t.stockTransferId} data-testid={`transfer-${t.transferNumber}`} style={{ verticalAlign: 'top' }}>
                 <td>{t.transferNumber}</td>
                 <td>{new Date(t.postedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</td>
                 <td>{t.fromLabel} → {t.toLabel}{t.note && <><br /><small>{t.note}</small></>}</td>
@@ -142,7 +151,7 @@ export default function StockTransfersPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </div>
   );

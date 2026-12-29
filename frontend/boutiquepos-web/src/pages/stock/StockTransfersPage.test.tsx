@@ -12,13 +12,15 @@ const places: StockPlace[] = [
   { kind: 'Godown', locationId: 'g1', shopId: 's1', code: 'G1', name: 'Back godown', label: 'G1 – Back godown (godown of S1)', isDefault: false },
 ];
 const postTransfer = vi.fn();
+let transfersFail = false;
 vi.mock('../../services/stock/stockPlacesService', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../services/stock/stockPlacesService')>();
   return {
     ...real,
     stockPlacesService: {
       places: () => Promise.resolve({ data: places }),
-      transfers: () => Promise.resolve({ data: { items: [], totalCount: 0, page: 1, pageSize: 25 } }),
+      transfers: () => transfersFail ? Promise.reject(new Error('down'))
+        : Promise.resolve({ data: { items: [], totalCount: 0, page: 1, pageSize: 25 } }),
       postTransfer: (...a: unknown[]) => postTransfer(...a),
     },
   };
@@ -32,7 +34,7 @@ vi.mock('../../components/billing/ProductSearchPanel', () => ({
 
 let root: Root;
 let box: HTMLDivElement;
-beforeEach(() => { postTransfer.mockReset(); box = document.createElement('div'); root = createRoot(box); });
+beforeEach(() => { postTransfer.mockReset(); transfersFail = false; box = document.createElement('div'); root = createRoot(box); });
 afterEach(() => act(() => root.unmount()));
 
 function choose(label: string, value: string) {
@@ -79,5 +81,13 @@ describe('StockTransfersPage (W2 slice 8b)', () => {
     await act(async () => { button('Move stock').click(); });
     expect(postTransfer).not.toHaveBeenCalled();
     expect(box.textContent).toContain('Choose two different places.');
+  });
+
+  // P1 (productization): a list that did not load says so, and never says "No transfers yet".
+  it('says when the transfer list could not be loaded', async () => {
+    transfersFail = true;
+    await act(async () => { root.render(<StockTransfersPage />); });
+    expect(box.querySelector('[role="alert"]')!.textContent).toContain('Transfers could not be loaded');
+    expect(box.textContent).not.toContain('No transfers yet');
   });
 });
