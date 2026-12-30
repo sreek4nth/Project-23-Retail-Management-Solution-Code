@@ -124,17 +124,13 @@ export default function CatalogImportPage() {
   const canCommit = preview !== null && validCount > 0 && !committing && !committed;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1100px', margin: '0 auto' }}>
-      <div style={{
-        background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px 24px',
-        marginBottom: '20px', border: '1px solid var(--rs-neutral-300)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
+    <div className="ui-page rms-legacy">
+      <div className="ui-head">
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>
+          <h1 className="ui-title">
             Catalog Bulk Import
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
+          <p className="ui-sub">
             Upload a CSV, review the preview, then commit. Manager only.
           </p>
         </div>
@@ -153,11 +149,7 @@ export default function CatalogImportPage() {
       {uncertainKey && <UncertainNotice operationKey={uncertainKey} />}
 
       {pageError && (
-        <div style={{
-          background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)',
-          color: 'var(--rs-danger)', padding: '12px 16px', borderRadius: 'var(--rs-radius)',
-          marginBottom: '16px', fontSize: '13px',
-        }}>
+        <div className="ui-note is-danger">
           {pageError}
         </div>
       )}
@@ -212,9 +204,9 @@ export default function CatalogImportPage() {
                 <strong>{preview.duplicateInFileRows}</strong> duplicate in file,{' '}
                 <strong>{preview.duplicateInDbRows}</strong> already in catalog
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <table className="ui-table">
                 <thead>
-                  <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                  <tr>
                     <th style={th}>Row</th>
                     <th style={th}>SKU</th>
                     <th style={th}>Product Code</th>
@@ -223,10 +215,8 @@ export default function CatalogImportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.rows.map((r, i) => (
-                    <tr key={r.rowNumber} style={{
-                      borderBottom: i < preview.rows.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
-                    }}>
+                  {preview.rows.map((r) => (
+                    <tr key={r.rowNumber}>
                       <td style={td}>{r.rowNumber}</td>
                       {/* The preview result carries only the row number; the SKU and code come from the parsed file row. */}
                       <td style={tdMono}>{r.sku || rows.find((x) => x.rowNumber === r.rowNumber)?.sku || '-'}</td>
@@ -289,9 +279,9 @@ export default function CatalogImportPage() {
                   {' '}(see <Link to="/bulk-jobs">Import / export jobs</Link> for the rejection log).
                 </div>
               )}
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <table className="ui-table">
                 <thead>
-                  <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                  <tr>
                     <th style={th}>Row</th>
                     <th style={th}>SKU</th>
                     <th style={th}>Outcome</th>
@@ -299,13 +289,10 @@ export default function CatalogImportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {committed.rows.map((r, i) => (
+                  {committed.rows.map((r) => (
                     <tr
                       key={r.rowNumber}
                       data-testid={`commit-row-${r.rowNumber}`}
-                      style={{
-                        borderBottom: i < committed.rows.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
-                      }}
                     >
                       <td style={td}>{r.rowNumber}</td>
                       <td style={tdMono}>{r.sku || '-'}</td>

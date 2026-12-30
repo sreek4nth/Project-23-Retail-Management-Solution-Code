@@ -8,10 +8,10 @@ import { integrationProviderService } from '../../services/integrations/integrat
 import type { IntegrationProvider } from '../../types/integrations';
 
 const PROVIDERS: Array<{ type: IntegrationProvider['providerType']; label: string; icon: string }> = [
-  { type: 'Shopify', label: 'Shopify', icon: '🛍️' },
-  { type: 'WooCommerce', label: 'WooCommerce', icon: '🧩' },
-  { type: 'Razorpay', label: 'Razorpay', icon: '💳' },
-  { type: 'WhatsApp', label: 'WhatsApp', icon: '💬' },
+  { type: 'Shopify', label: 'Shopify', icon: 'SH' },
+  { type: 'WooCommerce', label: 'WooCommerce', icon: 'WC' },
+  { type: 'Razorpay', label: 'Razorpay', icon: 'RP' },
+  { type: 'WhatsApp', label: 'WhatsApp', icon: 'WA' },
 ];
 
 export default function IntegrationSettingsPage() {
@@ -38,9 +38,9 @@ export default function IntegrationSettingsPage() {
   const configuredFor = (type: string) => providers.find((p) => p.providerType === type);
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>Integrations</h1>
-      <p style={{ color: 'var(--rs-neutral-600)', marginBottom: '24px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Integrations</h1>
+      <p className="ui-sub">
         Connect Shopify, WooCommerce, Razorpay, and WhatsApp as external channels. Retail Management Solution
         remains the system of record — these connections sync data out, not the other way around.
       </p>
@@ -61,7 +61,7 @@ export default function IntegrationSettingsPage() {
                 background: 'var(--rs-white)',
               }}
             >
-              <div style={{ fontSize: '28px', marginBottom: '8px' }}>{p.icon}</div>
+              <div aria-hidden="true" style={{ display: 'inline-grid', placeItems: 'center', width: '36px', height: '36px', marginBottom: '8px', borderRadius: '8px', background: 'var(--rs-primary-light, #e6f0f1)', color: 'var(--rs-primary)', fontSize: '13px', fontWeight: 700 }}>{p.icon}</div>
               <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>{p.label}</h3>
 
               {configured ? (

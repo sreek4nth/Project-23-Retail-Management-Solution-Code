@@ -208,7 +208,7 @@ export default function LowStockPage() {
                       <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: 0 }}>{item.sku}</p>
                     </td>
                     <td>{[item.size, item.color].filter(Boolean).join(' / ') || '—'}</td>
-                    <td className="num" style={{ fontWeight: '600' }}>{item.quantityOnHand}</td>
+                    <td className="num" style={{ fontWeight: '600', color: item.quantityOnHand === 0 ? 'var(--rs-danger)' : 'var(--rs-neutral-900)' }}>{item.quantityOnHand}</td>
                     <td className="num">{item.thresholdQuantity}</td>
                     <td className="num" style={{ fontWeight: '600', color: 'var(--rs-danger)' }}>-{item.shortfall}</td>
                     <td>

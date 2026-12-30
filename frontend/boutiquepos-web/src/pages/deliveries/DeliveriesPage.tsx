@@ -94,7 +94,7 @@ function NewDelivery({ onCreated }: { onCreated: () => void }) {
                 <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th>Sold</th><th>On deliveries</th><th>Returned</th><th>Left</th><th>Deliver now</th></tr></thead>
                 <tbody>
                   {bill.lines.map(l => (
-                    <tr key={l.saleItemId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                    <tr key={l.saleItemId}>
                       <td>{l.productName} <span style={{ color: 'var(--rs-neutral-600)' }}>{l.sku}</span></td>
                       <td>{l.sold}</td><td>{l.onDeliveries}</td><td>{l.returned}</td><td>{l.remaining}</td>
                       <td><input aria-label={`Deliver ${l.productName}`} inputMode="decimal" value={qty[l.saleItemId] ?? ''} disabled={l.remaining <= 0}
@@ -205,9 +205,9 @@ export default function DeliveriesPage() {
   useEffect(() => { setTasks(null); void load(); }, [load]);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0' }}>Deliveries between shops</h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">Deliveries between shops</h2>
+      <p className="ui-sub">
         A bill made at one shop, with the goods given from another shop of the same legal entity. The bill and the payment stay with the shop that made the bill.
       </p>
       <NewDelivery onCreated={() => void load()} />

@@ -113,11 +113,11 @@ export default function ProviderConfigurePage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '560px' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '560px' }}>
       <Link to="/integrations" style={{ fontSize: '13px', color: 'var(--rs-primary)', display: 'inline-block', marginBottom: '12px' }}>
         ← Back to Providers
       </Link>
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '16px', color: 'var(--rs-neutral-900)' }}>
+      <h1 className="ui-title">
         {isEditing ? `Manage ${providerType}` : `Connect ${providerType}`}
       </h1>
 

@@ -62,11 +62,11 @@ export default function SalesReportPage() {
   };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1200px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">
         Sales Report
       </h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+      <p className="ui-sub">
         Invoice-based report. Returns are deducted in Net Sales.
       </p>
 
@@ -80,8 +80,7 @@ export default function SalesReportPage() {
       <DateRangeFilter onApply={load} loading={loading} />
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

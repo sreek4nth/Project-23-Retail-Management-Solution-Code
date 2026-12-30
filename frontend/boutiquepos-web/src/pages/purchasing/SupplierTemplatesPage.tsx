@@ -92,10 +92,10 @@ export default function SupplierTemplatesPage() {
   const cell: React.CSSProperties = { padding: '4px 6px', borderBottom: '1px solid var(--rs-neutral-200, #eee)', textAlign: 'left' };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1100px' }}>
+    <div className="ui-page rms-legacy">
       <p><Link to="/supplier-documents">← Supplier documents</Link></p>
-      <h2 style={{ fontSize: '22px', fontWeight: 600, margin: '0 0 4px 0' }}>Reading templates and item matches</h2>
-      <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+      <h2 className="ui-title">Reading templates and item matches</h2>
+      <p className="ui-sub">
         A template tells the system where the bill number, date and item lines are on one supplier's PDF bills. Reading is done on this server (no outside service) and only fills a draft. A person always checks and approves it.
       </p>
       {error && <div role="alert" style={{ ...box, background: 'var(--rs-danger-bg)', borderColor: 'var(--rs-danger)', color: 'var(--rs-danger)' }}>{error}</div>}
@@ -115,7 +115,7 @@ export default function SupplierTemplatesPage() {
             <p style={{ fontWeight: 600, margin: '0 0 8px 0' }}>Templates</p>
             {templates.length === 0 && <p style={{ fontSize: '13px' }}>No template yet for this supplier.</p>}
             {templates.length > 0 && (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }} data-testid="tpl-list">
+              <table className="ui-table" data-testid="tpl-list">
                 <thead><tr>{['Name', 'Version', 'Used by itself', ''].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
                 <tbody>
                   {templates.map(t => (
@@ -175,7 +175,7 @@ export default function SupplierTemplatesPage() {
                   <>
                     <p>Match text {preview.matchTextFound ? 'found' : 'NOT found'} in the file · Bill {preview.draft.billNumber ?? '—'} · Date {preview.draft.billDate ?? '—'}
                       {preview.printedTotal != null ? ` · Printed total ${money(preview.printedTotal)}` : ''}</p>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <table className="ui-table">
                       <thead><tr>{['As on bill', 'Our item', 'Qty', 'Free', 'Cost', 'Disc', 'GST %', 'Tax'].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
                       <tbody>
                         {preview.draft.lines.map((l, i) => (
@@ -200,7 +200,7 @@ export default function SupplierTemplatesPage() {
             <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '0 0 8px 0' }}>
               When a person approves a draft, the matches they chose are remembered here ("Learned"). A text with no match is never guessed.
             </p>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }} data-testid="alias-list">
+            <table className="ui-table" data-testid="alias-list">
               <thead><tr>{['Text on supplier bill', 'Our item', 'How', ''].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
               <tbody>
                 {aliases.map(a => (

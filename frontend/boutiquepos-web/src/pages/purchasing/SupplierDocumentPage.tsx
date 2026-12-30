@@ -85,10 +85,10 @@ export default function SupplierDocumentPage() {
   const isPdf = doc.contentType === 'application/pdf';
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1300px' }}>
+    <div className="ui-page rms-legacy">
       <p><Link to="/supplier-documents">← Supplier documents</Link></p>
-      <h2 style={{ fontSize: '20px', fontWeight: 600, margin: '0 0 4px 0' }}>{doc.fileName}</h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 12px 0' }} data-testid="sd-state">
+      <h2 className="ui-title">{doc.fileName}</h2>
+      <p className="ui-sub" data-testid="sd-state">
         {STATUS_LABEL[doc.status] ?? doc.status} · draft version {doc.draftVersion}
         {doc.approvedVersion ? ` · approved version ${doc.approvedVersion}` : ''} · {doc.pageCount ?? 1} page(s) · {(doc.sizeBytes / 1024).toFixed(0)} KB
         {' · '}{doc.extractionMethod === 'Manual' ? 'typed by hand'
@@ -181,25 +181,25 @@ export default function SupplierDocumentPage() {
             </div>
 
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '12px' }}>
-              <thead><tr>{['As on bill', 'Our item', 'Qty', 'Free', 'Cost', 'Disc ₹', 'GST %', 'Tax ₹', ''].map(h => <th key={h} style={{ textAlign: 'left', padding: '4px' }}>{h}</th>)}</tr></thead>
+              <thead><tr>{['As on bill', 'Our item', 'Qty', 'Free', 'Cost', 'Disc ₹', 'GST %', 'Tax ₹', ''].map(h => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
                 {draft.lines.map((l, i) => (
                   <tr key={i}>
-                    <td style={{ padding: '4px', minWidth: '120px' }}><input aria-label={`Bill text ${i + 1}`} maxLength={200} disabled={!editable} value={l.supplierItemText ?? ''} onChange={e => changeLine(i, { supplierItemText: e.target.value })} style={mark(lineToCheck(i, 'supplierItemText'))} /></td>
-                    <td style={{ padding: '4px', minWidth: '180px' }}>
+                    <td style={{ minWidth: '120px' }}><input aria-label={`Bill text ${i + 1}`} maxLength={200} disabled={!editable} value={l.supplierItemText ?? ''} onChange={e => changeLine(i, { supplierItemText: e.target.value })} style={mark(lineToCheck(i, 'supplierItemText'))} /></td>
+                    <td style={{ minWidth: '180px' }}>
                       {l.productVariantId
                         ? <span>{l.productLabel ?? 'Chosen'} {editable && <button type="button" className="rms-button" onClick={() => changeLine(i, { productVariantId: null, productLabel: null })}>Change</button>}</span>
                         : editable
                           ? <VariantPicker selectedLabel="" onSelect={v => changeLine(i, { productVariantId: v.productVariantId, productLabel: variantLabel(v) })} onClear={() => undefined} />
                           : <em>Not matched</em>}
                     </td>
-                    <td style={{ padding: '4px', width: '64px' }}>{numberBox(`Quantity ${i + 1}`, l.quantity, n => changeLine(i, { quantity: n }), '1', lineToCheck(i, 'quantity'))}</td>
-                    <td style={{ padding: '4px', width: '56px' }}>{numberBox(`Free ${i + 1}`, l.freeQuantity, n => changeLine(i, { freeQuantity: n }), '1', lineToCheck(i, 'freeQuantity'))}</td>
-                    <td style={{ padding: '4px', width: '84px' }}>{numberBox(`Cost ${i + 1}`, l.unitCost, n => changeLine(i, { unitCost: n }), undefined, lineToCheck(i, 'unitCost'))}</td>
-                    <td style={{ padding: '4px', width: '72px' }}>{numberBox(`Discount ${i + 1}`, l.lineDiscountAmount, n => changeLine(i, { lineDiscountAmount: n }), undefined, lineToCheck(i, 'lineDiscountAmount'))}</td>
-                    <td style={{ padding: '4px', width: '60px' }}>{numberBox(`GST ${i + 1}`, l.taxRate, n => changeLine(i, { taxRate: n }), undefined, lineToCheck(i, 'taxRate'))}</td>
-                    <td style={{ padding: '4px', width: '80px' }}>{numberBox(`Tax ${i + 1}`, l.taxAmount, n => changeLine(i, { taxAmount: n }), undefined, lineToCheck(i, 'taxAmount'))}</td>
-                    <td style={{ padding: '4px' }}>{editable && <button type="button" className="rms-button" onClick={() => change({ lines: draft.lines.filter((_, j) => j !== i) })}>Remove</button>}</td>
+                    <td style={{ width: '64px' }}>{numberBox(`Quantity ${i + 1}`, l.quantity, n => changeLine(i, { quantity: n }), '1', lineToCheck(i, 'quantity'))}</td>
+                    <td style={{ width: '56px' }}>{numberBox(`Free ${i + 1}`, l.freeQuantity, n => changeLine(i, { freeQuantity: n }), '1', lineToCheck(i, 'freeQuantity'))}</td>
+                    <td style={{ width: '84px' }}>{numberBox(`Cost ${i + 1}`, l.unitCost, n => changeLine(i, { unitCost: n }), undefined, lineToCheck(i, 'unitCost'))}</td>
+                    <td style={{ width: '72px' }}>{numberBox(`Discount ${i + 1}`, l.lineDiscountAmount, n => changeLine(i, { lineDiscountAmount: n }), undefined, lineToCheck(i, 'lineDiscountAmount'))}</td>
+                    <td style={{ width: '60px' }}>{numberBox(`GST ${i + 1}`, l.taxRate, n => changeLine(i, { taxRate: n }), undefined, lineToCheck(i, 'taxRate'))}</td>
+                    <td style={{ width: '80px' }}>{numberBox(`Tax ${i + 1}`, l.taxAmount, n => changeLine(i, { taxAmount: n }), undefined, lineToCheck(i, 'taxAmount'))}</td>
+                    <td>{editable && <button type="button" className="rms-button" onClick={() => change({ lines: draft.lines.filter((_, j) => j !== i) })}>Remove</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -278,13 +278,13 @@ export default function SupplierDocumentPage() {
 
           <div style={box}>
             <p style={{ fontWeight: 600, margin: '0 0 8px 0' }}>Processing log</p>
-            <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }} data-testid="sd-log">
+            <table className="ui-table" data-testid="sd-log">
               <tbody>
                 {doc.events.map((e, i) => (
                   <tr key={i}>
-                    <td style={{ padding: '3px', whiteSpace: 'nowrap' }}>{new Date(e.occurredAt).toLocaleString('en-IN')}</td>
-                    <td style={{ padding: '3px' }}>{e.event}</td>
-                    <td style={{ padding: '3px' }}>{e.message}{e.draftVersion ? ` (v${e.draftVersion})` : ''}{e.durationMs != null ? ` · ${e.durationMs} ms` : ''}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(e.occurredAt).toLocaleString('en-IN')}</td>
+                    <td>{e.event}</td>
+                    <td>{e.message}{e.draftVersion ? ` (v${e.draftVersion})` : ''}{e.durationMs != null ? ` · ${e.durationMs} ms` : ''}</td>
                   </tr>
                 ))}
               </tbody>

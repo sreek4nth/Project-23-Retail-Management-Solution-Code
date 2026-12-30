@@ -25,9 +25,9 @@ export default function NotificationQueuePage() {
   }, []);
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>Notification Queue</h1>
-      <p style={{ color: 'var(--rs-neutral-600)', marginBottom: '16px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Notification Queue</h1>
+      <p className="ui-sub">
         WhatsApp notification hooks — foundation phase. Entries show what would be sent;
         live delivery is a future-phase enhancement.
       </p>
@@ -37,32 +37,32 @@ export default function NotificationQueuePage() {
       {!loading && items.length === 0 && <p style={{ color: 'var(--rs-neutral-600)' }}>No queued notifications yet.</p>}
 
       {items.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)' }}>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Channel</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Trigger</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Recipient</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Status</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Attempts</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Created</th>
+              <th>Channel</th>
+              <th>Trigger</th>
+              <th>Recipient</th>
+              <th>Status</th>
+              <th>Attempts</th>
+              <th>Created</th>
             </tr>
           </thead>
           <tbody>
             {items.map((n) => {
               const style = STATUS_STYLE[n.status] ?? { bg: 'var(--rs-neutral-100)', color: 'var(--rs-neutral-600)' };
               return (
-                <tr key={n.notificationQueueId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{n.channel}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{n.triggerType}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{n.recipientPhone}</td>
-                  <td style={{ padding: '10px 12px' }}>
+                <tr key={n.notificationQueueId}>
+                  <td>{n.channel}</td>
+                  <td>{n.triggerType}</td>
+                  <td>{n.recipientPhone}</td>
+                  <td>
                     <span style={{ fontSize: '12px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: style.bg, color: style.color }}>
                       {n.status}
                     </span>
                   </td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{n.attemptCount}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{new Date(n.createdAt).toLocaleString()}</td>
+                  <td>{n.attemptCount}</td>
+                  <td>{new Date(n.createdAt).toLocaleString()}</td>
                 </tr>
               );
             })}

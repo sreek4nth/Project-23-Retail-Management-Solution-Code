@@ -81,8 +81,8 @@ export default function UnitsPage() {
   };
 
   return (
-    <div style={{ maxWidth: '760px' }}>
-      <h2>Units</h2>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '760px' }}>
+      <h1 className="ui-title">Units</h1>
       <p className="rms-muted">
         Units for quantities, such as PCS, BOX or KG. The code cannot change after it is added.
         Decimal places: how many digits are allowed after the point (0 to 3).

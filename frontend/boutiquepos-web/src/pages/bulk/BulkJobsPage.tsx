@@ -36,9 +36,9 @@ export default function BulkJobsPage() {
   if (!allowed) return <DeniedNotice message="Import / export jobs are for an owner or a manager." />;
 
   return (
-    <div style={{ padding: 24, maxWidth: 1200 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px 0' }}>Import / export jobs</h2>
+    <div className="ui-page rms-legacy">
+      <div className="ui-head">
+        <h2 className="ui-title">Import / export jobs</h2>
         <button type="button" onClick={load}>Refresh</button>
       </div>
       <p style={{ fontSize: 13, color: 'var(--rs-neutral-600)', margin: '0 0 12px 0' }}>
@@ -49,7 +49,7 @@ export default function BulkJobsPage() {
       {jobs && jobs.length === 0 && <p>No import or export has been run yet.</p>}
       {jobs && jobs.length > 0 && (
         <ScrollBox>
-          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <table className="ui-table">
             <thead><tr>
               <th style={th}>Started</th><th style={th}>Job</th><th style={th}>Status</th><th style={th}>By</th>
               <th style={th}>Rows</th><th style={th}>Result</th><th style={th}>Time</th><th style={th}>Scope</th><th style={th}></th>

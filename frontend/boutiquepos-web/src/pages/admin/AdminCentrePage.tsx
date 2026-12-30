@@ -87,9 +87,9 @@ export default function AdminCentrePage() {
   }, []);
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Admin centre</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Admin centre</h1>
+      <p className="ui-sub">
         Find a record, see what needs attention, and check measured times. You see only the shops you are allowed to see.
       </p>
 
@@ -142,7 +142,7 @@ export default function AdminCentrePage() {
             <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '0 0 6px' }}>
               {timings.basis} {timings.target}{timings.limitedToYourShops ? ' Only your shops are included.' : ''}{timings.truncated ? ' Only the newest 20,000 attempts were used.' : ''}
             </p>
-            <table data-testid="admin-timings" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table data-testid="admin-timings" className="ui-table">
               <thead><tr>{['Type', 'Attempts', 'Saved', 'Failed', 'Running', 'Not recorded', 'Retried', 'Timed', 'p50', 'p95', 'Slowest'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {timings.rows.length === 0 && <tr><td style={td} colSpan={11}>No postings in this period.</td></tr>}
@@ -161,10 +161,10 @@ export default function AdminCentrePage() {
 
       <section style={box} aria-label="Times on this counter">
         <h2 style={{ fontSize: '15px', margin: '0 0 4px' }}>Times on this counter (this browser session)</h2>
-        <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '0 0 6px' }}>
+        <p className="ui-sub">
           Measured in this browser as the cashier waits, network included. No target is applied: none is approved.
         </p>
-        <table data-testid="admin-local-times" style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <table data-testid="admin-local-times" className="ui-table">
           <thead><tr>{['Measure', 'Count', 'Failed', 'p50', 'p95', 'Slowest'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>
             {local.map((s) => (
@@ -183,7 +183,7 @@ export default function AdminCentrePage() {
 
       <section style={box} aria-label="This build">
         <h2 style={{ fontSize: '15px', margin: '0 0 4px' }}>This build</h2>
-        <p data-testid="admin-build" style={{ margin: 0, fontSize: '13px' }}>
+        <p data-testid="admin-build" className="ui-sub">
           {build
             ? <>Server source revision <code title={build.revision}>{build.revision === 'unknown' ? 'unknown' : build.revision.slice(0, 12)}</code> · {build.environment}</>
             : 'The server build could not be read.'}

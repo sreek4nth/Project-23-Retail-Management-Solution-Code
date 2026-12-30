@@ -20,7 +20,7 @@ const COLS: ReportColumn<CustomerBalanceRow>[] = [
   { key: 'postedBalance', label: 'Posted Balance', align: 'right', sortable: true, render: r => fmt(r.postedBalance) },
   { key: 'pendingAuthorized', label: 'Pending Authorized', align: 'right', sortable: true, render: r => fmt(r.pendingAuthorized) },
   { key: 'approvedLimit', label: 'Approved Limit', align: 'right', sortable: true, render: r => fmt(r.approvedLimit) },
-  { key: 'overLimit', label: 'Over Limit', align: 'center', render: r => r.overLimit ? '⚠️ Yes' : 'No' },
+  { key: 'overLimit', label: 'Over Limit', align: 'center', render: r => r.overLimit ? 'Yes' : 'No' },
   { key: 'unagedBalance', label: 'Unaged', align: 'right', sortable: true, render: r => fmt(r.unagedBalance) },
   { key: 'age0To30', label: '0–30d', align: 'right', render: r => fmt(r.age0To30) },
   { key: 'age31To60', label: '31–60d', align: 'right', render: r => fmt(r.age31To60) },
@@ -52,10 +52,10 @@ export default function CustomerBalancesReportPage() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1300px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <div className="ui-page rms-legacy">
+      <div className="ui-head">
         <div>
-          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+          <h2 className="ui-title">
             Customer Balances
           </h2>
           {report && (
@@ -75,8 +75,7 @@ export default function CustomerBalancesReportPage() {
       </div>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

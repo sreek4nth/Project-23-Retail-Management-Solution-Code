@@ -163,9 +163,9 @@ export default function BusinessReportsPage() {
       : { kind: 'sales', title: 'Bills with this product', productId: key ?? undefined };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1300 }}>
-      <h2 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px 0' }}>Business Reports</h2>
-      <p style={{ fontSize: 13, color: 'var(--rs-neutral-600)', margin: '0 0 12px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">Business Reports</h2>
+      <p className="ui-sub">
         Posted records only. Choose one shop, one legal entity or the whole group.
       </p>
 
@@ -246,7 +246,7 @@ export default function BusinessReportsPage() {
         <>
           <ScopeBox info={summary.scopeInfo} />
           <ScrollBox>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="ui-table">
               <thead><tr>
                 <th style={th}>{summary.period === 'month' ? 'Month' : 'Day'}</th>
                 <th style={th}>Bills</th><th style={th}>Sales before GST</th><th style={th}>GST</th><th style={th}>Sales total</th>
@@ -283,7 +283,7 @@ export default function BusinessReportsPage() {
           <ScopeBox info={items.scopeInfo} />
           <p style={{ fontSize: 12, color: 'var(--rs-neutral-600)' }}>Showing {items.rows.length} of {items.totalRows}.</p>
           <ScrollBox>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="ui-table">
               <thead><tr>
                 <th style={th}>{itemDimension === 'brand' ? 'Brand' : itemDimension === 'category' ? 'Category' : 'Product'}</th>
                 <th style={th}>Bills</th><th style={th}>Sold qty</th><th style={th}>Returned qty</th><th style={th}>Net qty</th>
@@ -316,7 +316,7 @@ export default function BusinessReportsPage() {
         <>
           <ScopeBox info={purchases.scopeInfo} />
           <ScrollBox>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="ui-table">
               <thead><tr><th style={th}>Supplier</th><th style={th}>Bills</th><th style={th}>Before tax</th><th style={th}>Tax</th><th style={th}>Total</th></tr></thead>
               <tbody>
                 {purchases.rows.map((r) => (
@@ -340,7 +340,7 @@ export default function BusinessReportsPage() {
         <>
           <ScopeBox info={stock.scopeInfo} />
           <ScrollBox>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="ui-table">
               <thead><tr>
                 <th style={th}>{stock.dimension === 'place' ? 'Place' : stock.dimension === 'brand' ? 'Brand' : 'Category'}</th>
                 {stock.dimension === 'place' && <th style={th}>Shop</th>}
@@ -367,7 +367,7 @@ export default function BusinessReportsPage() {
           <h3 style={{ fontSize: 16, margin: '0 0 6px 0' }}>{docFilter.title} · {docs.totalCount} document(s)</h3>
           <p style={{ fontSize: 12, color: 'var(--rs-neutral-600)', margin: '0 0 6px 0' }}>{docs.scopeInfo.dateBasis}</p>
           <ScrollBox>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="ui-table">
               <thead><tr><th style={th}>Number</th><th style={th}>Date</th><th style={th}>Shop</th><th style={th}>Party</th><th style={th}>Before tax</th><th style={th}>Tax</th><th style={th}>Total</th></tr></thead>
               <tbody>
                 {docs.rows.map((d) => (

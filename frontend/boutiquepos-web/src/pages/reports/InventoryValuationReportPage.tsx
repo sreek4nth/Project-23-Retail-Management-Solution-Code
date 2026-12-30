@@ -54,10 +54,10 @@ export default function InventoryValuationReportPage() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1200px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <div className="ui-page rms-legacy">
+      <div className="ui-head">
         <div>
-          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+          <h2 className="ui-title">
             Inventory Valuation
           </h2>
           {report && (
@@ -77,8 +77,7 @@ export default function InventoryValuationReportPage() {
       </div>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

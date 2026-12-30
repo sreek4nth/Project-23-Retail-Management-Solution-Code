@@ -43,9 +43,9 @@ export default function ExceptionListPage() {
 
   const kinds = items ? Array.from(new Set(items.map(i => i.kind))) : [];
   return (
-    <div style={{ padding: '32px', maxWidth: '980px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0' }}>Exceptions</h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">Exceptions</h2>
+      <p className="ui-sub">
         Stock and payment problems that need someone: payment exceptions, deliveries not done, stock below zero, counts to approve, refunds not settled and customers over their credit limit.
       </p>
       <label style={{ fontSize: '13px' }}>Shop{' '}
@@ -62,13 +62,13 @@ export default function ExceptionListPage() {
         <>
           <p style={{ fontSize: '13px' }} data-testid="exception-counts">{kinds.map(k => `${k}: ${items.filter(i => i.kind === k).length}`).join(' · ')}</p>
           <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead><tr style={{ textAlign: 'left' }}><th>Business day</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th style={{ textAlign: 'right' }}>Amount / qty</th><th /></tr></thead>
+            <thead><tr style={{ textAlign: 'left' }}><th>Business day</th><th>Problem</th><th>Shop</th><th>What</th><th>Detail</th><th className="num">Amount / qty</th><th /></tr></thead>
             <tbody>
               {items.map((i, n) => (
-                <tr key={n} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                <tr key={n}>
                   <td>{day(i)}</td>
                   <td>{i.kind}</td><td>{i.shop}</td><td>{i.reference}</td><td>{i.detail}</td>
-                  <td style={{ textAlign: 'right' }}>{i.amount === null ? '' : i.amount.toLocaleString('en-IN', { maximumFractionDigits: 3 })}</td>
+                  <td className="num">{i.amount === null ? '' : i.amount.toLocaleString('en-IN', { maximumFractionDigits: 3 })}</td>
                   <td><Link to={i.link}>Open</Link></td>
                 </tr>
               ))}

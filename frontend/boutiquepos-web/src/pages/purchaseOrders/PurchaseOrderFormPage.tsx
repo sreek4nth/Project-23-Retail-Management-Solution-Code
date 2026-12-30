@@ -186,19 +186,19 @@ export default function PurchaseOrderFormPage() {
   if (loading) return <div style={{ padding: '32px', color: 'var(--rs-neutral-600)' }}>Loading purchase order…</div>;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
+    <div className="ui-page rms-legacy">
       <button
         onClick={() => navigate('/purchase-orders')}
         style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}
       >
         ← Back to purchase orders
       </button>
-      <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 24px 0' }}>
+      <h2 className="ui-title">
         {isEdit ? 'Edit Purchase Order' : 'New Purchase Order'}
       </h2>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

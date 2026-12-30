@@ -62,9 +62,9 @@ export default function ScannerTestPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Scanner test</h1>
-      <p style={{ margin: '0 0 12px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Scanner test</h1>
+      <p className="ui-sub">
         Scan synthetic labels into the box. Nothing is added to a bill and nothing is saved.
       </p>
       <p data-testid="scanner-test-profile" style={{ fontSize: '13px' }}>
@@ -92,21 +92,21 @@ export default function ScannerTestPage() {
           placeholder="Click here, then scan"
         />
       </div>
-      <table data-testid="scanner-test-reads" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+      <table data-testid="scanner-test-reads" className="ui-table">
         <thead>
-          <tr>{['#', 'Sent', 'Code used', 'Keys', 'Burst', 'Slowest gap', 'End key', 'Result'].map((h) => <th key={h} style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)', padding: '4px' }}>{h}</th>)}</tr>
+          <tr>{['#', 'Sent', 'Code used', 'Keys', 'Burst', 'Slowest gap', 'End key', 'Result'].map((h) => <th key={h}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {reads.map((r) => (
             <tr key={r.n}>
-              <td style={{ padding: '4px' }}>{r.n}</td>
-              <td style={{ padding: '4px', fontFamily: 'monospace' }}>{visible(r.raw)}</td>
-              <td style={{ padding: '4px', fontFamily: 'monospace' }}>{r.code || '(empty)'}</td>
-              <td style={{ padding: '4px' }}>{r.keys}</td>
-              <td style={{ padding: '4px' }}>{r.burstMs} ms</td>
-              <td style={{ padding: '4px' }}>{r.slowestGapMs} ms</td>
-              <td style={{ padding: '4px' }}>{r.endKey}</td>
-              <td style={{ padding: '4px' }}>{r.ignored ? 'ignored (repeat read)' : r.code ? (r.found ?? 'read') : 'empty read'}</td>
+              <td>{r.n}</td>
+              <td style={{ fontFamily: 'monospace' }}>{visible(r.raw)}</td>
+              <td style={{ fontFamily: 'monospace' }}>{r.code || '(empty)'}</td>
+              <td>{r.keys}</td>
+              <td>{r.burstMs} ms</td>
+              <td>{r.slowestGapMs} ms</td>
+              <td>{r.endKey}</td>
+              <td>{r.ignored ? 'ignored (repeat read)' : r.code ? (r.found ?? 'read') : 'empty read'}</td>
             </tr>
           ))}
         </tbody>

@@ -154,8 +154,8 @@ export default function AuditLogPage() {
 
   if (user?.role === 'Cashier') {
     return (
-      <div style={{ padding: '32px' }}>
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '20px' }}>
+      <div className="ui-page rms-legacy">
+        <div className="ui-note is-danger">
           <p style={{ color: 'var(--rs-danger)', margin: 0 }}>
             Access Denied — Audit Log is restricted to Admin and Manager roles.
           </p>
@@ -168,10 +168,10 @@ export default function AuditLogPage() {
     <div style={{ padding: '32px', maxWidth: '1100px' }}>
       {/* Header */}
       <div style={{ marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+        <h2 className="ui-title">
           Audit Log
         </h2>
-        <p style={{ color: 'var(--rs-neutral-600)', fontSize: '14px', margin: 0 }}>
+        <p className="ui-sub">
           Track operational actions across billing, inventory, returns, and GST configuration.
           {totalCount > 0 && ` · ${totalCount.toLocaleString()} entries total`}
         </p>
@@ -219,7 +219,7 @@ export default function AuditLogPage() {
           </div>
           <button
             onClick={applyFilters}
-            style={{ padding: '8px 16px', background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', borderRadius: 'var(--rs-radius)', fontSize: '13px', cursor: 'pointer', fontWeight: 500 }}
+            className="ui-button is-primary"
           >
             Apply Filters
           </button>
@@ -234,7 +234,7 @@ export default function AuditLogPage() {
 
       {/* Error */}
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--rs-danger)' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}
@@ -251,9 +251,9 @@ export default function AuditLogPage() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: '820px', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table className="ui-table" style={{ minWidth: '820px' }}>
               <thead>
-                <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                <tr>
                   <th style={th}>Date &amp; Time</th>
                   <th style={th}>Action</th>
                   <th style={th}>Entity</th>
@@ -263,10 +263,10 @@ export default function AuditLogPage() {
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry, i) => {
+                {entries.map((entry) => {
                   const color = ACTION_COLOR[entry.action] ?? { bg: 'var(--rs-neutral-100)', text: 'var(--rs-neutral-600)' };
                   return (
-                    <tr key={entry.id} style={{ borderBottom: i < entries.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
+                    <tr key={entry.id}>
                       <td style={{ ...td, color: 'var(--rs-neutral-600)', whiteSpace: 'nowrap', fontSize: '12px' }}>
                         {new Date(entry.occurredAt).toLocaleString('en-IN', {
                           day: '2-digit', month: 'short',

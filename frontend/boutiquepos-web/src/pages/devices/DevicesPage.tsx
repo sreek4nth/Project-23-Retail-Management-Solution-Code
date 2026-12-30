@@ -71,9 +71,9 @@ export default function DevicesPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Scanners &amp; printers</h1>
-      <p style={{ margin: '0 0 12px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Scanners &amp; printers</h1>
+      <p className="ui-sub">
         The scanner and printer set up for each counter. A counter uses its own profile first, then its shop's, then the
         whole business's. Without a profile the counter works as before. A recorded test is the tester's report; the real
         device check is done at the shop with the actual device. <Link to="/devices/scanner-test">Scanner test</Link> ·{' '}
@@ -146,7 +146,7 @@ export default function DevicesPage() {
         </section>
       )}
 
-      <table data-testid="device-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table data-testid="device-list" className="ui-table">
         <thead>
           <tr>{['Kind', 'Name / model', 'Where', 'Settings', 'Version', 'Last test', ''].map((h) => <th key={h} style={{ ...cell, textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr>
         </thead>

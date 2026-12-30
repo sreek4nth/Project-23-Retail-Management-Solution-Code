@@ -130,9 +130,9 @@ export default function BackupDiagnosticsPage() {
 
   const s = data?.status;
   return (
-    <div style={{ padding: 'clamp(12px, 4vw, 24px)', maxWidth: 1100 }}>
-      <h2 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px 0' }}>Backup &amp; diagnostics</h2>
-      <p style={{ fontSize: 13, color: 'var(--rs-neutral-600)', margin: '0 0 14px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">Backup &amp; diagnostics</h2>
+      <p className="ui-sub">
         The status below comes only from the results recorded here. The system does not take or check backups itself.
       </p>
       {error && <div role="alert" style={{ color: 'var(--rs-danger)', margin: '8px 0' }}>{error}</div>}
@@ -203,7 +203,7 @@ export default function BackupDiagnosticsPage() {
 
       {data && data.records.length > 0 && (
         <ScrollBox>
-          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <table className="ui-table">
             <thead><tr><th style={th}>Ran at</th><th style={th}>What</th><th style={th}>Result</th><th style={th}>How</th><th style={th}>Size / SHA-256</th><th style={th}>Recorded by</th></tr></thead>
             <tbody>
               {data.records.map((r) => (

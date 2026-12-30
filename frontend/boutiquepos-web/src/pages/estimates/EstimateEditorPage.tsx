@@ -203,9 +203,9 @@ export default function EstimateEditorPage() {
   const saved = (variantId: string) => (!dirty ? estimate?.lines.find((l) => l.productVariantId === variantId) : undefined);
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1100px' }}>
+    <div className="ui-page rms-legacy">
       <p><Link to="/estimates">← Estimates</Link></p>
-      <h1 style={{ margin: '0 0 4px' }}>{isNew ? 'New estimate' : estimate?.estimateNumber ?? 'Estimate'}</h1>
+      <h1 className="ui-title">{isNew ? 'New estimate' : estimate?.estimateNumber ?? 'Estimate'}</h1>
       {estimate && (
         <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)' }} data-testid="estimate-status">
           {ESTIMATE_STATUS_TEXT[estimate.status]} · version {estimate.version}
@@ -224,15 +224,15 @@ export default function EstimateEditorPage() {
 
       {editable && <div style={{ marginBottom: '12px' }}><ProductSearchPanel onSelect={addItem} /></div>}
 
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table className="ui-table">
         <thead>
-          <tr style={{ textAlign: 'left' }}>{canBill && <th>Bill</th>}<th>Item</th><th>Quantity</th><th>Unit</th><th>Rate</th><th style={{ textAlign: 'right' }}>Price</th><th style={{ textAlign: 'right' }}>Total</th><th /></tr>
+          <tr style={{ textAlign: 'left' }}>{canBill && <th>Bill</th>}<th>Item</th><th>Quantity</th><th>Unit</th><th>Rate</th><th className="num">Price</th><th className="num">Total</th><th /></tr>
         </thead>
         <tbody>
           {lines.map((l) => {
             const s = saved(l.productVariantId);
             return (
-              <tr key={l.productVariantId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }} data-testid={`estimate-line-${l.sku}`}>
+              <tr key={l.productVariantId} data-testid={`estimate-line-${l.sku}`}>
                 {canBill && (
                   <td>
                     {s && !s.convertedSaleId && (
@@ -269,8 +269,8 @@ export default function EstimateEditorPage() {
                     </select>
                   ) : (l.rateSlot ? rateNames[l.rateSlot - 1] : 'Selling price')}
                 </td>
-                <td style={{ textAlign: 'right' }}>{s ? inr(s.unitPrice) : '—'}</td>
-                <td style={{ textAlign: 'right' }}>{s ? inr(s.lineTotal) : '—'}</td>
+                <td className="num">{s ? inr(s.unitPrice) : '—'}</td>
+                <td className="num">{s ? inr(s.lineTotal) : '—'}</td>
                 <td>{editable && <button type="button" className="rms-button" onClick={() => change((prev) => prev.filter((x) => x.productVariantId !== l.productVariantId))}>Remove</button>}</td>
               </tr>
             );

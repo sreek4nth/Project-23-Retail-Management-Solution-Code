@@ -38,11 +38,11 @@ export default function SupplierBillCostingPage() {
   ];
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1280px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">
         Costing worksheet — {sheet.billNumber}
       </h2>
-      <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
+      <p className="ui-sub">
         {sheet.supplierName} · bill date {sheet.billDate} · {sheet.state}
       </p>
 
@@ -53,7 +53,7 @@ export default function SupplierBillCostingPage() {
       </div>
 
       <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', marginBottom: '20px' }}>
-        <table style={{ borderCollapse: 'collapse', minWidth: '320px' }} aria-label="Amount due">
+        <table className="ui-table" style={{ minWidth: '320px' }} aria-label="Amount due">
           <tbody>
             {parts.map(([label, value]) => (
               <tr key={label}><td style={{ ...cell, textAlign: 'left' }}>{label}</td><td style={cell}>{money(value)}</td></tr>
@@ -62,7 +62,7 @@ export default function SupplierBillCostingPage() {
           </tbody>
         </table>
         {sheet.isAllocated && (
-          <table style={{ borderCollapse: 'collapse', minWidth: '320px' }} aria-label="Check">
+          <table className="ui-table" style={{ minWidth: '320px' }} aria-label="Check">
             <tbody>
               <tr><td style={{ ...cell, textAlign: 'left' }}>Landed value of the lines</td><td style={cell}>{money(sheet.lines.reduce((s, l) => s + (l.landedValue ?? 0), 0))}</td></tr>
               <tr><td style={{ ...cell, textAlign: 'left' }}>GST left out of stock cost</td><td style={cell}>{money(sheet.lines.reduce((s, l) => s + l.lineTaxAmount - (l.includedTax ?? 0), 0))}</td></tr>
@@ -75,7 +75,7 @@ export default function SupplierBillCostingPage() {
       </div>
 
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr>
               <th style={{ ...head, textAlign: 'left' }}>Item</th>
