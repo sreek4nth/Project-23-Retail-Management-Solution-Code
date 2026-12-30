@@ -412,3 +412,70 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 
 /* P1: on a phone the shop box gives room to the Logout button. */
 @media (max-width: 600px) { .rms-shop { min-width: 0; } .rms-shop select { max-width: 150px; } .rms-shop > .rms-muted { display: none; } }
+
+/* P2 (productization): the counter of this project in the layout of the design package. The item search stays in
+   view under the bill summary (a paint shop browses items often), so the body has a wider right column. */
+.rms-counter-body.is-with-search { grid-template-columns: minmax(0, 1fr) 360px; }
+.rms-counter-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.rms-counter-side .rms-counter-totals { flex: 0 0 auto; overflow: visible; }
+.rms-counter-find { flex: 1 1 auto; min-height: 160px; overflow: auto; padding: 8px 10px; background: var(--rs-white); border: 1px solid var(--rs-neutral-300); border-radius: var(--rs-radius); }
+.rms-counter-lines { padding: 6px 10px; }
+.rms-counter-totals dl { padding: 10px 14px; gap: 6px 12px; font-size: 13.5px; }
+.rms-counter-discount { padding: 0 14px 10px; }
+.rms-counter-discount > div { margin-top: 0 !important; padding-top: 8px !important; }
+.rms-counter-discount h4 { font-size: 13px !important; }
+.rms-counter-hint { margin: 6px 0 0; font-size: 12px; }
+.rms-counter-customer > div { margin-bottom: 0 !important; padding: 6px 10px !important; flex-wrap: wrap; }
+.rms-counter-input > .full:empty { display: none; }
+.rms-counter-input > .full > * { margin: 4px 0; }
+.rms-counter-keys .rms-button:disabled { opacity: 0.5; }
+@media (max-width: 1100px) {
+  .rms-counter-body.is-with-search { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .rms-counter-side { flex-direction: row; flex-wrap: wrap; }
+  .rms-counter-side > * { flex: 1 1 320px; }
+}
+
+/* P2: the payment window (counter). */
+.rms-window-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: 0 -20px 14px; padding: 12px 20px; background: var(--rs-white); border-bottom: 1px solid var(--rs-neutral-300); }
+.rms-window-head h3 { margin: 0; font-size: 16px; }
+.ui-pay-top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ui-pay-top > div { padding: 12px 16px; border-radius: var(--rs-radius); background: var(--rs-primary-tint); }
+.ui-pay-top > div > span { display: block; font-size: 13px; color: var(--rs-neutral-600); }
+.ui-pay-top strong { display: block; font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.ui-pay-top > .is-back { background: #e3f5ea; }
+.ui-pay-top > .is-due { background: #fff1dc; }
+.ui-pay-top > .is-credit { background: #eef0ff; }
+.ui-pay-figures { display: flex; gap: 6px 18px; margin: 8px 0 0; font-size: 13px; color: var(--rs-neutral-600); }
+.ui-pay-figures dt::after { content: ":"; }
+.ui-pay-figures dd { margin: 0 8px 0 -12px; font-weight: 600; color: var(--rs-neutral-900); }
+.ui-pay-quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.ui-upi { display: flex; gap: 16px; align-items: flex-start; margin-top: 10px; padding: 12px; border: 1px solid var(--rs-neutral-300); border-radius: var(--rs-radius); background: var(--rs-white); font-size: 13px; }
+.ui-upi img { width: 200px; height: auto; flex: 0 0 auto; border: 1px solid var(--rs-neutral-300); background: #fff; }
+.ui-upi-amount { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+
+/* P2: the POS billing page (inside the menu). */
+.rms-pos-page > * + * { margin-top: 12px; }
+.rms-pos-scan { padding: 10px 16px; }
+.rms-pos-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+.rms-pos-find { max-height: 78vh; overflow-y: auto; }
+.rms-pos-bill { position: sticky; top: 12px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.rms-pos-topay { margin-top: 12px; padding: 12px 14px; border-radius: var(--rs-radius); background: var(--rs-primary-tint); }
+.rms-pos-actions { display: flex; gap: 8px; margin-top: 16px; }
+.rms-pos-actions .rms-button { flex: 1; min-height: 46px; font-size: 15px; }
+.rms-pos-actions .rms-button-primary { flex: 2; }
+@media (max-width: 900px) { .rms-pos-body { grid-template-columns: minmax(0, 1fr); } .rms-pos-bill { position: static; max-height: none; } }
+.rms-pos-body > .ui-panel + .ui-panel { margin-top: 0; }
+
+/* P2: the bar above a receipt to print (screen only); the receipt itself keeps its own print layout. */
+@media screen {
+  .rms-print-page { min-height: 100vh; background: #e9eef1; }
+  .rms-print-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; color: #fff; background: var(--ui-nav); }
+  .rms-print-bar .rms-muted { color: var(--ui-nav-text); }
+  .rms-print-bar .rms-button:not(.rms-button-primary) { color: #fff; background: transparent; border-color: #6d8495; }
+  .rms-print-status { font-weight: 600; font-size: 14px; }
+  .rms-print-reason { min-height: 34px; padding: 4px 8px; min-width: 260px; border-radius: var(--rs-radius); border: 1px solid #6d8495; }
+  .rms-print-note { margin: 12px 16px; }
+  .rms-print-sheet { display: flex; justify-content: center; padding: 20px 0; }
+  .rms-print-sheet > * { background: #fff; box-shadow: var(--ui-shadow-over); }
+}
+@media print { .rms-print-sheet { padding: 0; } }
