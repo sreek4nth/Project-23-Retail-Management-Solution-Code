@@ -4,7 +4,6 @@
 // same checks as the button; the server checks the exact sums.
 import PaymentCapturePanel from '../billing/PaymentCapturePanel';
 import CounterDialog from './CounterDialog';
-import PayableBar from './PayableBar';
 import { fullTender, tenderSummary } from '../../services/billing/tenderSummary';
 import type { PaymentMode, PaymentSplitEntry } from '../../types/billing';
 import { eventToShortcut } from '../../hooks/useKeyboardShortcuts';
@@ -52,23 +51,35 @@ export default function CounterTenderDialog(p: Props) {
         }
       }}
     >
-      <PayableBar summary={summary} lines={p.lines} quantity={p.quantity} creditMode={p.creditMode} />
-      <div style={{ display: 'flex', gap: '8px', margin: '10px 0' }}>
+      {/* P2 (productization): To pay and the change (or what is still due / on credit) large at the top, as in the
+          design package; the figures below them keep their test ids. */}
+      <div className="ui-pay-top" data-testid="counter-payable-bar">
+        <div><span>To pay · {p.lines} {p.lines === 1 ? 'line' : 'lines'} · qty {p.quantity}</span><strong data-testid="counter-net-payable">₹{summary.payable.toFixed(2)}</strong></div>
+        {p.creditMode
+          ? <div className="is-credit" aria-live="polite"><span>On credit</span><strong data-testid="counter-on-credit">₹{summary.onCredit.toFixed(2)}</strong></div>
+          : summary.change > 0
+            ? <div className="is-back" aria-live="polite"><span>Change to give</span><strong>₹{summary.change.toFixed(2)}</strong></div>
+            : <div className={summary.due > 0 ? 'is-due' : ''} aria-live="polite"><span>Still due</span><strong data-testid="counter-due">₹{summary.due.toFixed(2)}</strong></div>}
+      </div>
+      <dl className="ui-pay-figures">
+        <dt>Received</dt><dd data-testid="counter-received">₹{summary.received.toFixed(2)}</dd>
+        <dt>Change</dt><dd data-testid="counter-change">₹{summary.change.toFixed(2)}</dd>
+      </dl>
+      <div className="ui-pay-quick">
         {QUICK.map((q) => (
-          <button key={q.mode} type="button" data-testid={`counter-quick-${q.mode}`} onClick={() => p.onChange(fullTender(q.mode, p.payable))}
-            style={{ padding: '6px 12px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', cursor: 'pointer', fontSize: '13px' }}>
-            <kbd style={{ fontWeight: 700 }}>Alt+{q.key}</kbd> {q.label}
+          <button key={q.mode} type="button" className="rms-button" data-testid={`counter-quick-${q.mode}`} onClick={() => p.onChange(fullTender(q.mode, p.payable))}>
+            <kbd>Alt+{q.key}</kbd> {q.label}
           </button>
         ))}
       </div>
       <PaymentCapturePanel grandTotal={p.payable} splits={p.splits} onChange={p.onChange} creditMode={p.creditMode} creditBlocked={p.creditBlocked} upiPayee={p.upiPayee} />
-      {p.error && <p role="alert" style={{ color: 'var(--rs-danger)', fontSize: '12px' }}>{p.error}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
-        <button type="button" onClick={p.onClose} style={{ padding: '8px 14px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', cursor: 'pointer' }}>Back to bill (Esc)</button>
-        <button type="button" data-testid="counter-tender-complete" disabled={!p.canComplete || p.completing} onClick={p.onComplete}
-          style={{ padding: '8px 18px', borderRadius: 'var(--rs-radius)', border: 'none', background: p.canComplete && !p.completing ? 'var(--rs-success)' : 'var(--rs-neutral-300)', color: 'var(--rs-white)', fontWeight: 700, cursor: p.canComplete && !p.completing ? 'pointer' : 'not-allowed' }}>
-          {p.completing ? 'Completing…' : `Complete sale (${p.completeKey})`}
+      {p.error && <p role="alert" className="rms-error">{p.error}</p>}
+      <div className="rms-window-keys">
+        <button type="button" className="rms-button rms-button-primary" data-testid="counter-tender-complete" disabled={!p.canComplete || p.completing} onClick={p.onComplete}>
+          {p.completing ? 'Completing…' : <>Complete sale <kbd>{p.completeKey}</kbd></>}
         </button>
+        <button type="button" className="rms-button" onClick={p.onClose}>Back to bill (Esc)</button>
+        <span className="rms-muted">UPI and card are written down here, not checked with the bank.</span>
       </div>
     </CounterDialog>
   );

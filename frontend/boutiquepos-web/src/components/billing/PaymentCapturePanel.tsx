@@ -193,17 +193,20 @@ export default function PaymentCapturePanel({ grandTotal, splits, onChange, cred
       })}
 
       {upiPayee && upiPayee.vpa && splits.some((s) => s.paymentMode === 'UPI') && (
-        <div data-testid="upi-payee" style={{ marginTop: '8px', padding: '8px 10px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', fontSize: '13px' }}>
-          {/* W5 slice 0 (W4 review 5.4): the shop's bank-issued QR picture, always with the UPI ID written next to it. */}
+        <div data-testid="upi-payee" className="ui-upi">
+          {/* W5 slice 0 (W4 review 5.4): the shop's bank-issued QR picture, always with the UPI ID written next to it.
+              P2 (productization): large enough to scan from the customer's phone, with the amount to pay by UPI. */}
           {upiPayee.qrDataUrl && (
-            <img src={upiPayee.qrDataUrl} alt={`UPI QR for ${upiPayee.vpa}`} data-testid="upi-qr-image"
-              style={{ width: '140px', height: 'auto', display: 'block', marginBottom: '6px', border: '1px solid var(--rs-neutral-300)' }} />
+            <img src={upiPayee.qrDataUrl} alt={`UPI QR for ${upiPayee.vpa}`} data-testid="upi-qr-image" />
           )}
-          Pay by UPI to <strong>{upiPayee.vpa}</strong>{upiPayee.name ? ` (${upiPayee.name})` : ''}
-          <br />
-          <span style={{ fontSize: '12px', color: 'var(--rs-neutral-600)' }}>
-            Check that the money has arrived before you finish the bill. Recording UPI here is not a bank check; it is checked later against the statement.
-          </span>
+          <div>
+            <div className="ui-upi-amount">₹{splits.filter((s) => s.paymentMode === 'UPI').reduce((sum, s) => sum + s.amount, 0).toFixed(2)} by UPI</div>
+            Pay by UPI to <strong>{upiPayee.vpa}</strong>{upiPayee.name ? ` (${upiPayee.name})` : ''}
+            <br />
+            <span className="rms-muted">
+              Check that the money has arrived before you finish the bill. Recording UPI here is not a bank check; it is checked later against the statement.
+            </span>
+          </div>
         </div>
       )}
 

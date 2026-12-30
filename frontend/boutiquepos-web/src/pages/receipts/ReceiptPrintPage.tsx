@@ -95,7 +95,7 @@ export default function ReceiptPrintPage() {
     return (
       <div style={centerStyle}>
         <p role="alert" style={{ color: '#dc2626', fontSize: '14px' }}>{error || 'Invoice not found.'}</p>
-        <button onClick={() => window.close()} style={closeBtn}>Close</button>
+        <button type="button" className="rms-button" onClick={() => window.close()}>Close</button>
       </div>
     );
   }
@@ -104,10 +104,11 @@ export default function ReceiptPrintPage() {
   const shownCopy = result ? result.copyNumber : willReprint ? copies + 1 : 1;
 
   return (
-    <div>
-      {/* Screen-only controls — hidden during print via CSS */}
-      <div className="no-print" style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', padding: '10px 16px', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', color: '#374151', fontWeight: 500 }} data-testid="print-status">
+    <div className="rms-print-page">
+      {/* Screen-only controls — hidden during print via CSS. P2 (productization): the bar in the design package's
+          look; the printed receipt below is unchanged. */}
+      <div className="no-print rms-print-bar">
+        <span className="rms-print-status" data-testid="print-status">
           Invoice {invoice.invoiceNumber} · {result
             ? `copy ${result.copyNumber} recorded (${result.printType})`
             : copies === 0 ? 'not printed yet: this will be the original' : `printed ${copies} time(s): this will be reprint copy ${copies + 1}`}
@@ -119,20 +120,20 @@ export default function ReceiptPrintPage() {
             value={reason}
             maxLength={200}
             onChange={(e) => setReason(e.target.value)}
-            style={{ padding: '5px 8px', fontSize: '13px', minWidth: '240px' }}
+            className="rms-print-reason"
           />
         )}
         {!result
-          ? <button onClick={() => void print()} disabled={busy || reasonMissing} style={printBtn}>{busy ? 'Recording…' : 'Print'}</button>
-          : <button onClick={() => window.print()} style={printBtn}>Open print dialog again</button>}
-        <button onClick={() => window.close()} style={closeBtn}>Close</button>
-        <span style={{ fontSize: '12px', color: '#6b7280' }}>Paper: {profile.receiptWidth}</span>
+          ? <button type="button" className="rms-button rms-button-primary" onClick={() => void print()} disabled={busy || reasonMissing}>{busy ? 'Recording…' : 'Print'}</button>
+          : <button type="button" className="rms-button rms-button-primary" onClick={() => window.print()}>Open print dialog again</button>}
+        <button type="button" className="rms-button" onClick={() => window.close()}>Close</button>
+        <span className="rms-muted">Paper: {profile.receiptWidth}</span>
       </div>
-      {error && <p role="alert" className="no-print" style={{ color: '#dc2626', fontSize: '13px', padding: '0 16px' }}>{error}</p>}
+      {error && <p role="alert" className="no-print ui-note is-danger rms-print-note">{error}</p>}
       {uncertainKey && <div className="no-print" style={{ padding: '0 16px' }}><UncertainNotice operationKey={uncertainKey} /></div>}
 
       {/* The receipt — this is what gets printed */}
-      <div style={{ padding: '12px 0' }}>
+      <div className="rms-print-sheet">
         {textColumns(profile.receiptWidth) ? (
           // W5.1-2a: dot-matrix text layout chosen in the print profile
           <TextReceipt
@@ -163,24 +164,4 @@ const centerStyle: React.CSSProperties = {
   justifyContent: 'center',
   height: '100vh',
   gap: '12px',
-};
-
-const printBtn: React.CSSProperties = {
-  padding: '6px 14px',
-  background: '#4f46e5',
-  color: 'white',
-  border: 'none',
-  borderRadius: '6px',
-  fontSize: '13px',
-  cursor: 'pointer',
-};
-
-const closeBtn: React.CSSProperties = {
-  padding: '6px 14px',
-  background: 'white',
-  color: '#374151',
-  border: '1px solid #d1d5db',
-  borderRadius: '6px',
-  fontSize: '13px',
-  cursor: 'pointer',
 };

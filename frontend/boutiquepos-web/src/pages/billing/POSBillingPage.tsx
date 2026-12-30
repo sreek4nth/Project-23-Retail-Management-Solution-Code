@@ -39,13 +39,13 @@ import type { Customer } from '../../types/customer';
 
 import ScannerInput from '../../components/billing/ScannerInput';
 import { useNavigate } from 'react-router-dom';
-import PayableBar from '../../components/counter/PayableBar';
+import Icon from '../../components/ui/Icon';
 import ShortcutBar from '../../components/counter/ShortcutBar';
 import CounterTenderDialog from '../../components/counter/CounterTenderDialog';
 import PreviousBillsDialog from '../../components/counter/PreviousBillsDialog';
 import CounterKeysDialog from '../../components/counter/CounterKeysDialog';
 import CounterDialog from '../../components/counter/CounterDialog';
-import { loadCounterKeys, useCounterKeys, type CounterKeyMap } from '../../services/billing/counterKeys';
+import { loadCounterKeys, useCounterKeys, type CounterAction, type CounterKeyMap } from '../../services/billing/counterKeys';
 import { tenderSummary } from '../../services/billing/tenderSummary';
 import { timed } from '../../services/operations/perfLog';
 import { devicesService } from '../../services/devices/devicesService';
@@ -501,7 +501,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   const counterDialogOpen = tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
     || !!pendingApproval || !!overLimit || !!invoice;
   const backToScan = () => window.setTimeout(() => scannerRef.current?.focus(), 0);
-  useCounterKeys(counterKeys, {
+  // P2: the same actions for the keys and for the buttons of the key bar.
+  const counterActions: Record<CounterAction, () => void> = {
     help: () => setKeysOpen(true),
     search: () => searchPanelRef.current?.focus(),
     previousBills: () => { setCounterBills(listCounterBills()); setPreviousOpen(true); },
@@ -512,7 +513,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     complete: () => { if (!completeBlocked) handleCompleteSale(); },
     customer: () => customerBoxRef.current?.querySelector<HTMLInputElement>('input')?.focus(),
     clearBill: () => { if (cartItems.length > 0) setConfirmClearOpen(true); },
-  }, counterMode && !counterDialogOpen);
+  };
+  useCounterKeys(counterKeys, counterActions, counterMode && !counterDialogOpen);
 
   // W5.1-1: the saved-bill window at the counter: P prints, Enter starts the next bill (Esc too, above).
   useEffect(() => {
@@ -837,64 +839,90 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     const quantity = cartItems.reduce((s, c) => s + c.quantity, 0);
     const k = counterKeys;
     const closeAndScan = (close: () => void) => () => { close(); backToScan(); };
+    // P2 (productization): the counter in the layout of Aliya's design package, rebuilt here (her code was not
+    // copied): a dark top bar, scan and customer, the bill lines on the left, the bill summary with To pay and Pay
+    // on the right above the item search, and every key also a button. Same state, handlers and checks as before.
+    const off = calc.itemDiscountTotal + calc.invoiceDiscountAmount;
+    const run = (action: CounterAction) => counterActions[action]();
     return (
-      <div data-testid="counter" style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', gap: '8px', padding: '8px 12px', background: 'var(--rs-neutral-100, #f3f4f6)', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
-          <strong style={{ fontSize: '15px' }}>Counter</strong>
+      <div data-testid="counter" className="rms-counter-page">
+        <header className="rms-counter-top">
+          <strong className="rms-counter-name"><Icon name="sales" /> Counter</strong>
           <span data-testid="counter-place">
             {payeeShop ? <>{payeeShop.legalEntityName} · <strong>{payeeShop.name}</strong></> : 'All shops'}
           </span>
-          <span>Cashier <strong>{user?.fullName ?? ''}</strong></span>
-          <span style={{ flex: 1 }} />
-          <button type="button" onClick={() => { if (billOpen) { setCounterNote('Hold or clear the open bill before leaving the counter.'); return; } navigate('/billing/pos'); }}
-            style={{ padding: '4px 10px', fontSize: '12px' }}>Leave counter</button>
-        </div>
-        <div style={{ fontSize: '12px' }}><ShiftStatusBanner refreshKey={shiftCheck} /></div>
-        {topNotices}
-        {counterNote && (
-          <p role="alert" data-testid="counter-note" style={{ margin: 0, fontSize: '12px', color: 'var(--rs-danger)' }}>
-            {counterNote} <button type="button" onClick={() => setCounterNote(null)} style={{ fontSize: '11px' }}>OK</button>
-          </p>
-        )}
-        <PayableBar summary={summary} lines={cartItems.length} quantity={quantity} creditMode={sellOnCredit} />
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-          <div data-counter-keys style={{ flex: 3, background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '6px 10px' }}>
+          <span className="rms-muted">Cashier <strong>{user?.fullName ?? ''}</strong></span>
+          <span className="grow" />
+          <button type="button" className="rms-button" onClick={() => { if (billOpen) { setCounterNote('Hold or clear the open bill before leaving the counter.'); return; } navigate('/billing/pos'); }}>
+            <Icon name="exit" size={16} /> Leave counter
+          </button>
+        </header>
+
+        <section className="rms-counter-input" aria-label="Scan and customer">
+          <div data-counter-keys>
             <ScannerInput ref={scannerRef} onScan={handleScan} profile={scannerProfile} />
           </div>
-          <div ref={customerBoxRef} data-counter-keys style={{ flex: 4, fontSize: '12px' }}>{customerBar}</div>
-        </div>
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: '8px' }}>
-          <div data-testid="counter-grid" style={{ flex: 3, minWidth: 0, overflowY: 'auto', background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '6px 8px', fontSize: '12px' }}>
+          <div ref={customerBoxRef} data-counter-keys className="rms-counter-customer">{customerBar}</div>
+          <div className="full">
+            <ShiftStatusBanner refreshKey={shiftCheck} />
+            {topNotices}
+            {counterNote && (
+              <p role="alert" data-testid="counter-note" className="ui-note is-danger">
+                {counterNote} <button type="button" className="rms-button" onClick={() => setCounterNote(null)}>OK</button>
+              </p>
+            )}
+            {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
+              <p className="rms-error" data-testid="pos-credit-error">{creditError}</p>
+            )}
+            {creditOverLimit && creditInfo && (
+              <p className="ui-note is-warning" data-testid="pos-credit-over-limit">
+                Credit of ₹{creditPortion.toFixed(2)} is above the available credit of ₹{creditInfo.availableCredit.toFixed(2)}. A second owner or manager must approve it when you complete the sale.
+              </p>
+            )}
+            {cartError && <p className="rms-error">{cartError}</p>}
+            {draftWarnings.length > 0 && (
+              <p className="rms-error">Draft warnings - review before completing: {draftWarnings.join(' · ')}</p>
+            )}
+            {completeError && <p role="alert" className="rms-error">{completeError}</p>}
+          </div>
+        </section>
+
+        <div className="rms-counter-body is-with-search">
+          <div data-testid="counter-grid" className="rms-counter-lines">
             <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
-            <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
             <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
           </div>
-          <div data-counter-keys style={{ flex: 2, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '6px 8px' }}>
-            <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
-              if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
-              const added = handleSelect(item); backToScan(); return added === true;
-            }} />
+          <div className="rms-counter-side">
+            <section className="rms-counter-totals" aria-label="Bill summary" data-counter-keys data-testid="counter-payable-bar">
+              <h2>Bill summary</h2>
+              <dl>
+                <dt>Items</dt><dd>{cartItems.length} {cartItems.length === 1 ? 'line' : 'lines'} · qty {quantity}</dd>
+                <dt>Discount</dt><dd>₹{off.toFixed(2)}</dd>
+                <dt>Taxable value</dt><dd>₹{calc.taxableTotal.toFixed(2)}</dd>
+                <dt>GST</dt><dd>₹{calc.gstTotal.toFixed(2)}</dd>
+              </dl>
+              <div className="rms-counter-discount">
+                <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
+              </div>
+              <div className="rms-counter-due">
+                <div className="rms-counter-pay" aria-live="polite">To pay <strong data-testid="counter-net-payable">₹{summary.payable.toFixed(2)}</strong></div>
+                {reconciliationError && cartItems.length > 0 && !tenderOpen && (
+                  <p className="rms-muted rms-counter-hint">Payment: {reconciliationError} Press {k.tender}.</p>
+                )}
+                <button type="button" className="rms-button rms-button-primary" data-testid="counter-pay" disabled={cartItems.length === 0} onClick={() => run('tender')}>
+                  Pay <kbd>{k.tender}</kbd>
+                </button>
+              </div>
+            </section>
+            <div className="rms-counter-find" data-counter-keys>
+              <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
+                if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
+                const added = handleSelect(item); backToScan(); return added === true;
+              }} />
+            </div>
           </div>
         </div>
-        <div style={{ fontSize: '12px' }}>
-          {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
-            <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }} data-testid="pos-credit-error">{creditError}</p>
-          )}
-          {creditOverLimit && creditInfo && (
-            <p style={{ color: 'var(--rs-warning, #8a5a00)', margin: '2px 0' }} data-testid="pos-credit-over-limit">
-              Credit of ₹{creditPortion.toFixed(2)} is above the available credit of ₹{creditInfo.availableCredit.toFixed(2)}. A second owner or manager must approve it when you complete the sale.
-            </p>
-          )}
-          {cartError && <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>{cartError}</p>}
-          {draftWarnings.length > 0 && (
-            <p style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>Draft warnings - review before completing: {draftWarnings.join(' · ')}</p>
-          )}
-          {completeError && <p role="alert" style={{ color: 'var(--rs-danger)', margin: '2px 0' }}>{completeError}</p>}
-          {reconciliationError && cartItems.length > 0 && !tenderOpen && (
-            <p style={{ color: 'var(--rs-neutral-600)', margin: '2px 0' }}>Payment: {reconciliationError} Press {k.tender}.</p>
-          )}
-        </div>
-        <ShortcutBar keys={k} available={{
+        <ShortcutBar keys={k} onRun={run} available={{
           tender: cartItems.length > 0, complete: !completeBlocked, hold: cartItems.length > 0 && !holding && !completing,
           clearBill: cartItems.length > 0, recall: !resuming,
         }} />
@@ -1077,13 +1105,15 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
 
   if (counterMode) return renderCounter();
 
+  // P2 (productization): the billing page in the page layout of the design package: title and Resume at the top,
+  // customer and scan, then the item search on the left and the bill with its payment on the right.
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="ui-page rms-pos-page">
       <ShiftStatusBanner refreshKey={shiftCheck} />
       {topNotices}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h2 style={{ color: 'var(--rs-neutral-900)' }}>POS Billing</h2>
-        <button onClick={handleResumeDraft} disabled={resuming} style={{ padding: '8px 16px', background: 'var(--rs-primary-tint)', color: 'var(--rs-primary)', border: '1px solid var(--rs-primary)', borderRadius: 'var(--rs-radius)', cursor: 'pointer', fontWeight: 600 }}>
+      <div className="ui-head">
+        <div><h1 className="ui-title">POS Billing</h1><p className="ui-sub">Scan or find items, take the payment and complete the sale. For the full-screen counter use Counter.</p></div>
+        <button type="button" className="rms-button" onClick={handleResumeDraft} disabled={resuming}>
           {resuming ? 'Resuming...' : 'Resume Last Draft'}
         </button>
       </div>
@@ -1091,18 +1121,19 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
       {customerBar}
 
       {/* C3 DEC-05: scanner fast-path - always focusable, Enter submits */}
-      <div style={{ marginBottom: '16px' }}>
+      <div className="ui-panel rms-pos-scan">
         <ScannerInput ref={scannerRef} onScan={handleScan} profile={scannerProfile} />
       </div>
 
-      <div style={{ display: 'flex', gap: '16px' }}>
-        <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px' }}>
+      <div className="rms-pos-body">
+        <div className="ui-panel rms-pos-find">
           <ProductSearchPanel ref={searchPanelRef} onSelect={handleSelect} />
         </div>
-        <div style={{ flex: 1, height: '800px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px', overflowY: 'auto' }}>
+        <div className="ui-panel rms-pos-bill">
           <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
           <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
           <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
+          <div className="rms-counter-pay rms-pos-topay">To pay <strong data-testid="pos-to-pay">₹{calc.grandTotal.toFixed(2)}</strong></div>
           <PaymentCapturePanel grandTotal={calc.grandTotal} splits={paymentSplits} onChange={setPaymentSplits} creditMode={sellOnCredit} creditBlocked={!!creditError} upiPayee={upiPayee} />
           {/* Tender problems are shown by the payment panel; here only customer/limit ones. */}
           {sellOnCredit && creditError && !getCreditSaleError(calc.grandTotal, paymentSplits) && (
@@ -1127,11 +1158,11 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
               </ul>
             </div>
           )}
-          <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-            <button onClick={handleHoldDraft} disabled={cartItems.length === 0 || holding || completing} style={{ flex: 1, padding: '12px', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', fontSize: '14px', fontWeight: 600, cursor: (cartItems.length === 0 || holding) ? 'not-allowed' : 'pointer' }}>
+          <div className="rms-pos-actions">
+            <button type="button" className="rms-button" onClick={handleHoldDraft} disabled={cartItems.length === 0 || holding || completing}>
               {holding ? 'Holding...' : 'Hold Draft'}
             </button>
-            <button onClick={handleCompleteSale} disabled={completeBlocked} style={{ flex: 2, padding: '12px', borderRadius: 'var(--rs-radius)', border: 'none', background: completeBlocked ? 'var(--rs-neutral-300)' : 'var(--rs-success)', color: 'var(--rs-white)', fontSize: '14px', fontWeight: 600, cursor: completeBlocked ? 'not-allowed' : 'pointer' }}>
+            <button type="button" className="rms-button rms-button-primary" onClick={handleCompleteSale} disabled={completeBlocked}>
               {completing ? 'Completing Sale...' : 'Complete Sale'}
             </button>
           </div>
