@@ -69,14 +69,14 @@ export default function ReturnHistoryPage() {
   const labelStyle: React.CSSProperties = { display: 'block', fontSize: '12px', color: 'var(--rs-neutral-600)', marginBottom: '4px' };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div className="ui-page rms-legacy ui-stack">
+      <div className="ui-head">
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>Return History</h1>
-          <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '2px 0 0 0' }}>{totalCount} return{totalCount !== 1 ? 's' : ''} total</p>
+          <h1 className="ui-title">Return History</h1>
+          <p className="ui-sub">{totalCount} return{totalCount !== 1 ? 's' : ''} total</p>
         </div>
-        <button onClick={() => navigate('/returns')} style={{ fontSize: '13px', color: 'var(--rs-primary)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>
-          ← Dashboard
+        <button type="button" className="ui-button" onClick={() => navigate('/returns')}>
+          ← Returns overview
         </button>
       </div>
 
@@ -106,7 +106,7 @@ export default function ReturnHistoryPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-          <button onClick={handleFilter} style={{ padding: '8px 16px', background: 'var(--rs-primary)', color: 'var(--rs-white)', fontSize: '13px', fontWeight: 500, border: 'none', borderRadius: 'var(--rs-radius)', cursor: 'pointer' }}>
+          <button onClick={handleFilter} className="ui-button is-primary">
             Apply filters
           </button>
           <button onClick={handleClear} style={{ padding: '8px 16px', border: '1px solid var(--rs-neutral-300)', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)', fontSize: '13px', borderRadius: 'var(--rs-radius)', cursor: 'pointer' }}>
@@ -116,17 +116,17 @@ export default function ReturnHistoryPage() {
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
+      <div className="ui-panel is-flush ui-table-wrap">
         {loading ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>Loading…</div>
         ) : returns.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>No returns found for the selected filters.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+              <tr>
                 {['Invoice', 'Date', 'Type', 'Status', 'Reason', 'Amount'].map((h, i) => (
-                  <th key={h} style={{ textAlign: i === 5 ? 'right' : 'left', padding: '12px 16px', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '12px', textTransform: 'uppercase' }}>{h}</th>
+                  <th key={h} className={i === 5 ? 'num' : undefined}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -138,27 +138,25 @@ export default function ReturnHistoryPage() {
                     key={ret.saleReturnId}
                     onClick={() => navigate(`/returns/${ret.saleReturnId}`)}
                     style={{ cursor: 'pointer', borderBottom: index < returns.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--rs-neutral-100)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = 'var(--rs-white)')}
                   >
-                    <td style={{ padding: '12px 16px', fontWeight: 500, color: 'var(--rs-neutral-900)' }}>
+                    <td style={{ fontWeight: 500 }}>
                       {ret.invoiceNumber || ret.originalSaleId.slice(0, 8) + '…'}
                     </td>
-                    <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>
+                    <td>
                       {new Date(ret.returnDate).toLocaleDateString('en-IN')}
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
+                    <td>
                       {ret.isExchange
                         ? <span style={{ fontSize: '11px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: 'var(--rs-info-bg)', color: 'var(--rs-info)' }}>Exchange</span>
                         : <span style={{ fontSize: '11px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: 'var(--rs-neutral-100)', color: 'var(--rs-neutral-600)' }}>Return</span>}
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
+                    <td>
                       <span style={{ fontSize: '11px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: badge.bg, color: badge.color }}>
                         {ret.status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ret.returnReason}</td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>
+                    <td style={{ maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ret.returnReason}</td>
+                    <td className="num" style={{ fontWeight: 600 }}>
                       {/* C4 P1-E: refundedAmount is Confirmed-only money-out; null means no
                           refund attempt exists yet - never fall back to the refundable amount,
                           that would show an unrefunded return as if it had been paid. */}

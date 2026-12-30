@@ -146,7 +146,7 @@ export default function SupplierDetailPage() {
   const totalOrders = history.length;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
+    <div className="ui-page rms-legacy">
 
       {/* ── Back ── */}
       <button
@@ -157,10 +157,10 @@ export default function SupplierDetailPage() {
       </button>
 
       {/* ── Supplier Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+      <div className="ui-head">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>
+            <h2 className="ui-title">
               {supplier.name}
             </h2>
             {supplier.isPreferred && (
@@ -186,7 +186,7 @@ export default function SupplierDetailPage() {
             <button
               onClick={() => setShowPayment(true)}
               data-testid="open-record-supplier-payment"
-              style={{ padding: '8px 16px', border: 'none', borderRadius: 'var(--rs-radius)', background: 'var(--rs-primary)', fontSize: '14px', cursor: 'pointer', color: 'var(--rs-white)', fontWeight: 600 }}
+              className="ui-button is-primary"
             >
               💰 Record Payment
             </button>
@@ -270,42 +270,42 @@ export default function SupplierDetailPage() {
 
         {history.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+            <table className="ui-table">
               <thead>
-                <tr style={{ background: 'var(--rs-neutral-100)' }}>
+                <tr>
                   {['Date', 'Product', 'SKU', 'Variant', 'Qty', 'Cost Price', 'Total Value', 'Reference'].map(h => (
-                    <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: 'var(--rs-neutral-600)', textTransform: 'uppercase', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                    <th key={h}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {history.map((h, i) => (
-                  <tr key={h.stockEntryId} style={{ borderBottom: i < history.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>
+                {history.map((h) => (
+                  <tr key={h.stockEntryId}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       {new Date(h.entryDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td style={{ padding: '10px 12px', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{h.productName}</td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)', fontFamily: 'monospace', fontSize: '13px' }}>{h.sku}</td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)' }}>{h.variantLabel ?? '—'}</td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>{h.quantity}</td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>{costText(h.costPrice)}</td>
-                    <td style={{ padding: '10px 12px', fontWeight: '500', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>
+                    <td style={{ fontWeight: '500' }}>{h.productName}</td>
+                    <td style={{ fontFamily: 'monospace' }}>{h.sku}</td>
+                    <td>{h.variantLabel ?? '—'}</td>
+                    <td className="num">{h.quantity}</td>
+                    <td className="num">{costText(h.costPrice)}</td>
+                    <td className="num" style={{ fontWeight: '500' }}>
                       {costText(h.totalValue)}
                     </td>
-                    <td style={{ padding: '10px 12px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>{h.referenceNumber ?? '—'}</td>
+                    <td>{h.referenceNumber ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ background: 'var(--rs-neutral-100)', borderTop: '2px solid var(--rs-neutral-300)' }}>
-                  <td colSpan={4} style={{ padding: '10px 12px', fontWeight: '600', color: 'var(--rs-neutral-900)' }}>Total</td>
-                  <td style={{ padding: '10px 12px', fontWeight: '600', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>
+                <tr>
+                  <td colSpan={4} style={{ fontWeight: '600' }}>Total</td>
+                  <td className="num" style={{ fontWeight: '600' }}>
                     {history.reduce((s, h) => s + h.quantity, 0)}
                   </td>
                   <td />
-                  <td style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--rs-neutral-900)', textAlign: 'right' }}>
+                  <td className="num" style={{ fontWeight: '700' }}>
                     {costHidden ? COST_HIDDEN : costText(totalValue)}
                   </td>
                   <td />
@@ -332,31 +332,31 @@ export default function SupplierDetailPage() {
             </p>
           )}
           {bills.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table className="ui-table">
               <thead>
-                <tr style={{ background: 'var(--rs-neutral-100)' }}>
+                <tr>
                   {['Bill', 'Date', 'State', 'Line', 'SKU', 'Billed', 'Matched', 'Match State', 'Total', ''].map(h => (
-                    <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', textTransform: 'uppercase', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {bills.flatMap(b => b.lines.map((l, i) => (
-                  <tr key={l.supplierBillLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: b.state === 'Disputed' ? 'var(--rs-warning-bg)' : undefined }}>
-                    <td style={{ padding: '8px 10px', fontWeight: 600, fontFamily: 'monospace' }}>
+                  <tr key={l.supplierBillLineItemId}>
+                    <td style={{ fontWeight: 600, fontFamily: 'monospace' }}>
                       {i === 0 ? b.billNumber : ''}
                       {/* W3 slice 3: costing worksheet of the bill */}
                       {i === 0 && <div style={{ fontFamily: 'inherit', fontWeight: 400, fontSize: '12px' }}><Link to={`/supplier-bills/${b.supplierBillId}/costing`}>Costing</Link></div>}
                     </td>
-                    <td style={{ padding: '8px 10px' }}>{i === 0 ? new Date(b.billDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</td>
-                    <td style={{ padding: '8px 10px', fontWeight: 600, color: b.state === 'Posted' ? 'var(--rs-success)' : b.state === 'Disputed' ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }}>{i === 0 ? b.state : ''}</td>
-                    <td style={{ padding: '8px 10px' }}>{l.lineNumber}</td>
-                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{l.sku}</td>
-                    <td style={{ padding: '8px 10px' }}>{l.billedQuantity} @ ₹{l.billedUnitCost.toFixed(2)}</td>
-                    <td style={{ padding: '8px 10px' }}>{l.matchedQuantity != null ? `${l.matchedQuantity} @ ₹${(l.matchedUnitCost ?? 0).toFixed(2)}` : '—'}</td>
-                    <td style={{ padding: '8px 10px' }}>{l.matchState}</td>
-                    <td style={{ padding: '8px 10px' }}>{i === 0 ? `₹${b.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : ''}</td>
-                    <td style={{ padding: '8px 10px' }}>
+                    <td>{i === 0 ? new Date(b.billDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</td>
+                    <td style={{ fontWeight: 600 }}>{i === 0 ? b.state : ''}</td>
+                    <td>{l.lineNumber}</td>
+                    <td style={{ fontFamily: 'monospace' }}>{l.sku}</td>
+                    <td>{l.billedQuantity} @ ₹{l.billedUnitCost.toFixed(2)}</td>
+                    <td>{l.matchedQuantity != null ? `${l.matchedQuantity} @ ₹${(l.matchedUnitCost ?? 0).toFixed(2)}` : '—'}</td>
+                    <td>{l.matchState}</td>
+                    <td>{i === 0 ? `₹${b.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : ''}</td>
+                    <td>
                       {l.matchState === 'DiscrepancyPendingApproval' && (
                         <button
                           onClick={() => setResolvingLineId(l.supplierBillLineItemId)}
@@ -385,10 +385,7 @@ export default function SupplierDetailPage() {
 
       {/* Supplier payment confirmation banner */}
       {lastPaymentResult && (
-        <div style={{
-          background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)',
-          padding: '12px 16px', color: 'var(--rs-success)', fontSize: '13px', marginBottom: '20px',
-        }}>
+        <div className="ui-note is-success">
           Payment of ₹{lastPaymentResult.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} recorded.
           Supplier balance after: ₹{lastPaymentResult.supplierBalanceAfter.toLocaleString('en-IN', { minimumFractionDigits: 2 })}.
         </div>

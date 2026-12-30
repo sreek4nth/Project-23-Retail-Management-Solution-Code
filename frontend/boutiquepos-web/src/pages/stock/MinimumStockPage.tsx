@@ -54,9 +54,9 @@ export default function MinimumStockPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Minimum stock</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Minimum stock</h1>
+      <p className="ui-sub">
         Set the lowest quantity you want at each place. "Short by" is how much to buy or move there.
       </p>
       {error && <div role="alert" style={{ color: 'var(--rs-danger)', marginBottom: '12px' }}>{error}</div>}
@@ -83,19 +83,19 @@ export default function MinimumStockPage() {
       )}
 
       {rows.length === 0 ? <p>{belowOnly ? 'Nothing is below its minimum here.' : 'No minimums set here yet.'}</p> : (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr style={{ textAlign: 'left' }}>
-              <th>Item</th><th style={{ textAlign: 'right' }}>Minimum</th><th style={{ textAlign: 'right' }}>Here</th><th style={{ textAlign: 'right' }}>Short by</th>
+              <th>Item</th><th className="num">Minimum</th><th className="num">Here</th><th className="num">Short by</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.productVariantId} data-testid={`min-${r.sku}`} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+              <tr key={r.productVariantId} data-testid={`min-${r.sku}`}>
                 <td>{r.productName}<br /><small>{r.sku}</small></td>
-                <td style={{ textAlign: 'right' }}>{qty(r.minimumQuantity)}</td>
-                <td style={{ textAlign: 'right' }}>{qty(r.quantityHere)}</td>
-                <td style={{ textAlign: 'right', fontWeight: r.shortBy > 0 ? 600 : undefined, color: r.shortBy > 0 ? 'var(--rs-danger)' : undefined }}>
+                <td className="num">{qty(r.minimumQuantity)}</td>
+                <td className="num">{qty(r.quantityHere)}</td>
+                <td className="num" style={{ fontWeight: r.shortBy > 0 ? 600 : undefined, color: r.shortBy > 0 ? 'var(--rs-danger)' : undefined }}>
                   {r.shortBy > 0 ? qty(r.shortBy) : '—'}
                 </td>
               </tr>

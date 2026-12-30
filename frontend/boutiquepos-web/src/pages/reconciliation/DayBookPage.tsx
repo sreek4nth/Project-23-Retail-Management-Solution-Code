@@ -115,9 +115,9 @@ export default function DayBookPage() {
   const shop = shops.find(s => s.shopId === shopId);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '860px' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '860px' }}>
       <style>{'@media print { nav, aside, header.rms-topbar, .no-print { display: none !important; } body { background: #fff; } }'}</style>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0' }}>DayBook</h2>
+      <h2 className="ui-title">DayBook</h2>
       <p className="no-print" style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 16px 0' }}>
         One shop, one business day. Drawer cash, non-cash and credit are kept apart. A variance is shown as it is.
       </p>
@@ -182,7 +182,7 @@ export default function DayBookPage() {
                 <thead><tr style={{ textAlign: 'left' }}><th>Cashier</th><th>Status</th><th>Float</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Reason</th><th>Notes and coins</th></tr></thead>
                 <tbody>
                   {book.shifts.map(s => (
-                    <tr key={s.shiftId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                    <tr key={s.shiftId}>
                       <td>{s.cashier}</td><td>{s.status}{s.closeVersion && s.closeVersion > 1 ? ` (v${s.closeVersion})` : ''}</td>
                       <td>{inr(s.openingFloat)}</td><td>{s.expectedCash === null ? '—' : inr(s.expectedCash)}</td>
                       <td>{s.countedCash === null ? '—' : inr(s.countedCash)}</td><td>{s.variance === null ? '—' : inr(s.variance)}</td>
@@ -204,13 +204,13 @@ export default function DayBookPage() {
             <h3 style={h3}>Expenses</h3>
             {book.expenses.length === 0 ? <p style={{ fontSize: '13px' }}>No expenses.</p> : (
               <ScrollBox><table className="rms-data-table" style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }} data-testid="daybook-expenses">
-                <thead><tr style={{ textAlign: 'left' }}><th>Time</th><th>Category</th><th>Description</th><th>Paid by</th><th style={{ textAlign: 'right' }}>Amount</th><th>Recorded by</th></tr></thead>
+                <thead><tr style={{ textAlign: 'left' }}><th>Time</th><th>Category</th><th>Description</th><th>Paid by</th><th className="num">Amount</th><th>Recorded by</th></tr></thead>
                 <tbody>
                   {book.expenses.map(x => (
-                    <tr key={x.expenseId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                    <tr key={x.expenseId}>
                       <td>{time(x.recordedAt)}</td><td>{x.category}</td><td>{x.description ?? ''}</td>
                       <td>{x.paymentMode}{x.reference ? ` ${x.reference}` : ''}{x.fromDrawer ? ' (drawer)' : ''}</td>
-                      <td style={{ textAlign: 'right' }}>{inr(x.amount)}</td><td>{x.recordedBy}</td>
+                      <td className="num">{inr(x.amount)}</td><td>{x.recordedBy}</td>
                     </tr>
                   ))}
                 </tbody>

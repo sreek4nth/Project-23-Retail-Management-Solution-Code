@@ -64,11 +64,11 @@ export default function DailyReconciliationPage() {
   };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '720px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '720px' }}>
+      <h2 className="ui-title">
         Daily Reconciliation
       </h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+      <p className="ui-sub">
         Cash movements, sales/returns and credit activity for one business day at one store.
       </p>
 
@@ -88,18 +88,13 @@ export default function DailyReconciliationPage() {
             style={{ ...inputStyle, minWidth: '280px', fontFamily: 'monospace' }}
           />
         </div>
-        <button onClick={load} disabled={loading} style={{
-          background: loading ? 'var(--rs-neutral-300)' : 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none',
-          borderRadius: 'var(--rs-radius)', padding: '9px 20px', fontSize: '14px', fontWeight: 500,
-          cursor: loading ? 'not-allowed' : 'pointer',
-        }}>
+        <button onClick={load} disabled={loading} className="ui-button is-primary">
           {loading ? 'Loading…' : 'Load'}
         </button>
       </div>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}
@@ -146,22 +141,22 @@ export default function DailyReconciliationPage() {
           <div style={row}><span>Voided sales</span><span>{report.voidedSalesCount} ({inr(report.voidedSalesGross)})</span></div>
 
           <h4 style={{ fontSize: '14px', margin: '20px 0 8px 0' }}>All lines</h4>
-          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+          <table className="ui-table">
             <thead>
               <tr style={{ textAlign: 'left', color: 'var(--rs-neutral-600)' }}>
-                <th style={{ padding: '4px 0' }}>Name</th>
-                <th style={{ padding: '4px 0', textAlign: 'right' }}>Amount</th>
-                <th style={{ padding: '4px 0' }}>Source</th>
-                <th style={{ padding: '4px 0' }}>Notes</th>
+                <th>Name</th>
+                <th className="num">Amount</th>
+                <th>Source</th>
+                <th>Notes</th>
               </tr>
             </thead>
             <tbody>
               {report.lines.map((l, i) => (
-                <tr key={i} style={{ borderTop: '1px solid var(--rs-neutral-100)' }}>
-                  <td style={{ padding: '4px 0' }}>{l.name}</td>
-                  <td style={{ padding: '4px 0', textAlign: 'right' }}>{/* C4 final run (B.13): count lines are counts, not rupees */}{l.name === 'ApprovalsConsumedToday' || l.name === 'VoidedSalesCount' ? l.amount : inr(l.amount)}</td>
-                  <td style={{ padding: '4px 0', color: 'var(--rs-neutral-600)' }}>{l.source}</td>
-                  <td style={{ padding: '4px 0', color: 'var(--rs-neutral-600)' }}>{l.notes ?? ''}</td>
+                <tr key={i}>
+                  <td>{l.name}</td>
+                  <td className="num">{/* C4 final run (B.13): count lines are counts, not rupees */}{l.name === 'ApprovalsConsumedToday' || l.name === 'VoidedSalesCount' ? l.amount : inr(l.amount)}</td>
+                  <td>{l.source}</td>
+                  <td>{l.notes ?? ''}</td>
                 </tr>
               ))}
             </tbody>

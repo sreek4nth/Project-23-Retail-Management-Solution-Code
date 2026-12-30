@@ -227,14 +227,14 @@ export default function ProcessExchangePage() {
       : { bg: 'var(--rs-neutral-100)', border: 'var(--rs-neutral-300)', text: 'var(--rs-neutral-900)' };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="ui-page rms-legacy ui-stack">
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <button onClick={() => navigate('/returns')} style={{ background: 'none', border: 'none', color: 'var(--rs-neutral-600)', cursor: 'pointer', fontSize: '14px', padding: 0 }}>← Back</button>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>Process Exchange</h1>
+        <h1 className="ui-title">Process Exchange</h1>
       </div>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', fontSize: '13px', color: 'var(--rs-danger)' }}>{error}</div>
+        <div className="ui-note is-danger">{error}</div>
       )}
 
       {!saleData && <InvoiceSearchWidget onSaleLoaded={data => { setSaleData(data); setSelected([]); }} />}
@@ -347,15 +347,7 @@ export default function ProcessExchangePage() {
                       <button
                         key={mode}
                         onClick={() => setLeftoverMode(mode)}
-                        style={{
-                          padding: '6px 14px',
-                          borderRadius: 'var(--rs-radius)',
-                          border: `1px solid ${leftoverMode === mode ? 'var(--rs-primary)' : 'var(--rs-neutral-300)'}`,
-                          background: leftoverMode === mode ? 'var(--rs-primary)' : 'var(--rs-white)',
-                          color: leftoverMode === mode ? 'var(--rs-white)' : 'var(--rs-neutral-900)',
-                          fontSize: '13px',
-                          cursor: 'pointer',
-                        }}
+                        className="ui-button is-primary"
                       >
                         {mode === 'StoreCredit' ? 'Store Credit' : mode}
                       </button>

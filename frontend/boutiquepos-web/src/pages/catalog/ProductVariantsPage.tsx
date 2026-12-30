@@ -84,7 +84,7 @@ export default function ProductVariantsPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+    <div className="ui-page rms-legacy">
       {/* Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--rs-neutral-600)', marginBottom: '16px' }}>
         <button
@@ -97,18 +97,9 @@ export default function ProductVariantsPage() {
         <span style={{ color: 'var(--rs-neutral-900)', fontWeight: 500 }}>{product?.name ?? 'Variants'}</span>
       </div>
 
-      <div style={{
-        background: 'var(--rs-white)',
-        borderRadius: 'var(--rs-radius)',
-        padding: '20px 24px',
-        marginBottom: '20px',
-        border: '1px solid var(--rs-neutral-300)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
+      <div className="ui-head">
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>
+          <h1 className="ui-title">
             {product ? `${product.name} — Variants` : 'Product Variants'}
           </h1>
           {product && (
@@ -121,31 +112,14 @@ export default function ProductVariantsPage() {
         </div>
         <button
           onClick={() => { setFormError(''); setModal({ mode: 'create' }); }}
-          style={{
-            background: 'var(--rs-primary)',
-            color: 'var(--rs-white)',
-            border: 'none',
-            padding: '8px 16px',
-            borderRadius: 'var(--rs-radius)',
-            fontSize: '13px',
-            fontWeight: '500',
-            cursor: 'pointer'
-          }}
+          className="ui-button is-primary"
         >
           + Add Variant
         </button>
       </div>
 
       {pageError && (
-        <div style={{
-          background: 'var(--rs-danger-bg)',
-          border: '1px solid var(--rs-danger)',
-          color: 'var(--rs-danger)',
-          padding: '12px 16px',
-          borderRadius: 'var(--rs-radius)',
-          marginBottom: '16px',
-          fontSize: '13px'
-        }}>
+        <div className="ui-note is-danger">
           {pageError}
         </div>
       )}
@@ -160,42 +134,31 @@ export default function ProductVariantsPage() {
           <p style={{ fontSize: '13px', marginTop: '4px' }}>Add your first variant with SKU, size, color, and pricing</p>
         </div>
       ) : (
-        <div style={{
-          background: 'var(--rs-white)',
-          borderRadius: 'var(--rs-radius)',
-          border: '1px solid var(--rs-neutral-300)',
-          overflowX: 'auto'
-        }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <div className="ui-panel is-flush ui-table-wrap">
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>SKU</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Size</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Color</th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Cost (₹)</th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Selling (₹)</th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>MRP (Rs.)</th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Actions</th>
+              <tr>
+                <th>SKU</th>
+                <th>Size</th>
+                <th>Color</th>
+                <th className="num">Cost (₹)</th>
+                <th className="num">Selling (₹)</th>
+                <th className="num">MRP (Rs.)</th>
+                <th className="num">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {variants.map((v, index) => (
+              {variants.map((v) => (
                 <tr
                   key={v.id}
-                  style={{
-                    borderBottom: index < variants.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
-                    transition: 'background 0.15s'
-                  }}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--rs-neutral-100)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'var(--rs-white)')}
                 >
-                  <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '12px', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{v.sku}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{v.size || '—'}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{v.color || '—'}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{v.costPrice == null ? COST_HIDDEN : v.costPrice.toFixed(2)}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{v.sellingPrice.toFixed(2)}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)' }}>{v.mrp != null ? v.mrp.toFixed(2) : '-'}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                  <td style={{ fontFamily: 'monospace', fontWeight: '500' }}>{v.sku}</td>
+                  <td>{v.size || '—'}</td>
+                  <td>{v.color || '—'}</td>
+                  <td className="num">{v.costPrice == null ? COST_HIDDEN : v.costPrice.toFixed(2)}</td>
+                  <td className="num" style={{ fontWeight: '500' }}>{v.sellingPrice.toFixed(2)}</td>
+                  <td className="num">{v.mrp != null ? v.mrp.toFixed(2) : '-'}</td>
+                  <td className="num">
                     {canChangeUnits && (
                       <button
                         onClick={() => setHistoryFor(v)}

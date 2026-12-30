@@ -82,9 +82,9 @@ export default function StockCountsPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Stock count</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Stock count</h1>
+      <p className="ui-sub">
         Count what is on the shelf. Stock changes only after another manager or the owner approves.
       </p>
       {error && <div role="alert" style={{ color: 'var(--rs-danger)', marginBottom: '12px' }}>{error}</div>}
@@ -107,7 +107,7 @@ export default function StockCountsPage() {
           <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th>Counted (base unit)</th><th /></tr></thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.productVariantId} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+              <tr key={l.productVariantId}>
                 <td>{l.productName}<br /><small>{l.sku}</small></td>
                 <td>
                   <input aria-label={`Counted ${l.sku}`} inputMode="decimal" style={{ width: '90px' }} value={l.counted}
@@ -136,14 +136,14 @@ export default function StockCountsPage() {
           {open === c.stockCountId && (
             <>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', marginTop: '6px' }}>
-                <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th style={{ textAlign: 'right' }}>System</th><th style={{ textAlign: 'right' }}>Counted</th><th style={{ textAlign: 'right' }}>Difference</th></tr></thead>
+                <thead><tr style={{ textAlign: 'left' }}><th>Item</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th></tr></thead>
                 <tbody>
                   {c.lines.map((l) => (
                     <tr key={l.lineNumber}>
                       <td>{l.productName} ({l.sku})</td>
-                      <td style={{ textAlign: 'right' }}>{qty(l.systemQuantity)}</td>
-                      <td style={{ textAlign: 'right' }}>{qty(l.countedQuantity)}</td>
-                      <td style={{ textAlign: 'right', color: l.difference < 0 ? 'var(--rs-danger)' : undefined }}>{l.difference > 0 ? '+' : ''}{qty(l.difference)}</td>
+                      <td className="num">{qty(l.systemQuantity)}</td>
+                      <td className="num">{qty(l.countedQuantity)}</td>
+                      <td className="num" style={{ color: l.difference < 0 ? 'var(--rs-danger)' : undefined }}>{l.difference > 0 ? '+' : ''}{qty(l.difference)}</td>
                     </tr>
                   ))}
                 </tbody>

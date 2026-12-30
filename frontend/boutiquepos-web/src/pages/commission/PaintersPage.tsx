@@ -103,7 +103,7 @@ export default function PaintersPage() {
 
   return (
     <div className="rms-page">
-      <h2>Painters and commission</h2>
+      <h1 className="ui-title">Painters and commission</h1>
       <p className="rms-muted">
         Commission is worked out only from posted bills linked to a painter, by the rule in force when the bill was made.
         A return or a voided bill takes its share back. The rule is not an approved customer policy until the owner and accountant confirm it (DEC-08).
@@ -162,17 +162,17 @@ export default function PaintersPage() {
         {painters && painters.length === 0 && <p className="rms-muted">No painters yet.</p>}
         {painters && painters.length > 0 && (
           <ScrollBox>
-            <table className="rms-data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr><th>Painter</th><th>Bills</th><th style={{ textAlign: 'right' }}>Earned</th><th style={{ textAlign: 'right' }}>Taken back</th><th style={{ textAlign: 'right' }}>Paid</th><th style={{ textAlign: 'right' }}>Balance</th><th /></tr></thead>
+            <table className="ui-table">
+              <thead><tr><th>Painter</th><th>Bills</th><th className="num">Earned</th><th className="num">Taken back</th><th className="num">Paid</th><th className="num">Balance</th><th /></tr></thead>
               <tbody>
                 {painters.map((p) => (
                   <tr key={p.painterId} style={{ opacity: p.isActive ? 1 : 0.6 }}>
                     <td>{p.name}{p.isActive ? '' : ' (inactive)'}{p.mobile ? <div className="rms-muted" style={{ fontSize: '12px' }}>{p.mobile}</div> : null}</td>
                     <td>{p.linkedBills ?? 0}</td>
-                    <td style={{ textAlign: 'right' }}>{inr(p.earned)}</td>
-                    <td style={{ textAlign: 'right' }}>{inr(p.adjusted)}</td>
-                    <td style={{ textAlign: 'right' }}>{inr(p.paid)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{inr(p.balance)}</td>
+                    <td className="num">{inr(p.earned)}</td>
+                    <td className="num">{inr(p.adjusted)}</td>
+                    <td className="num">{inr(p.paid)}</td>
+                    <td className="num" style={{ fontWeight: 600 }}>{inr(p.balance)}</td>
                     <td>
                       <button type="button" onClick={() => void openStatement(p.painterId)}>Statement</button>{' '}
                       <button type="button" onClick={() => setEdit({ painterId: p.painterId, name: p.name, mobile: p.mobile ?? '', note: p.note ?? '', isActive: p.isActive })}>Edit</button>
@@ -198,8 +198,8 @@ export default function PaintersPage() {
             </p>
           )}
           <ScrollBox>
-            <table className="rms-data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr><th>When</th><th>What</th><th>Bill / reference</th><th>Rule</th><th style={{ textAlign: 'right' }}>On</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+            <table className="ui-table">
+              <thead><tr><th>When</th><th>What</th><th>Bill / reference</th><th>Rule</th><th className="num">On</th><th className="num">Amount</th></tr></thead>
               <tbody>
                 {statement.entries.map((e) => (
                   <tr key={e.entryId}>
@@ -207,8 +207,8 @@ export default function PaintersPage() {
                     <td>{kindLabel[e.kind] ?? e.kind}</td>
                     <td>{e.document ?? '—'}</td>
                     <td>{e.ruleVersion ? `v${e.ruleVersion}` : '—'}</td>
-                    <td style={{ textAlign: 'right' }}>{e.kind === 'Payout' ? '' : inr(e.baseAmount)}</td>
-                    <td style={{ textAlign: 'right' }}>{inr(e.amount)}</td>
+                    <td className="num">{e.kind === 'Payout' ? '' : inr(e.baseAmount)}</td>
+                    <td className="num">{inr(e.amount)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -48,9 +48,9 @@ export default function StockByPlacePage() {
   const pages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Stock by place</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Stock by place</h1>
+      <p className="ui-sub">
         Stock at each shop and godown. Items not moved since shops were set up are shown at the main place (marked "main").
       </p>
       {places.length === 0 && !error && <p>No shops yet. Stock is kept for the whole business.</p>}
@@ -73,23 +73,23 @@ export default function StockByPlacePage() {
       {loading && <p>Loading…</p>}
       {data && !loading && (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="ui-table">
             <thead>
               <tr style={{ textAlign: 'left' }}>
                 <th>Item</th><th>SKU</th>
                 <th style={{ textAlign: 'right', paddingRight: '24px' }}>Here</th>
-                <th style={{ textAlign: 'right' }}>Whole business</th>
+                <th className="num">Whole business</th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((r) => (
-                <tr key={r.productVariantId} data-testid={`place-row-${r.sku}`} style={{ borderTop: '1px solid var(--rs-neutral-200)' }}>
+                <tr key={r.productVariantId} data-testid={`place-row-${r.sku}`}>
                   <td>{r.productName}</td>
                   <td>{r.sku}</td>
-                  <td style={{ textAlign: 'right', paddingRight: '24px', color: r.quantityHere < 0 ? 'var(--rs-danger)' : undefined }}>
+                  <td className="num" style={{ paddingRight: '24px', color: r.quantityHere < 0 ? 'var(--rs-danger)' : undefined }}>
                     {qty(r.quantityHere)}
                   </td>
-                  <td style={{ textAlign: 'right' }}>{qty(r.companyQuantity)}</td>
+                  <td className="num">{qty(r.companyQuantity)}</td>
                 </tr>
               ))}
             </tbody>
