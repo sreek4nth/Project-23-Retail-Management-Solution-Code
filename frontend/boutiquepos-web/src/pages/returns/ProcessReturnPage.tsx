@@ -114,17 +114,17 @@ export default function ProcessReturnPage() {
   };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="ui-page rms-legacy ui-stack">
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <button onClick={() => navigate('/returns')} style={{ background: 'none', border: 'none', color: 'var(--rs-neutral-600)', cursor: 'pointer', fontSize: '14px', padding: 0 }}>
           ← Back
         </button>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>Process Return</h1>
+        <h1 className="ui-title">Process Return</h1>
       </div>
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', fontSize: '13px', color: 'var(--rs-danger)' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

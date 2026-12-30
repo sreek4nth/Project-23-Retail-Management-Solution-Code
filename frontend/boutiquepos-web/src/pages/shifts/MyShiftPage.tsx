@@ -246,15 +246,15 @@ export default function MyShiftPage() {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h2 style={{ color: 'var(--rs-neutral-900)', marginBottom: '16px' }}>My Shift</h2>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">My Shift</h2>
 
       {loading && <p style={{ color: 'var(--rs-neutral-600)' }}>Loading…</p>}
 
       {closed && (
         <div style={card} data-testid="shift-closed-summary">
           <h3 style={{ marginTop: 0, fontSize: '16px' }}>Shift closed</h3>
-          <table style={{ fontSize: '14px', borderCollapse: 'collapse' }}>
+          <table className="ui-table">
             <tbody>
               <tr><td style={{ paddingRight: '24px' }}>Expected cash</td><td>{inr(closed.expectedCash)}</td></tr>
               <tr><td style={{ paddingRight: '24px' }}>Counted cash</td><td>{inr(closed.countedCash)}</td></tr>
@@ -263,7 +263,7 @@ export default function MyShiftPage() {
               )}
               <tr>
                 <td style={{ paddingRight: '24px', fontWeight: 600 }}>Difference</td>
-                <td style={{ fontWeight: 600, color: closed.variance === 0 ? 'var(--rs-neutral-900)' : 'var(--rs-danger)' }}>
+                <td style={{ fontWeight: 600 }}>
                   {closed.variance > 0 ? '+' : ''}{inr(closed.variance)}{closed.variance < 0 ? ' short' : closed.variance > 0 ? ' over' : ''}
                 </td>
               </tr>
@@ -374,12 +374,7 @@ export default function MyShiftPage() {
           </p>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
             {(['PaidOut', 'PaidIn'] as const).map(t => (
-              <button key={t} type="button" onClick={() => setCmType(t)} style={{
-                padding: '6px 14px', borderRadius: '20px', fontSize: '13px', cursor: 'pointer',
-                border: `1px solid ${cmType === t ? 'var(--rs-primary)' : 'var(--rs-neutral-300)'}`,
-                background: cmType === t ? 'var(--rs-primary)' : 'var(--rs-white)',
-                color: cmType === t ? 'var(--rs-white)' : 'var(--rs-neutral-900)',
-              }}>
+              <button key={t} type="button" onClick={() => setCmType(t)} className="ui-button is-primary">
                 {t === 'PaidOut' ? 'Paid out' : 'Paid in'}
               </button>
             ))}

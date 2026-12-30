@@ -110,11 +110,11 @@ export default function CustomerDetailPage() {
 
   if (pageError || !customer) {
     return (
-      <div style={{ padding: '24px' }}>
+      <div className="ui-page rms-legacy">
         <button onClick={() => navigate('/customers')} style={{ marginBottom: '16px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--rs-primary)', fontSize: '14px' }}>
           ← Back to Customers
         </button>
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '16px', color: 'var(--rs-danger)' }}>
+        <div className="ui-note is-danger">
           {pageError || 'Customer not found.'}
         </div>
       </div>
@@ -122,7 +122,7 @@ export default function CustomerDetailPage() {
   }
 
   return (
-    <div style={{ padding: '24px', maxWidth: '960px', margin: '0 auto' }}>
+    <div className="ui-page rms-legacy">
 
       {/* Breadcrumb */}
       <button
@@ -152,7 +152,7 @@ export default function CustomerDetailPage() {
                   👤
                 </div>
                 <div>
-                  <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)' }}>
+                  <h1 className="ui-title">
                     {customer.name}
                   </h1>
                   <span style={{
@@ -190,10 +190,7 @@ export default function CustomerDetailPage() {
                 <button
                   onClick={() => setShowCollectModal(true)}
                   data-testid="open-collect-payment"
-                  style={{
-                    padding: '8px 16px', borderRadius: 'var(--rs-radius)', border: 'none',
-                    background: 'var(--rs-primary)', fontSize: '13px', cursor: 'pointer', color: 'var(--rs-white)', fontWeight: 600,
-                  }}
+                  className="ui-button is-primary"
                 >
                   💰 Collect Payment
                 </button>
@@ -282,7 +279,7 @@ export default function CustomerDetailPage() {
           Purchase History
         </h2>
 
-        <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
+        <div className="ui-panel is-flush ui-table-wrap">
           <div style={{
             display: 'grid', gridTemplateColumns: '140px 1fr 100px 80px',
             padding: '12px 20px', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)',
@@ -337,7 +334,7 @@ export default function CustomerDetailPage() {
 
       {/* Collections (C4 Step 2 — customer debt collection) */}
       <div style={{ marginTop: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div className="ui-head">
           <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>
             Collections
           </h2>
@@ -349,12 +346,12 @@ export default function CustomerDetailPage() {
         </div>
 
         {collectionsError && (
-          <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', fontSize: '13px', marginBottom: '12px' }}>
+          <div className="ui-note is-danger">
             {collectionsError}
           </div>
         )}
 
-                <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflowX: 'auto' }}>
+                <div className="ui-panel is-flush ui-table-wrap">
           <div style={{
             display: 'grid', gridTemplateColumns: '120px 110px 100px 1fr 100px',
             padding: '12px 20px', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)',

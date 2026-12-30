@@ -187,11 +187,11 @@ export default function ReturnDetailPage() {
   const badgePill: React.CSSProperties = { fontSize: '12px', fontWeight: 600, padding: '2px 10px', borderRadius: '12px' };
 
   return (
-    <div style={{ maxWidth: '840px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="ui-page rms-legacy ui-stack" style={{ maxWidth: '840px' }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <button onClick={() => navigate(-1)} style={{ background: 'none', border: 'none', color: 'var(--rs-neutral-600)', cursor: 'pointer', fontSize: '14px', padding: 0 }}>← Back</button>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>Return Detail</h1>
+        <h1 className="ui-title">Return Detail</h1>
         <span style={{ ...badgePill, background: statusBadge.bg, color: statusBadge.color }}>{detail.status}</span>
         {detail.isExchange && (
           <span style={{ ...badgePill, background: 'var(--rs-info-bg)', color: 'var(--rs-info)' }}>Exchange</span>
@@ -199,7 +199,7 @@ export default function ReturnDetailPage() {
       </div>
 
       {justCreated && (
-        <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', fontSize: '13px', color: 'var(--rs-success)' }}>
+        <div className="ui-note is-success">
           {(detail.duesLowered ?? 0) > 0 && (detail.moneyRefundable ?? detail.totalRefundableAmount) <= 0
             ? <span data-testid="return-done-dues">Return processed. The goods lowered the dues still owed on this bill; no money is paid back.</span>
             : <>Return processed successfully. Record a refund below to complete the flow.</>}
@@ -253,18 +253,18 @@ export default function ReturnDetailPage() {
         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>Returned Items</h2>
         </div>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <table className="ui-table">
           <thead>
-            <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+            <tr>
               {['Product', 'Qty', 'Unit price', 'Line total'].map((h, i) => (
-                <th key={h} style={{ textAlign: i === 0 ? 'left' : 'right', padding: '12px 16px', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '12px', textTransform: 'uppercase' }}>{h}</th>
+                <th key={h} className={i === 0 ? undefined : 'num'}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {detail.items.map((item, index) => (
-              <tr key={item.saleReturnItemId} style={{ borderBottom: index < detail.items.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                <td style={{ padding: '12px 16px' }}>
+            {detail.items.map((item) => (
+              <tr key={item.saleReturnItemId}>
+                <td>
                   <p style={{ fontWeight: 500, color: 'var(--rs-neutral-900)', margin: 0 }}>{item.productName}</p>
                   <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '2px 0 0 0' }}>
                     {item.sku}
@@ -272,9 +272,9 @@ export default function ReturnDetailPage() {
                     {item.color && ` / ${item.color}`}
                   </p>
                 </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{item.returnQuantity}</td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{formatMoney(item.unitPrice)}</td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>{formatMoney(item.lineTotal)}</td>
+                <td className="num">{item.returnQuantity}</td>
+                <td className="num">{formatMoney(item.unitPrice)}</td>
+                <td className="num" style={{ fontWeight: 600 }}>{formatMoney(item.lineTotal)}</td>
               </tr>
             ))}
           </tbody>
@@ -327,7 +327,7 @@ export default function ReturnDetailPage() {
           amount is money actually out; a PendingConfirmation UPI amount is only
           a recorded attempt and must not be read as paid. */}
       {(detail.refunds ?? []).length > 0 && (
-        <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)', padding: '20px', fontSize: '13px' }}>
+        <div className="ui-note is-success">
           <h2 style={{ fontWeight: 600, color: 'var(--rs-success)', margin: '0 0 4px 0', fontSize: '14px' }}>
             Refund{detail.refunds.length > 1 ? 's' : ''} Recorded — {formatMoney(detail.refundedAmount)} confirmed
           </h2>
@@ -423,7 +423,7 @@ export default function ReturnDetailPage() {
                       type="button"
                       disabled={confirmingUpiId !== null || !confirmUpiNote.trim()}
                       onClick={() => handleConfirmUpiRefund(rf.refundTransactionId)}
-                      style={{ padding: '10px 14px', border: 'none', borderRadius: 'var(--rs-radius)', background: confirmingUpiId === rf.refundTransactionId ? 'var(--rs-neutral-300)' : 'var(--rs-primary)', color: 'var(--rs-white)', fontWeight: 600, cursor: confirmingUpiId !== null ? 'not-allowed' : 'pointer' }}
+                      className="ui-button is-primary"
                     >
                       {confirmingUpiId === rf.refundTransactionId ? 'Saving…' : `Record as ${confirmUpiTargetStatus === 'Confirmed' ? 'confirmed' : 'not received'}`}
                     </button>
@@ -547,7 +547,7 @@ export default function ReturnDetailPage() {
                     type="button"
                     disabled={resolvingReservationId !== null || !resolutionReason.trim() || (resolutionTargetState === 'Settled' && (!resolutionRefundMode || (resolutionRefundMode === 'UPI' && !resolutionReference.trim())))}
                     onClick={() => handleResolveUnknownRefund(reservation.refundReservationId, reservation.reservedAmount)}
-                    style={{ padding: '11px 14px', border: 'none', borderRadius: 'var(--rs-radius)', background: resolvingReservationId === reservation.refundReservationId ? 'var(--rs-neutral-300)' : 'var(--rs-primary)', color: 'var(--rs-white)', fontWeight: 600, cursor: resolvingReservationId !== null ? 'not-allowed' : 'pointer' }}
+                    className="ui-button is-primary"
                   >
                     {resolvingReservationId === reservation.refundReservationId ? 'Resolving…' : `Confirm ${resolutionTargetState} outcome`}
                   </button>
@@ -589,7 +589,7 @@ export default function ReturnDetailPage() {
       ) && (
         <div>
           {refundError && (
-            <div style={{ marginBottom: '12px', background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '10px 16px', fontSize: '13px', color: 'var(--rs-danger)' }}>
+            <div className="ui-note is-danger">
               {refundError}
             </div>
           )}
@@ -612,24 +612,24 @@ export default function ReturnDetailPage() {
       <div style={{ ...cardStyle,  overflowX: 'auto'  }}>
         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>Inventory Ledger Entries</h2>
-          <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: '2px 0 0 0' }}>Stock movements written by this return/exchange.</p>
+          <p className="ui-sub">Stock movements written by this return/exchange.</p>
         </div>
         {detail.ledgerEntries.length === 0 ? (
           <p style={{ padding: '24px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>No ledger entries found.</p>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+              <tr>
                 {['SKU', 'Type', 'Qty', 'Refund line', 'Timestamp'].map((h, i) => (
-                  <th key={h} style={{ textAlign: i === 0 || i === 1 ? 'left' : 'right', padding: '12px 16px', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '12px', textTransform: 'uppercase' }}>{h}</th>
+                  <th key={h} className={i === 0 || i === 1 ? undefined : 'num'}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {detail.ledgerEntries.map((e, index) => (
-                <tr key={e.returnLedgerId} style={{ borderBottom: index < detail.ledgerEntries.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                  <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '12px', color: 'var(--rs-neutral-900)' }}>{e.sku}</td>
-                  <td style={{ padding: '12px 16px' }}>
+              {detail.ledgerEntries.map((e) => (
+                <tr key={e.returnLedgerId}>
+                  <td style={{ fontFamily: 'monospace' }}>{e.sku}</td>
+                  <td>
                     <span style={{
                       fontSize: '11px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px',
                       background: e.movementType === 'SaleReturn' ? 'var(--rs-primary-tint)' : 'var(--rs-info-bg)',
@@ -638,9 +638,9 @@ export default function ReturnDetailPage() {
                       {e.movementType}
                     </span>
                   </td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{e.quantity}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-900)' }}>{formatMoney(Math.abs(e.lineRefundAmount))}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)', fontSize: '12px' }}>
+                  <td className="num">{e.quantity}</td>
+                  <td className="num">{formatMoney(Math.abs(e.lineRefundAmount))}</td>
+                  <td className="num">
                     {new Date(e.occurredAt).toLocaleString('en-IN')}
                   </td>
                 </tr>

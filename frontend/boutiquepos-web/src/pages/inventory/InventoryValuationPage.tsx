@@ -41,9 +41,9 @@ export default function InventoryValuationPage() {
   const tdStyle: React.CSSProperties = { padding: '12px 16px', whiteSpace: 'nowrap' };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1100px' }}>
+    <div className="ui-page rms-legacy">
       <button onClick={() => navigate('/inventory')} style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}>← Back to inventory</button>
-      <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>Inventory Valuation</h2>
+      <h2 className="ui-title">Inventory Valuation</h2>
       {/* C4 final run (B.12): this older screen multiplies quantity by the product's catalog
           cost price; the accounting valuation (weighted-average cost, ADR-006) is the owner
           report Reports -> Inventory Valuation. */}
@@ -52,7 +52,7 @@ export default function InventoryValuationPage() {
         weighted-average cost (owner), see Reports → Inventory Valuation.
       </p>
 
-      {error && <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>{error}</div>}
+      {error && <div className="ui-note is-danger">{error}</div>}
 
       {loading ? (
         <p style={{ color: 'var(--rs-neutral-600)' }}>Loading valuation...</p>
@@ -78,12 +78,12 @@ export default function InventoryValuationPage() {
           {filteredLines.length === 0 ? (
             <p style={{ color: 'var(--rs-neutral-600)' }}>{search ? 'No variants match your search.' : 'No inventory data to display.'}</p>
           ) : (
-            <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflow: 'hidden' }}>
+            <div className="ui-panel is-flush ui-table-wrap">
               {/* Scrolls horizontally on narrow viewports instead of wrapping columns */}
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', minWidth: '760px', borderCollapse: 'collapse', fontSize: '14px' }}>
+                <table className="ui-table" style={{ minWidth: '760px' }}>
                   <thead>
-                    <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                    <tr>
                       {['Product', 'SKU', 'Variant', 'Qty on hand', 'Cost price', 'Line value', '% of total'].map((h, i) => (
                         <th key={h} style={{ ...thStyle, textAlign: i >= 3 ? 'right' : 'left' }}>{h}</th>
                       ))}
@@ -91,7 +91,7 @@ export default function InventoryValuationPage() {
                   </thead>
                   <tbody>
                     {filteredLines.map(line => (
-                      <tr key={line.productVariantId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                      <tr key={line.productVariantId}>
                         <td style={{ ...tdStyle, fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{line.productName}</td>
                         <td style={{ ...tdStyle, color: 'var(--rs-neutral-600)', fontFamily: 'monospace', fontSize: '12px' }}>{line.sku}</td>
                         <td style={{ ...tdStyle, color: 'var(--rs-neutral-600)' }}>{[line.size, line.color].filter(Boolean).join(' / ') || '—'}</td>

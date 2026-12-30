@@ -41,7 +41,7 @@ export default function CurrentStockPage() {
   const tdStyle: React.CSSProperties = { padding: '12px 16px', whiteSpace: 'nowrap' };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1150px', margin: '0 auto' }}>
+    <div className="ui-page rms-legacy">
       <button
         onClick={() => navigate('/inventory')}
         style={{ background: 'none', border: 'none', color: 'var(--rs-neutral-600)', fontSize: '13px', cursor: 'pointer', marginBottom: '16px', padding: 0 }}
@@ -49,44 +49,18 @@ export default function CurrentStockPage() {
         ← Back to inventory
       </button>
 
-      <div style={{
-        background: 'var(--rs-white)',
-        borderRadius: 'var(--rs-radius)',
-        padding: '20px 24px',
-        marginBottom: '20px',
-        border: '1px solid var(--rs-neutral-300)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <h1 style={{ fontSize: '20px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>Current Stock</h1>
+      <div className="ui-head">
+        <h1 className="ui-title">Current Stock</h1>
         <button
           onClick={() => navigate('/inventory/stock-entry')}
-          style={{
-            background: 'var(--rs-primary)',
-            color: 'var(--rs-white)',
-            border: 'none',
-            padding: '8px 16px',
-            borderRadius: 'var(--rs-radius)',
-            fontSize: '13px',
-            fontWeight: '500',
-            cursor: 'pointer'
-          }}
+          className="ui-button is-primary"
         >
           + Add stock
         </button>
       </div>
 
       {error && (
-        <div style={{
-          background: 'var(--rs-danger-bg)',
-          border: '1px solid var(--rs-danger)',
-          color: 'var(--rs-danger)',
-          padding: '12px 16px',
-          borderRadius: 'var(--rs-radius)',
-          marginBottom: '16px',
-          fontSize: '13px'
-        }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}
@@ -118,17 +92,12 @@ export default function CurrentStockPage() {
           <p>{search ? 'No variants match your search.' : 'No stock data found. Add stock to get started.'}</p>
         </div>
       ) : (
-        <div style={{
-          background: 'var(--rs-white)',
-          borderRadius: 'var(--rs-radius)',
-          border: '1px solid var(--rs-neutral-300)',
-          overflow: 'hidden'
-        }}>
+        <div className="ui-panel is-flush ui-table-wrap">
           {/* Scrolls horizontally on narrow viewports instead of wrapping headers/cells */}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '14px' }}>
+            <table className="ui-table" style={{ minWidth: '720px' }}>
               <thead>
-                <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                <tr>
                   <th style={{ ...thStyle, textAlign: 'left' }}>Product</th>
                   <th style={{ ...thStyle, textAlign: 'left' }}>SKU</th>
                   <th style={{ ...thStyle, textAlign: 'left' }}>Variant</th>
@@ -139,15 +108,9 @@ export default function CurrentStockPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item, index) => (
+                {filtered.map((item) => (
                   <tr
                     key={item.inventoryStockId}
-                    style={{
-                      borderBottom: index < filtered.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
-                      transition: 'background 0.15s'
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--rs-neutral-100)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = 'var(--rs-white)')}
                   >
                     <td style={{ ...tdStyle, fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{item.productName}</td>
                     <td style={{ ...tdStyle, color: 'var(--rs-neutral-600)', fontFamily: 'monospace', fontSize: '12px' }}>{item.sku}</td>

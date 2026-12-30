@@ -99,24 +99,22 @@ export default function DamagedStockPage() {
   };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '640px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '640px' }}>
+      <h2 className="ui-title">
         Damaged Stock
       </h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+      <p className="ui-sub">
         Move stock between Sellable, Damaged, Quarantined and Written Off. Moving into Quarantined,
         writing off, or reinstating to Sellable needs a manager's approval.
       </p>
 
       {success && (
-        <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-success)', marginBottom: '16px' }}>
+        <div className="ui-note is-success">
           {success}
         </div>
       )}
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}

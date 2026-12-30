@@ -81,29 +81,21 @@ export default function CustomersPage() {
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+    <div className="ui-page rms-legacy">
 
       {/* Header */}
-      <div style={{
-        background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px 24px',
-        marginBottom: '20px', border: '1px solid var(--rs-neutral-300)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
+      <div className="ui-head">
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)' }}>
-            👥 Customers
+          <h1 className="ui-title">
+            Customers
           </h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
+          <p className="ui-sub">
             Manage customer profiles and view purchase history
           </p>
         </div>
         <button
           onClick={openCreate}
-          style={{
-            padding: '9px 18px', borderRadius: 'var(--rs-radius)', border: 'none',
-            background: 'var(--rs-primary)', color: 'var(--rs-white)', fontSize: '14px',
-            fontWeight: 600, cursor: 'pointer',
-          }}
+          className="ui-button is-primary"
         >
           + Add Customer
         </button>
@@ -128,16 +120,13 @@ export default function CustomersPage() {
 
       {/* Error */}
       {pageError && (
-        <div style={{
-          background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-          padding: '12px 16px', marginBottom: '16px', color: 'var(--rs-danger)', fontSize: '14px',
-        }}>
+        <div className="ui-note is-danger">
           {pageError}
         </div>
       )}
 
       {/* Customer list */}
-      <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflow: 'hidden' }}>
+      <div className="ui-panel is-flush ui-table-wrap">
         {/* Scrolls horizontally on narrow viewports instead of columns colliding */}
         <div style={{ overflowX: 'auto' }}>
           <div style={{ minWidth: '760px' }}>
@@ -147,10 +136,10 @@ export default function CustomersPage() {
               gap: '12px',
               padding: '12px 20px',
               borderBottom: '1px solid var(--rs-neutral-300)',
-              background: 'var(--rs-neutral-100)',
+              background: '#eaeff2',
             }}>
               {['Customer', 'Mobile', 'Purchases', 'Total Spend', ''].map((h) => (
-                <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', whiteSpace: 'nowrap' }}>
                   {h}
                 </span>
               ))}
@@ -162,7 +151,6 @@ export default function CustomersPage() {
               </div>
             ) : customers.length === 0 ? (
               <div style={{ padding: '48px', textAlign: 'center' }}>
-                <p style={{ fontSize: '36px', margin: '0 0 12px' }}>👥</p>
                 <p style={{ fontSize: '16px', fontWeight: 500, color: 'var(--rs-neutral-900)', margin: '0 0 6px' }}>
                   No customers yet
                 </p>

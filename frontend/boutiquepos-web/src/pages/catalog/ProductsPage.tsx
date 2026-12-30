@@ -132,24 +132,15 @@ export default function ProductsPage() {
     count === 1 ? '1 variant' : `${count} variants`;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1100px', margin: '0 auto' }}>
+    <div className="ui-page rms-legacy">
 
       {/* Page Header */}
-      <div style={{
-        background: 'var(--rs-white)',
-        borderRadius: 'var(--rs-radius)',
-        padding: '20px 24px',
-        marginBottom: '20px',
-        border: '1px solid var(--rs-neutral-300)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ textAlign: 'left' }}>
-          <h1 style={{ fontSize: '20px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>
+      <div className="ui-head">
+        <div>
+          <h1 className="ui-title">
             Products
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
+          <p className="ui-sub">
             Manage your product catalog
           </p>
         </div>
@@ -189,16 +180,7 @@ export default function ProductsPage() {
           </select>
           <button
             onClick={() => { setFormError(''); setModal({ mode: 'create' }); }}
-            style={{
-              background: 'var(--rs-primary)',
-              color: 'var(--rs-white)',
-              border: 'none',
-              padding: '8px 16px',
-              borderRadius: 'var(--rs-radius)',
-              fontSize: '13px',
-              fontWeight: '500',
-              cursor: 'pointer'
-            }}
+            className="ui-button is-primary"
           >
             + Add Product
           </button>
@@ -212,15 +194,7 @@ export default function ProductsPage() {
       </div>
 
       {pageError && (
-        <div style={{
-          background: 'var(--rs-danger-bg)',
-          border: '1px solid var(--rs-danger)',
-          color: 'var(--rs-danger)',
-          padding: '12px 16px',
-          borderRadius: 'var(--rs-radius)',
-          marginBottom: '16px',
-          fontSize: '13px'
-        }}>
+        <div className="ui-note is-danger">
           {pageError}
         </div>
       )}
@@ -235,39 +209,28 @@ export default function ProductsPage() {
           <p style={{ fontSize: '13px', marginTop: '4px' }}>Create your first product or adjust filters</p>
         </div>
       ) : (
-        <div style={{
-          background: 'var(--rs-white)',
-          borderRadius: 'var(--rs-radius)',
-          border: '1px solid var(--rs-neutral-300)',
-          overflowX: 'auto'
-        }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <div className="ui-panel is-flush ui-table-wrap">
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Product</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Code</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Category</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Brand</th>
-                <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Variants</th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', color: 'var(--rs-neutral-600)', fontWeight: '500' }}>Actions</th>
+              <tr>
+                <th>Product</th>
+                <th>Code</th>
+                <th>Category</th>
+                <th>Brand</th>
+                <th>Variants</th>
+                <th className="num">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {products.map((product, index) => (
+              {products.map((product) => (
                 <tr
                   key={product.id}
-                  style={{
-                    borderBottom: index < products.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none',
-                    transition: 'background 0.15s'
-                  }}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--rs-neutral-100)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'var(--rs-white)')}
                 >
-                  <td style={{ padding: '12px 16px', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>{product.name}</td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontSize: '12px', color: 'var(--rs-neutral-600)' }}>{product.productCode}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-900)' }}>{product.categoryName}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{product.brandName || '—'}</td>
-                  <td style={{ padding: '12px 16px' }}>
+                  <td style={{ fontWeight: '500' }}>{product.name}</td>
+                  <td style={{ fontFamily: 'monospace' }}>{product.productCode}</td>
+                  <td>{product.categoryName}</td>
+                  <td>{product.brandName || '—'}</td>
+                  <td>
                     <button
                       onClick={() => navigate(`/catalog/products/${product.id}/variants`)}
                       style={{
@@ -284,7 +247,7 @@ export default function ProductsPage() {
                       {variantLabel(product.variantCount ?? 0)}
                     </button>
                   </td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                  <td className="num">
                     <button
                       onClick={() => { setFormError(''); setModal({ mode: 'edit', product }); }}
                       style={{ color: 'var(--rs-primary)', background: 'none', border: 'none', fontSize: '13px', fontWeight: '500', cursor: 'pointer', marginRight: '12px' }}

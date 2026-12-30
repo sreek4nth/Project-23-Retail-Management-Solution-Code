@@ -96,9 +96,9 @@ export default function LowStockPage() {
   };
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1000px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>Low Stock</h2>
+    <div className="ui-page rms-legacy">
+      <div className="ui-head">
+        <h2 className="ui-title">Low Stock</h2>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={() => { setShowForm((prev) => !prev); if (showForm) resetForm(); }}
@@ -108,7 +108,7 @@ export default function LowStockPage() {
           </button>
           <button
             onClick={() => navigate('/inventory/stock-entry')}
-            style={{ padding: '8px 16px', background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', borderRadius: 'var(--rs-radius)', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}
+            className="ui-button is-primary"
           >
             + Add stock
           </button>
@@ -169,14 +169,14 @@ export default function LowStockPage() {
           <button
             onClick={handleSetThreshold}
             disabled={saving}
-            style={{ padding: '8px 16px', background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', borderRadius: 'var(--rs-radius)', fontSize: '14px', cursor: 'pointer', fontWeight: '500' }}
+            className="ui-button is-primary"
           >
             {saving ? 'Saving...' : 'Save Threshold'}
           </button>
         </div>
       )}
 
-      {error && <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>{error}</div>}
+      {error && <div className="ui-note is-danger">{error}</div>}
 
       {loading ? (
         <p style={{ color: 'var(--rs-neutral-600)' }}>Loading...</p>
@@ -189,34 +189,34 @@ export default function LowStockPage() {
           </p>
         </div>
       ) : (
-        <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflowX: 'auto'}}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <div className="ui-panel is-flush ui-table-wrap">
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+              <tr>
                 {['Product / SKU', 'Variant', 'On hand', 'Threshold', 'Shortfall', 'Status', ''].map((h, i) => (
-                  <th key={i} style={{ textAlign: i >= 2 && i <= 4 ? 'right' : 'left', padding: '12px 16px', fontWeight: '600', color: 'var(--rs-neutral-600)', fontSize: '12px' }}>{h}</th>
+                  <th key={i} className={i >= 2 && i <= 4 ? 'num' : undefined}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {items.map((item, index) => {
+              {items.map((item) => {
                 const badge = getBadge(item);
                 return (
-                  <tr key={item.productVariantId} style={{ borderBottom: index < items.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                    <td style={{ padding: '12px 16px' }}>
+                  <tr key={item.productVariantId}>
+                    <td>
                       <p style={{ fontWeight: '500', color: 'var(--rs-neutral-900)', margin: 0 }}>{item.productName}</p>
                       <p style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', margin: 0 }}>{item.sku}</p>
                     </td>
-                    <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-600)' }}>{[item.size, item.color].filter(Boolean).join(' / ') || '—'}</td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: '600', color: item.quantityOnHand === 0 ? 'var(--rs-danger)' : 'var(--rs-neutral-900)' }}>{item.quantityOnHand}</td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--rs-neutral-600)' }}>{item.thresholdQuantity}</td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: '600', color: 'var(--rs-danger)' }}>-{item.shortfall}</td>
-                    <td style={{ padding: '12px 16px' }}>
+                    <td>{[item.size, item.color].filter(Boolean).join(' / ') || '—'}</td>
+                    <td className="num" style={{ fontWeight: '600' }}>{item.quantityOnHand}</td>
+                    <td className="num">{item.thresholdQuantity}</td>
+                    <td className="num" style={{ fontWeight: '600', color: 'var(--rs-danger)' }}>-{item.shortfall}</td>
+                    <td>
                       <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '500', background: badge.bg, color: badge.color }}>
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                    <td className="num">
                       <button
                         onClick={() => navigate(`/inventory/stock-entry`)}
                         style={{ fontSize: '13px', color: 'var(--rs-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '500' }}

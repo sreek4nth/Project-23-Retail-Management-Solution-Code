@@ -50,15 +50,15 @@ export default function ReturnsDashboardPage() {
   };
 
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 16px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="ui-page rms-legacy ui-stack">
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="ui-head">
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: 0 }}>
+          <h1 className="ui-title">
             Returns &amp; Exchanges
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '4px 0 0 0' }}>
+          <p className="ui-sub">
             Process returns, exchanges, and refunds against completed invoices.
           </p>
         </div>
@@ -111,7 +111,7 @@ export default function ReturnsDashboardPage() {
       <InvoiceSearchWidget onSaleLoaded={handleSaleLoaded} />
 
       {/* Recent returns */}
-      <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', border: '1px solid var(--rs-neutral-300)', overflow: 'hidden' }}>
+      <div className="ui-panel is-flush ui-table-wrap">
         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--rs-neutral-300)' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>Recent Returns</h2>
         </div>

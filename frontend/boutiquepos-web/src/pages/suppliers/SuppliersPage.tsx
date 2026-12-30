@@ -108,21 +108,21 @@ export default function SuppliersPage() {
   };
 
   return (
-    <div style={{ padding: '32px' }}>
+    <div className="ui-page rms-legacy">
 
       {/* ── Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+      <div className="ui-head">
         <div>
-          <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+          <h2 className="ui-title">
             Suppliers
           </h2>
-          <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: 0 }}>
+          <p className="ui-sub">
             Manage your supplier master records.
           </p>
         </div>
         <button
           onClick={() => { setShowModal(true); setFormError(''); }}
-          style={{ padding: '8px 18px', background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', borderRadius: 'var(--rs-radius)', fontSize: '14px', fontWeight: '500', cursor: 'pointer' }}
+          className="ui-button is-primary"
         >
           + New Supplier
         </button>
@@ -176,12 +176,12 @@ export default function SuppliersPage() {
       )}
 
       {!loading && !error && suppliers.length > 0 && (
-        <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div className="ui-panel is-flush ui-table-wrap">
+          <table className="ui-table">
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)' }}>
+              <tr>
                 {['Code', 'Name', 'Type', 'Contact', 'Phone', 'City', 'Status', 'Actions'].map(h => (
-                  <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: 'var(--rs-neutral-600)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                  <th key={h}>
                     {h}
                   </th>
                 ))}
@@ -194,29 +194,29 @@ export default function SuppliersPage() {
                   style={{ borderBottom: i < suppliers.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none', cursor: 'pointer' }}
                   onClick={() => navigate(`/suppliers/${s.supplierId}`)}
                 >
-                  <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-600)', fontFamily: 'monospace' }}>
+                  <td style={{ fontFamily: 'monospace' }}>
                     {s.supplierCode}
                   </td>
-                  <td style={{ padding: '12px 16px', fontSize: '14px', fontWeight: '500', color: 'var(--rs-neutral-900)' }}>
+                  <td style={{ fontWeight: '500' }}>
                     {s.name}
                     {s.isPreferred && <span style={preferredBadge}>★ Preferred</span>}
                   </td>
-                  <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
+                  <td>
                     {s.supplierType === 'LocalVendor' ? 'Local Vendor' : s.supplierType}
                   </td>
-                  <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>
+                  <td>
                     {s.contactPersonName ?? '—'}
                   </td>
-                  <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>
+                  <td>
                     {s.phone ?? '—'}
                   </td>
-                  <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>
+                  <td>
                     {s.city ?? '—'}
                   </td>
-                  <td style={{ padding: '12px 16px' }}>
+                  <td>
                     <span style={badgeStyle(s.isActive)}>{s.isActive ? 'Active' : 'Inactive'}</span>
                   </td>
-                  <td style={{ padding: '12px 16px' }} onClick={e => e.stopPropagation()}>
+                  <td onClick={e => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button
                         onClick={() => navigate(`/suppliers/${s.supplierId}`)}
