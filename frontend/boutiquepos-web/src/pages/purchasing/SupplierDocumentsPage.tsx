@@ -38,60 +38,78 @@ export default function SupplierDocumentsPage() {
     }
   };
 
-  const cell: React.CSSProperties = { padding: '8px', borderBottom: '1px solid var(--rs-neutral-200, #eee)' };
+  // P3 (productization): the design package's layout, rebuilt here. Same upload checks, filter, counts and list.
+  // The note says how a bill for a purchase order is posted (from its goods receipt), so stock is not added twice.
+  const tone = (s: string) => ({ ReviewRequired: 'is-warning', Approved: 'is-info', Posted: 'is-success', Rejected: 'is-danger' } as Record<string, string>)[s] ?? '';
+  const howRead = (m: string) => ({ Manual: 'Typed by hand', PdfText: 'PDF text', Ocr: 'Photo (OCR)' } as Record<string, string>)[m] ?? m;
   return (
-    <div style={{ padding: '32px', maxWidth: '1000px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 600, margin: '0 0 4px 0' }}>Supplier documents</h2>
-      <p style={{ margin: '0 0 8px 0', fontSize: '13px' }}><Link to="/supplier-documents/templates">Reading templates and item matches →</Link></p>
-      <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 20px 0' }}>
-        Take in a supplier's bill (PDF or photo). A person checks the draft and approves it. Nothing is added to stock or the supplier balance until an approved draft is posted.
+    <div className="ui-page rms-sd">
+      <div className="ui-head">
+        <div>
+          <h1 className="ui-title">Supplier documents</h1>
+          <p className="ui-sub">
+            Take in a supplier's bill (PDF or photo). A person checks the draft and approves it. Nothing is added to stock or the supplier balance until an approved draft is posted.
+          </p>
+        </div>
+        <div className="ui-actions">
+          <Link className="ui-button" to="/supplier-documents/templates">Reading templates and item matches →</Link>
+        </div>
+      </div>
+      <p className="ui-note is-info" data-testid="sd-po-note">
+        Posting an approved bill here makes a new direct purchase. If the goods were ordered on a purchase order, receive them on that order and post the bill from its goods receipt instead, or the stock is added twice.
       </p>
-      {error && <div role="alert" style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>{error}</div>}
+      {error && <div role="alert" className="ui-note is-danger">{error}</div>}
 
-      <form onSubmit={takeIn} style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '24px' }}>
+      <form onSubmit={takeIn} className="ui-panel rms-sd-upload">
+        <strong>Take in a bill</strong>
         <input aria-label="Supplier bill file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                onChange={e => setFile(e.target.files?.[0] ?? null)} />
-        <button type="submit" disabled={busy} className="rms-button">{busy ? 'Taking in…' : 'Take in file'}</button>
+        <button type="submit" disabled={busy} className="ui-button is-primary">{busy ? 'Taking in…' : 'Take in file'}</button>
+        <span className="ui-sub">PDF, PNG or JPEG. The same file twice opens the first one.</span>
       </form>
 
-      <div style={{ marginBottom: '12px' }}>
-        <label htmlFor="sd-status" style={{ fontSize: '13px', marginRight: '8px' }}>Show</label>
-        <select id="sd-status" value={status} onChange={e => setStatus(e.target.value as SupplierDocumentStatus | '')}>
-          <option value="">All</option>
-          {(Object.keys(STATUS_LABEL) as SupplierDocumentStatus[]).map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-        </select>
+      <div className="ui-filters" style={{ marginTop: '16px' }}>
+        <label htmlFor="sd-status">Show
+          <select id="sd-status" value={status} onChange={e => setStatus(e.target.value as SupplierDocumentStatus | '')}>
+            <option value="">All</option>
+            {(Object.keys(STATUS_LABEL) as SupplierDocumentStatus[]).map(s => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+        </label>
       </div>
 
       {/* W3 slice 8: review queue counts (all documents). "Needs review" is listed oldest first. */}
       {list?.statusCounts && (
-        <div data-testid="sd-counts" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <div data-testid="sd-counts" className="rms-sd-counts">
           {(Object.keys(STATUS_LABEL) as SupplierDocumentStatus[]).map(st => (
-            <button key={st} type="button" className="rms-button" onClick={() => setStatus(st)}
-                    style={{ fontWeight: status === st ? 600 : 400 }}>
+            <button key={st} type="button" className="ui-button" aria-pressed={status === st} onClick={() => setStatus(st)}>
               {STATUS_LABEL[st]}: {list.statusCounts?.[st] ?? 0}
             </button>
           ))}
         </div>
       )}
-      {list && list.items.length === 0 && <p>No documents.</p>}
+      {list && list.items.length === 0 && <div className="ui-panel rms-empty"><p>No documents.</p></div>}
       {list && list.items.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-          <thead><tr>{['Taken in', 'File', 'Bill number', 'Status', 'How read', 'Lines', 'Not matched', 'To check'].map(h => <th key={h} style={{ ...cell, textAlign: 'left' }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {list.items.map(d => (
-              <tr key={d.documentId}>
-                <td style={cell}>{new Date(d.createdAt).toLocaleString('en-IN')}</td>
-                <td style={cell}><Link to={`/supplier-documents/${d.documentId}`}>{d.fileName}</Link></td>
-                <td style={cell}>{d.billNumber || '—'}</td>
-                <td style={cell}>{STATUS_LABEL[d.status] ?? d.status}</td>
-                <td style={cell}>{d.extractionMethod === 'Manual' ? 'Typed by hand' : d.extractionMethod}</td>
-                <td style={cell}>{d.lineCount ?? '—'}</td>
-                <td style={{ ...cell, color: (d.notMatchedCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.notMatchedCount ?? '—'}</td>
-                <td style={{ ...cell, color: (d.toCheckCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.toCheckCount ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="ui-panel is-flush">
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead><tr><th>Taken in</th><th>File</th><th>Bill number</th><th>Status</th><th>How read</th><th className="num">Lines</th><th className="num">Not matched</th><th className="num">To check</th></tr></thead>
+              <tbody>
+                {list.items.map(d => (
+                  <tr key={d.documentId}>
+                    <td>{new Date(d.createdAt).toLocaleString('en-IN')}</td>
+                    <td><Link to={`/supplier-documents/${d.documentId}`}>{d.fileName}</Link></td>
+                    <td>{d.billNumber || '—'}</td>
+                    <td><span className={`ui-status ${tone(d.status)}`}>{STATUS_LABEL[d.status] ?? d.status}</span></td>
+                    <td>{howRead(d.extractionMethod)}</td>
+                    <td className="num">{d.lineCount ?? '—'}</td>
+                    <td className="num" style={{ color: (d.notMatchedCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.notMatchedCount ?? '—'}</td>
+                    <td className="num" style={{ color: (d.toCheckCount ?? 0) > 0 ? 'var(--rs-danger)' : undefined }}>{d.toCheckCount ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

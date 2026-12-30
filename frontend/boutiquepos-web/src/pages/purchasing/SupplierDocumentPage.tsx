@@ -252,6 +252,11 @@ export default function SupplierDocumentPage() {
                 )}
               </div>
             )}
+            {doc.status === 'Approved' && (
+              <p className="ui-note is-warning" data-testid="sd-post-note" style={{ marginTop: '8px' }}>
+                Post purchase makes a new direct purchase (stock and supplier balance). If these goods were ordered on a purchase order, do not post here: receive them on the order and post the bill from its goods receipt.
+              </p>
+            )}
             {dirty && <p style={{ fontSize: '12px' }}>Unsaved changes. Save the draft; any approval must then be given again.</p>}
           </div>
 

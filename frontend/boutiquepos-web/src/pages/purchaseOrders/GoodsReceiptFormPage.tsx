@@ -202,11 +202,16 @@ export default function GoodsReceiptFormPage() {
             Line Items
           </p>
 
+          {/* P3 (productization): column names above the boxes (before, only a tooltip said what each box was). */}
+          <div className="rms-grn-head" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: '16px 2fr 1fr 0.8fr 1fr 1fr', gap: '10px', marginBottom: '6px' }}>
+            <span /><span>Item</span><span>Received now</span><span>Free</span><span>Cost per unit ₹</span><span>Quality remarks</span>
+          </div>
           {lines.map((line, i) => (
             <div key={line.purchaseOrderLineItemId} style={{ display: 'grid', gridTemplateColumns: 'auto 2fr 1fr 0.8fr 1fr 1fr', gap: '10px', alignItems: 'center', marginBottom: '12px', opacity: line.include ? 1 : 0.5 }}>
               <input
                 type="checkbox"
                 checked={line.include}
+                aria-label={`Receive ${line.sku}`}
                 onChange={e => updateLine(i, { include: e.target.checked })}
                 style={{ width: '16px', height: '16px', accentColor: 'var(--rs-primary)' }}
               />
@@ -225,6 +230,7 @@ export default function GoodsReceiptFormPage() {
                 onChange={e => updateLine(i, { receivedQuantity: Number(e.target.value) })}
                 style={inputStyle}
                 title="Received quantity"
+                aria-label={`Received now ${line.sku}`}
               />
               {/* W3 slice 3: free units (need the free-goods costing rule; refused while it is not set). */}
               <input
@@ -241,6 +247,7 @@ export default function GoodsReceiptFormPage() {
                 onChange={e => updateLine(i, { actualCostPrice: Number(e.target.value) })}
                 style={inputStyle}
                 title="Actual cost price (₹)"
+                aria-label={`Cost per unit ${line.sku}`}
               />
               <input
                 type="text" maxLength={500} value={line.qualityRemarks ?? ''}

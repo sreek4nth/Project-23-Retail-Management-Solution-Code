@@ -148,19 +148,31 @@ export default function DirectPurchasePage() {
     }
   };
 
-  const input: React.CSSProperties = { width: '100%', padding: '8px 10px', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', fontSize: '14px', boxSizing: 'border-box', background: 'var(--rs-white)', color: 'var(--rs-neutral-900)' };
-  const label: React.CSSProperties = { display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', marginBottom: '6px' };
+  // P3 (productization): the layout of the design package's direct purchase (three boxes: the bill, the items,
+  // the bill amounts; totals and Post at the foot), rebuilt here with OUR fields and rules only. The package's extra
+  // fields (received date, tax on freight, printed total, due date, cash discount) are not added: no new scope.
+  const amountBoxes = ([['Bill discount ₹', billDiscount, setBillDiscount, 'dp-bill-discount'], ['Freight ₹', freight, setFreight, 'dp-freight'],
+    ['Other charges ₹', otherCharges, setOtherCharges, 'dp-other'], ['Rounding ₹ (±1)', rounding, setRounding, 'dp-rounding']] as const);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1100px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>Direct purchase</h2>
-      <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 20px 0' }}>
-        Goods bought and billed together, without a purchase order. Posting adds the stock once and the supplier balance once.
+    <div className="ui-page is-form rms-dp">
+      <div className="ui-head">
+        <div>
+          <h1 className="ui-title">Direct purchase</h1>
+          <p className="ui-sub">Goods bought and billed together, without a purchase order. Posting adds the stock once and the supplier balance once.</p>
+        </div>
+        <div className="ui-actions">
+          <Link className="ui-button" to="/purchase-orders">Purchase orders</Link>
+          <Link className="ui-button" to="/supplier-documents">Supplier documents</Link>
+        </div>
+      </div>
+      <p className="ui-note is-info" data-testid="dp-po-note">
+        Bill for goods you ordered on a purchase order? Do not enter it here: receive it on that purchase order and post the bill from its goods receipt, or the stock is added twice.
       </p>
 
-      {error && <div role="alert" style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '16px' }}>{error}</div>}
+      {error && <div role="alert" className="ui-note is-danger">{error}</div>}
       {result && (
-        <div role="status" style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-success)', marginBottom: '16px' }}>
+        <div role="status" className="ui-note is-success">
           Posted {result.purchaseNumber}: receipt {result.receiptNumber}{result.receivingLabel ? ` at ${result.receivingLabel}` : ''}, supplier bill {result.billNumber} ({money(result.grandTotal)}).{' '}
           <Link to={`/purchase-orders/${result.purchaseOrderId}/reconciliation`}>See quantities</Link>
           {' · '}<Link to={`/supplier-bills/${result.supplierBillId}/costing`}>See costing</Link>
@@ -168,95 +180,100 @@ export default function DirectPurchasePage() {
         </div>
       )}
 
-      <form onSubmit={submit} style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '24px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '20px' }}>
-          <div>
-            <label htmlFor="dp-supplier" style={label}>Supplier *</label>
-            <select id="dp-supplier" value={supplierId} onChange={e => setSupplierId(e.target.value)} style={input}>
-              <option value="">Choose…</option>
-              {suppliers.map(s => <option key={s.supplierId} value={s.supplierId}>{s.supplierCode} – {s.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="dp-bill" style={label}>Supplier bill number *</label>
-            <input id="dp-bill" maxLength={100} value={billNumber} onChange={e => setBillNumber(e.target.value)} style={input} />
-          </div>
-          <div>
-            <label htmlFor="dp-date" style={label}>Bill date *</label>
-            <input id="dp-date" type="date" max={todayLocal()} value={billDate} onChange={e => setBillDate(e.target.value)} style={input} />
-          </div>
-          {places.length > 0 && (
-            <div>
-              <label htmlFor="dp-place" style={label}>Receive at *</label>
-              <select id="dp-place" value={placeChoice} onChange={e => setPlaceChoice(e.target.value)} style={input}>
-                {places.map(p => <option key={placeValue(p)} value={placeValue(p)}>{p.label}{p.isDefault ? ' (main)' : ''}</option>)}
+      <form onSubmit={submit}>
+        <section className="ui-panel" aria-label="Supplier bill">
+          <div className="ui-panel-head"><h2>Supplier bill</h2></div>
+          <div className="ui-fields">
+            <label htmlFor="dp-supplier">Supplier *
+              <select id="dp-supplier" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
+                <option value="">Choose…</option>
+                {suppliers.map(s => <option key={s.supplierId} value={s.supplierId}>{s.supplierCode} – {s.name}</option>)}
               </select>
+            </label>
+            <label htmlFor="dp-bill">Supplier bill number *
+              <input id="dp-bill" maxLength={100} value={billNumber} onChange={e => setBillNumber(e.target.value)} />
+            </label>
+            <label htmlFor="dp-date">Bill date *
+              <input id="dp-date" type="date" max={todayLocal()} value={billDate} onChange={e => setBillDate(e.target.value)} />
+            </label>
+            {places.length > 0 && (
+              <label htmlFor="dp-place">Receive at *
+                <select id="dp-place" value={placeChoice} onChange={e => setPlaceChoice(e.target.value)}>
+                  {places.map(p => <option key={placeValue(p)} value={placeValue(p)}>{p.label}{p.isDefault ? ' (main)' : ''}</option>)}
+                </select>
+              </label>
+            )}
+            <label htmlFor="dp-remarks" className="rms-dp-wide">Remarks (optional)
+              <input id="dp-remarks" maxLength={500} value={remarks} onChange={e => setRemarks(e.target.value)} />
+            </label>
+          </div>
+        </section>
+
+        <section className="ui-panel is-flush" aria-label="Items">
+          <div className="ui-panel-head">
+            <h2>Items</h2>
+            <div className="rms-dp-picker">
+              <VariantPicker
+                selectedLabel=""
+                onSelect={v => {
+                  if (rows.some(r => r.productVariantId === v.productVariantId)) { setError('That item is already on the purchase.'); return; }
+                  setRows(prev => [...prev, { productVariantId: v.productVariantId, label: variantLabel(v), quantity: '', freeQuantity: '', unitCost: '', discount: '', taxRate: '', taxAmount: '' }]);
+                }}
+                onClear={() => undefined}
+              />
             </div>
-          )}
-        </div>
-
-        <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)', paddingBottom: '8px', marginBottom: '12px' }}>Items</p>
-        <div style={{ marginBottom: '12px', maxWidth: '520px' }}>
-          <VariantPicker
-            selectedLabel=""
-            onSelect={v => {
-              if (rows.some(r => r.productVariantId === v.productVariantId)) { setError('That item is already on the purchase.'); return; }
-              setRows(prev => [...prev, { productVariantId: v.productVariantId, label: variantLabel(v), quantity: '', freeQuantity: '', unitCost: '', discount: '', taxRate: '', taxAmount: '' }]);
-            }}
-            onClear={() => undefined}
-          />
-        </div>
-
-        {rows.length > 0 && (
-          <div style={{ overflowX: 'auto', marginBottom: '16px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          </div>
+          <div className="ui-table-wrap">
+            <table className="ui-table rms-dp-lines">
               <thead>
-                <tr>{['Item', 'Paid qty', 'Free qty', 'Cost per unit (before tax)', 'Discount ₹', 'GST %', 'Tax on bill (₹)', 'Line total', ''].map(h => (
-                  <th key={h} style={{ textAlign: 'left', padding: '8px', color: 'var(--rs-neutral-600)', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>))}</tr>
+                <tr><th>#</th><th>Item</th><th className="num">Paid qty</th><th className="num">Free qty</th><th className="num">Cost per unit (before tax)</th>
+                  <th className="num">Discount ₹</th><th className="num">GST %</th><th className="num">Tax on bill (₹)</th><th className="num">Line total</th><th /></tr>
               </thead>
               <tbody>
+                {rows.length === 0 && (
+                  <tr><td colSpan={10} className="rms-dp-empty">No items yet. Type the item's name, code, SKU or barcode above.</td></tr>
+                )}
                 {rows.map((r, i) => {
                   const lineTotal = (Number(r.quantity) || 0) * (Number(r.unitCost) || 0) - (Number(r.discount) || 0) + (Number(r.taxAmount) || 0);
                   return (
                     <tr key={r.productVariantId}>
-                      <td style={{ padding: '8px' }}>{r.label}</td>
-                      <td style={{ padding: '8px', width: '90px' }}><input aria-label={`Quantity ${r.label}`} type="number" min={1} step={1} value={r.quantity} onChange={e => update(i, { quantity: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px', width: '80px' }}><input aria-label={`Free ${r.label}`} type="number" min={0} step={1} value={r.freeQuantity} onChange={e => update(i, { freeQuantity: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px', width: '140px' }}><input aria-label={`Cost ${r.label}`} type="number" min={0.01} step={0.01} value={r.unitCost} onChange={e => update(i, { unitCost: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px', width: '110px' }}><input aria-label={`Discount ${r.label}`} type="number" min={0} step={0.01} value={r.discount} onChange={e => update(i, { discount: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px', width: '90px' }}><input aria-label={`GST ${r.label}`} type="number" min={0} max={100} step={0.01} value={r.taxRate} onChange={e => update(i, { taxRate: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px', width: '130px' }}><input aria-label={`Tax ${r.label}`} type="number" min={0} step={0.01} value={r.taxAmount} onChange={e => update(i, { taxAmount: e.target.value })} style={input} /></td>
-                      <td style={{ padding: '8px' }}>{money(lineTotal)}</td>
-                      <td style={{ padding: '8px' }}><button type="button" className="rms-button" onClick={() => setRows(prev => prev.filter((_, j) => j !== i))}>Remove</button></td>
+                      <td>{i + 1}</td>
+                      <td>{r.label}</td>
+                      <td className="num"><input aria-label={`Quantity ${r.label}`} type="number" min={1} step={1} value={r.quantity} onChange={e => update(i, { quantity: e.target.value })} /></td>
+                      <td className="num"><input aria-label={`Free ${r.label}`} type="number" min={0} step={1} value={r.freeQuantity} onChange={e => update(i, { freeQuantity: e.target.value })} /></td>
+                      <td className="num"><input aria-label={`Cost ${r.label}`} type="number" min={0.01} step={0.01} value={r.unitCost} onChange={e => update(i, { unitCost: e.target.value })} /></td>
+                      <td className="num"><input aria-label={`Discount ${r.label}`} type="number" min={0} step={0.01} value={r.discount} onChange={e => update(i, { discount: e.target.value })} /></td>
+                      <td className="num"><input aria-label={`GST ${r.label}`} type="number" min={0} max={100} step={0.01} value={r.taxRate} onChange={e => update(i, { taxRate: e.target.value })} /></td>
+                      <td className="num"><input aria-label={`Tax ${r.label}`} type="number" min={0} step={0.01} value={r.taxAmount} onChange={e => update(i, { taxAmount: e.target.value })} /></td>
+                      <td className="num"><strong>{money(lineTotal)}</strong></td>
+                      <td><button type="button" className="ui-button" onClick={() => setRows(prev => prev.filter((_, j) => j !== i))}>Remove</button></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginTop: '12px' }}>
-              {([['Bill discount ₹', billDiscount, setBillDiscount, 'dp-bill-discount'], ['Freight ₹', freight, setFreight, 'dp-freight'],
-                 ['Other charges ₹', otherCharges, setOtherCharges, 'dp-other'], ['Rounding ₹ (±1)', rounding, setRounding, 'dp-rounding']] as const).map(([text, value, set, id]) => (
-                <div key={id}>
-                  <label htmlFor={id} style={label}>{text}</label>
-                  <input id={id} type="number" step={0.01} value={value} onChange={e => set(e.target.value)} style={input} />
-                </div>
-              ))}
-            </div>
-            <div style={{ textAlign: 'right', marginTop: '8px', fontSize: '14px' }} data-testid="dp-totals">
-              Before tax {money(subTotal)} · Tax {money(taxTotal)} · <strong>Bill total {money(billTotal)}</strong>
-            </div>
           </div>
-        )}
+        </section>
 
-        <div style={{ marginBottom: '16px' }}>
-          <label htmlFor="dp-remarks" style={label}>Remarks (optional)</label>
-          <input id="dp-remarks" maxLength={500} value={remarks} onChange={e => setRemarks(e.target.value)} style={input} />
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginBottom: '12px' }}>
-          Type every amount as printed on the supplier's bill. The bill total is what you owe the supplier. How discounts, freight, free goods and GST go into stock cost follows the costing settings (not yet decided by the accountant, DEC-04).
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" disabled={posting} className="rms-button" style={{ background: 'var(--rs-primary)', color: 'var(--rs-white)', border: 'none', padding: '10px 20px' }}>
+        <section className="ui-panel" aria-label="Bill amounts">
+          <div className="ui-panel-head"><h2>Bill amounts</h2></div>
+          <div className="ui-fields">
+            {amountBoxes.map(([text, value, set, id]) => (
+              <label key={id} htmlFor={id}>{text}
+                <input id={id} type="number" step={0.01} value={value} onChange={e => set(e.target.value)} />
+              </label>
+            ))}
+          </div>
+          <p className="ui-sub rms-dp-help">
+            Type every amount as printed on the supplier's bill. The bill total is what you owe the supplier. How discounts, freight, free goods and GST go into stock cost follows the costing settings (not yet decided by the accountant, DEC-04).
+          </p>
+        </section>
+
+        <div className="rms-dp-foot">
+          {rows.length > 0
+            ? <span data-testid="dp-totals">Before tax {money(subTotal)} · Tax {money(taxTotal)} · <strong>Bill total {money(billTotal)}</strong></span>
+            : <span className="rms-muted">Add the items to see the bill total.</span>}
+          <button type="submit" disabled={posting} className="ui-button is-primary">
             {posting ? 'Posting…' : 'Post purchase'}
           </button>
         </div>
