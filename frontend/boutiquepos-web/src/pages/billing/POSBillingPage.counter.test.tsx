@@ -116,4 +116,17 @@ describe('full-screen counter (W5.1-1)', () => {
     expect(q('counter-net-payable')?.textContent).toBe('₹0.00');
     expect(post).not.toHaveBeenCalled();
   });
+
+  it('P2b: the painter choice sits in the bill summary, not beside the customer search', async () => {
+    const before = get.getMockImplementation()!;
+    get.mockImplementation((url: string, cfg?: unknown) =>
+      url === '/painters' ? Promise.resolve({ data: [{ painterId: 'pa1', name: 'Synthetic painter', isActive: true }] }) : before(url, cfg));
+    act(() => root.unmount());
+    root = createRoot(box);
+    await act(async () => { root.render(<MemoryRouter><POSBillingPage counterMode /></MemoryRouter>); });
+    await until(() => !!q('pos-painter'));
+    expect(q('counter-payable-bar')!.contains(q('pos-painter'))).toBe(true);
+    expect(box.querySelector('.rms-counter-customer [data-testid="pos-painter"]')).toBeNull();
+    expect(q('pos-painter')!.textContent).toContain('Synthetic painter');
+  });
 });
