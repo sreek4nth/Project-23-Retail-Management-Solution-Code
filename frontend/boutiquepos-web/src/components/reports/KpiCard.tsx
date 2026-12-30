@@ -4,15 +4,21 @@
 // All original props still work exactly as before — nothing that already
 // uses KpiCard needs to change. `trend` and `delta` are new, optional.
 
+import { Link } from 'react-router-dom';
+
+// P4 (productization): the card in the design package's look (white panel, small title, large figure), rebuilt
+// here. Same props as before; `to` (optional) adds an "Open" link to the page behind the figure. `accent` is kept
+// for callers and only colours the sparkline now.
 interface Props {
   title: string;
   value?: string | number;
   subValue?: string;
   prefix?: string;
-  accent?: string; // left-border colour — unchanged behavior
+  accent?: string;
   note?: string; // shown when value is undefined
-  trend?: number[]; // NEW, optional — small series of recent values for a sparkline
-  delta?: number; // NEW, optional — % change vs previous period, e.g. 12.4 or -3.2
+  trend?: number[]; // optional — small series of recent values for a sparkline
+  delta?: number; // optional — % change vs previous period, e.g. 12.4 or -3.2
+  to?: string; // optional — the page behind the figure
 }
 
 export default function KpiCard({
@@ -24,64 +30,31 @@ export default function KpiCard({
   note,
   trend,
   delta,
+  to,
 }: Props) {
   return (
-    <div
-      style={{
-        background: 'var(--rs-white)',
-        padding: 'var(--rs-space-6)',
-        borderRadius: 'var(--rs-radius)',
-        boxShadow: 'var(--rs-shadow-card)',
-        border: '1px solid var(--rs-neutral-300)',
-        borderLeft: `4px solid ${accent}`,
-      }}
-    >
-      <div
-        style={{
-          fontSize: '12px',
-          fontWeight: 600,
-          color: 'var(--rs-neutral-600)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.04em',
-          marginBottom: 'var(--rs-space-3)',
-        }}
-      >
-        {title}
-      </div>
-
+    <div className="ui-panel ui-kpi">
+      <span>{title}</span>
       {value !== undefined ? (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--rs-space-2)' }}>
-            <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--rs-neutral-900)' }}>
+            <strong>
               {prefix}
-              {typeof value === 'number'
-                ? value.toLocaleString('en-IN', { minimumFractionDigits: 0 })
-                : value}
-            </div>
+              {typeof value === 'number' ? value.toLocaleString('en-IN', { minimumFractionDigits: 0 }) : value}
+            </strong>
             {delta !== undefined && (
-              <span
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: delta >= 0 ? 'var(--rs-success)' : 'var(--rs-danger)',
-                }}
-              >
+              <span style={{ fontSize: '12px', fontWeight: 600, color: delta >= 0 ? 'var(--rs-success)' : 'var(--rs-danger)' }}>
                 {delta >= 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)}%
               </span>
             )}
           </div>
-
-          {subValue && (
-            <div style={{ fontSize: '12px', color: 'var(--rs-neutral-600)', marginTop: 'var(--rs-space-1)' }}>
-              {subValue}
-            </div>
-          )}
-
+          {subValue && <small>{subValue}</small>}
           {trend && trend.length > 1 && <Sparkline data={trend} color={accent} />}
         </>
       ) : (
-        <div style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{note ?? '—'}</div>
+        <small>{note ?? '—'}</small>
       )}
+      {to && <Link to={to}>Open →</Link>}
     </div>
   );
 }

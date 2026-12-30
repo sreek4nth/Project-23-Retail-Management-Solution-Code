@@ -13,6 +13,8 @@ const getAllPos = vi.fn(() => Promise.resolve([]));
 vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ user: { role, fullName: 'Demo' } }) }));
 vi.mock('../services/reports/reportsService', () => ({ dashboardService: { getSummary: () => new Promise(() => {}) } }));
 vi.mock('../services/integrations/monitoringService', () => ({ monitoringService: { getErrorLogs: () => getErrorLogs() } }));
+const listDocs = vi.fn(() => Promise.resolve({ items: [], totalCount: 0 }));
+vi.mock('../services/purchasing/supplierDocumentService', () => ({ supplierDocumentService: { list: () => listDocs() } }));
 vi.mock('../services/purchaseOrders/purchaseOrderService', () => ({ purchaseOrderService: { getAll: () => getAllPos() } }));
 // W5 slice 5: owners and managers also get the scoped business figures.
 const summary = vi.fn(() => new Promise(() => {}));
@@ -23,7 +25,7 @@ vi.mock('../services/businessReports/businessReportsService', async (orig) => ({
 
 let root: Root;
 let box: HTMLDivElement;
-beforeEach(() => { getErrorLogs.mockClear(); getAllPos.mockClear(); summary.mockClear(); box = document.createElement('div'); root = createRoot(box); });
+beforeEach(() => { listDocs.mockClear(); getErrorLogs.mockClear(); getAllPos.mockClear(); summary.mockClear(); box = document.createElement('div'); root = createRoot(box); });
 afterEach(() => act(() => root.unmount()));
 
 describe('DashboardPage by role (W2 slice 10)', () => {
@@ -33,6 +35,7 @@ describe('DashboardPage by role (W2 slice 10)', () => {
     expect(getErrorLogs).not.toHaveBeenCalled();
     expect(getAllPos).not.toHaveBeenCalled();
     expect(summary).not.toHaveBeenCalled();
+    expect(listDocs).not.toHaveBeenCalled(); // P4: supplier bills to check are manager data
   });
 
   it('a manager still gets the alert strip data', async () => {
@@ -41,5 +44,6 @@ describe('DashboardPage by role (W2 slice 10)', () => {
     expect(getErrorLogs).toHaveBeenCalled();
     expect(getAllPos).toHaveBeenCalled();
     expect(summary).toHaveBeenCalled();
+    expect(listDocs).toHaveBeenCalled();
   });
 });
