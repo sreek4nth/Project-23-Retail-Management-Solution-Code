@@ -479,3 +479,43 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
   .rms-print-sheet > * { background: #fff; box-shadow: var(--ui-shadow-over); }
 }
 @media print { .rms-print-sheet { padding: 0; } }
+
+/* P2b: the counter's bill lines as a compact table. */
+.rms-cart-table { display: flex; flex-direction: column; min-height: 100%; }
+.rms-cart-table .rms-counter-grid td { vertical-align: middle; }
+.rms-cart-table .rms-counter-grid td.item .rms-muted { font-weight: 400; font-size: 12px; }
+.rms-cart-table .rms-counter-grid td.unit { width: 150px; }
+.rms-cart-table .rms-counter-grid td.unit select { width: 140px !important; min-height: 30px; padding: 3px 6px !important; font-size: 12.5px !important; }
+.rms-cart-qty { width: 64px; text-align: right; }
+.rms-cart-price { width: 84px; text-align: right; }
+.rms-cart-disc { width: 60px; }
+.rms-cart-table td select + input, .rms-cart-table td input + select { margin-left: 4px; }
+.rms-cart-table td.right select { display: block; margin: 4px 0 0 auto; max-width: 150px; font-size: 12px; }
+.rms-cart-notes td { padding-top: 0 !important; font-size: 12px; color: var(--rs-neutral-600); border-bottom: 1px solid #e4eaee; }
+.rms-cart-notes .warn { color: var(--rs-danger); }
+.rms-cart-subtotal { display: flex; justify-content: space-between; margin-top: auto; padding: 8px 10px; font-weight: 600; border-top: 1px solid var(--rs-neutral-300); }
+.rms-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rms-counter-lines { padding: 0; }
+/* P2b: item search first in the side column (always in view), summary pinned under it. */
+.rms-counter-side { overflow: hidden; }
+.rms-counter-find { flex: 1 1 auto; min-height: 180px; }
+.rms-counter-side .rms-counter-totals { flex: 0 0 auto; }
+.rms-counter-side .rms-counter-totals h2 { display: none; }
+.rms-counter-side .rms-counter-totals dl { margin: 0; }
+.rms-counter-side .rms-counter-discount { padding-top: 4px; }
+@media (max-height: 700px) { .rms-counter-side { overflow-y: auto; } }
+.rms-counter-side .rms-counter-totals dl { grid-template-columns: auto 1fr auto 1fr; gap: 4px 8px; padding: 8px 12px; font-size: 13px; }
+.rms-counter-side .rms-counter-discount { padding: 0 12px 8px; }
+.rms-counter-side .rms-counter-discount > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 6px !important; }
+.rms-counter-side .rms-counter-discount h4 { margin: 0 !important; font-weight: 500 !important; color: var(--rs-neutral-600) !important; }
+.rms-counter-side .rms-counter-discount input { width: 70px !important; }
+.rms-counter-side .rms-counter-due { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 12px; }
+.rms-counter-side .rms-counter-pay strong { font-size: 28px; }
+.rms-counter-side .rms-counter-due .rms-button { width: auto; min-width: 110px; margin: 0; grid-column: 2; grid-row: 1; }
+.rms-counter-side .rms-counter-hint { grid-column: 1 / -1; }
+/* P2b: the painter (optional) in the counter's bill summary, so the customer search keeps its width. */
+.rms-counter-painter { padding: 0 12px; }
+.rms-counter-painter:empty { display: none; }
+.rms-counter-painter label { display: flex !important; justify-content: flex-start; gap: 8px !important; padding: 0 0 6px !important; font-size: 13px !important; color: var(--rs-neutral-600); }
+.rms-counter-painter select { flex: 1; min-width: 0; }
+.rms-counter-painter [role="status"] { display: block; padding-bottom: 6px; }

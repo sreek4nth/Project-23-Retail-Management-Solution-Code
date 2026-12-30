@@ -20,6 +20,8 @@ interface BillingCartPanelProps {
   // W2 slice 4a (GAP-W1-026): sell the line in one of the item's units (null = base unit).
   // Shown only when given, and only for items that have units.
   onUpdateUnit?: (productVariantId: string, unit: VariantUnit | null, enteredQuantity?: number) => void;
+  // P2b (productization): 'table' = one compact row per line (the counter); 'cards' = the page layout as before.
+  layout?: 'cards' | 'table';
 }
 
 export default function BillingCartPanel({
@@ -31,6 +33,7 @@ export default function BillingCartPanel({
   onUpdateRate,
   rateNames = ['Rate 1', 'Rate 2', 'Rate 3', 'Rate 4', 'Rate 5'],
   onUpdateUnit,
+  layout = 'cards',
 }: BillingCartPanelProps) {
   const subtotal = items.reduce((sum, item) => sum + effectiveUnitPrice(item) * item.quantity, 0);
   // C4 P0-5: per-line draft text for the price box, so partial typing ("12.")
@@ -66,6 +69,110 @@ export default function BillingCartPanel({
     const clamped = Math.max(1, Math.min(parsed, item.quantityAvailable));
     onUpdateQuantity(item.productVariantId, clamped);
   };
+
+  // P2b (productization): the counter's bill lines as one compact table row each (idea of the design package's
+  // counter grid, rebuilt here). The same fields, rules and handlers as the card layout below; notes that need more
+  // room (price change approval, discount over the limit, a wrong price) go in a thin row under the line.
+  if (layout === 'table') {
+    const clearPrice = (item: CartItem) => {
+      setPriceDrafts((d) => { const n = { ...d }; delete n[item.productVariantId]; return n; });
+      onUpdatePrice?.(item.productVariantId, undefined);
+    };
+    return (
+      <div className="rms-cart-table">
+        <table className="rms-counter-grid" aria-label="Bill lines">
+          <thead>
+            <tr>
+              <th>#</th><th>Item</th><th>Unit</th><th className="right">Qty</th><th className="right">Price ₹</th>
+              <th>Discount</th><th className="right">Amount ₹</th><th><span className="rms-visually-hidden">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0 && (
+              <tr><td colSpan={8} className="empty">No items added yet. Scan a barcode or press F2 to find an item.</td></tr>
+            )}
+            {items.map((item, index) => {
+              const lineSubtotal = effectiveUnitPrice(item) * item.quantity;
+              const overridden = item.overrideUnitPrice !== undefined;
+              const lineDiscount = calculateLineDiscountAmount(lineSubtotal, item.lineDiscountType, item.lineDiscountValue);
+              const lineOverLimit = requiresManagerApproval(item.lineDiscountType, item.lineDiscountValue, lineSubtotal);
+              const fixed = !!item.estimateLineId;
+              const notes = overridden || lineOverLimit || !!priceErrors[item.productVariantId] || fixed;
+              return [
+                <tr key={item.productVariantId} data-testid={`cart-line-${item.productVariantId}`}>
+                  <td>{index + 1}</td>
+                  <td className="item">
+                    {item.productName} <span className="rms-muted">{item.sku}{item.size ? ` · ${item.size}${item.color ? `, ${item.color}` : ''}` : ''}</span>
+                    {item.unitId && item.unitFactor && (
+                      <div className="rms-muted" data-testid={`unit-price-${item.productVariantId}`}>
+                        ₹{(effectiveUnitPrice(item) * item.unitFactor).toFixed(2)} per {item.unitCode} ({item.quantity} in base unit)
+                      </div>
+                    )}
+                  </td>
+                  <td className="unit">
+                    {onUpdateUnit && item.productId && !fixed
+                      ? <ItemUnitSelect productId={item.productId} variantId={item.productVariantId} value={item.unitId ?? ''}
+                          quantity={item.enteredQuantity ?? item.quantity} noteAbout="price"
+                          onChange={(unit) => onUpdateUnit(item.productVariantId, unit, unit ? 1 : undefined)} />
+                      : <span>{item.unitCode ?? ''}</span>}
+                  </td>
+                  <td className="right">
+                    <input type="number" aria-label="Quantity" className="rms-cart-qty" min={1}
+                      max={item.unitId && item.unitFactor ? Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor)) : item.quantityAvailable}
+                      value={item.unitId ? item.enteredQuantity ?? 1 : item.quantity} disabled={fixed}
+                      onChange={(e) => handleQuantityChange(item, e.target.value)} />
+                  </td>
+                  <td className="right">
+                    {onUpdatePrice && !fixed ? (
+                      <input id={`price-${item.productVariantId}`} aria-label={`Sell at for ${item.sku}`} className="rms-cart-price" inputMode="decimal"
+                        placeholder={listUnitPrice(item).toFixed(2)}
+                        value={priceDrafts[item.productVariantId] ?? (overridden ? String(item.overrideUnitPrice) : '')}
+                        onChange={(e) => setPriceDrafts((d) => ({ ...d, [item.productVariantId]: e.target.value }))}
+                        onBlur={() => commitPrice(item)} onKeyDown={(e) => { if (e.key === 'Enter') commitPrice(item); }} />
+                    ) : <>{effectiveUnitPrice(item).toFixed(2)}</>}
+                    {onUpdateRate && item.rates && item.rates.length > 0 && !fixed && (
+                      <select id={`rate-${item.productVariantId}`} aria-label={`Rate for ${item.sku}`} value={item.rateSlot ?? ''}
+                        onChange={(e) => onUpdateRate(item.productVariantId, e.target.value === '' ? undefined : Number(e.target.value))}>
+                        <option value="">Selling price ₹{item.sellingPrice.toFixed(2)}</option>
+                        {item.rates.map((r) => <option key={r.slot} value={r.slot}>{rateNames[r.slot - 1]} ₹{r.price.toFixed(2)}</option>)}
+                      </select>
+                    )}
+                  </td>
+                  <td>
+                    <select aria-label={`Discount for ${item.sku}`} value={item.lineDiscountType ?? ''}
+                      onChange={(e) => onUpdateLineDiscount(item.productVariantId, (e.target.value || undefined) as DiscountType | undefined, item.lineDiscountValue)}>
+                      <option value="">None</option><option value="Percentage">%</option><option value="Fixed">₹</option>
+                    </select>
+                    {item.lineDiscountType && (
+                      <input type="number" min={0} aria-label={`Discount value for ${item.sku}`} className="rms-cart-disc" value={item.lineDiscountValue ?? ''}
+                        onChange={(e) => onUpdateLineDiscount(item.productVariantId, item.lineDiscountType, Number(e.target.value) || undefined)} />
+                    )}
+                  </td>
+                  <td className="right">
+                    <strong>{(lineSubtotal - lineDiscount).toFixed(2)}</strong>
+                    {lineDiscount > 0 && <div className="rms-muted">−{lineDiscount.toFixed(2)}</div>}
+                  </td>
+                  <td><button type="button" className="rms-button" aria-label="Remove" title={`Remove ${item.sku}`} onClick={() => onRemove(item.productVariantId)}>×</button></td>
+                </tr>,
+                notes && (
+                  <tr key={`${item.productVariantId}-notes`} className="rms-cart-notes">
+                    <td />
+                    <td colSpan={7}>
+                      {fixed && <span data-testid={`estimate-note-${item.productVariantId}`}>From estimate {item.estimateNumber}: quantity, unit and price are fixed. </span>}
+                      {overridden && <span className="warn">Price change needs manager approval (list ₹{listUnitPrice(item).toFixed(2)}). <button type="button" className="ui-button is-text" onClick={() => clearPrice(item)}>{item.rateName ? `Use ${item.rateName}` : 'Use catalogue price'}</button> </span>}
+                      {lineOverLimit && <span className="warn">&gt;10% requires manager approval. </span>}
+                      {priceErrors[item.productVariantId] && <span role="alert" className="warn">{priceErrors[item.productVariantId]}</span>}
+                    </td>
+                  </tr>
+                ),
+              ];
+            })}
+          </tbody>
+        </table>
+        <div className="rms-cart-subtotal"><span>Subtotal (before discounts)</span><span>₹{subtotal.toFixed(2)}</span></div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

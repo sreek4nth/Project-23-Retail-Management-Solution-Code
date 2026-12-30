@@ -889,10 +889,17 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
 
         <div className="rms-counter-body is-with-search">
           <div data-testid="counter-grid" className="rms-counter-lines">
-            <BillingCartPanel items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
+            <BillingCartPanel layout="table" items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
             <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
           </div>
           <div className="rms-counter-side">
+            {/* P2b: item search on top of the side column, the bill summary and Pay under it. */}
+            <div className="rms-counter-find" data-counter-keys aria-label="Find item">
+              <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
+                if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
+                const added = handleSelect(item); backToScan(); return added === true;
+              }} />
+            </div>
             <section className="rms-counter-totals" aria-label="Bill summary" data-counter-keys data-testid="counter-payable-bar">
               <h2>Bill summary</h2>
               <dl>
@@ -901,6 +908,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
                 <dt>Taxable value</dt><dd>₹{calc.taxableTotal.toFixed(2)}</dd>
                 <dt>GST</dt><dd>₹{calc.gstTotal.toFixed(2)}</dd>
               </dl>
+              <div className="rms-counter-painter">{painterBox}</div>
               <div className="rms-counter-discount">
                 <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
               </div>
@@ -914,12 +922,6 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
                 </button>
               </div>
             </section>
-            <div className="rms-counter-find" data-counter-keys>
-              <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
-                if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
-                const added = handleSelect(item); backToScan(); return added === true;
-              }} />
-            </div>
           </div>
         </div>
         <ShortcutBar keys={k} onRun={run} available={{
@@ -1010,6 +1012,15 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     </>
   );
 
+  const painterBox = (
+    <>
+      <PainterPicker value={painter.id} onChange={(id, name) => { setPainter({ id, name }); setPainterNotice(null); }} disabled={!!invoice} />
+      {painterNotice && (
+        <span role="status" data-testid="painter-notice" style={{ fontSize: '12px', color: painterNotice.ok ? 'var(--rs-success, #1f7a4d)' : 'var(--rs-danger)' }}>{painterNotice.text}</span>
+      )}
+    </>
+  );
+
   const customerBar = (
     <>
       <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1020,11 +1031,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
             <button onClick={() => setSelectedCustomer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rs-neutral-600)' }}>X</button>
           </div>
         ) : null}
-        {/* W5 slice 1: painter who brought the bill (optional) */}
-        <PainterPicker value={painter.id} onChange={(id, name) => { setPainter({ id, name }); setPainterNotice(null); }} disabled={!!invoice} />
-        {painterNotice && (
-          <span role="status" data-testid="painter-notice" style={{ fontSize: '12px', color: painterNotice.ok ? 'var(--rs-success, #1f7a4d)' : 'var(--rs-danger)' }}>{painterNotice.text}</span>
-        )}
+        {/* W5 slice 1: painter who brought the bill (optional). P2b: on the counter it sits in the bill summary. */}
+        {!counterMode && painterBox}
         {/* C4 final run, G-02: credit sale - owner/manager, selected customer only */}
         {selectedCustomer && canSellOnCredit ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--rs-neutral-600)' }} data-testid="pos-credit-controls">
