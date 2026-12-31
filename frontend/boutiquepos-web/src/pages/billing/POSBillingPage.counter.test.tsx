@@ -129,4 +129,21 @@ describe('full-screen counter (W5.1-1)', () => {
     expect(box.querySelector('.rms-counter-customer [data-testid="pos-painter"]')).toBeNull();
     expect(q('pos-painter')!.textContent).toContain('Synthetic painter');
   });
+
+  it('P5d: F2 opens the Find an item window and Esc returns to the scan box; the bill table shows stock and GST', async () => {
+    expect(q('counter-find')!.className).toContain('is-hidden');
+    await key('F2', {}, q('scanner-input')!);
+    await tick();
+    expect(q('counter-find')!.className).not.toContain('is-hidden');
+    expect(document.activeElement).toBe(q('product-search-input'));
+    await key('Escape', {}, q('product-search-input')!);
+    await tick();
+    expect(q('counter-find')!.className).toContain('is-hidden');
+    expect(document.activeElement).toBe(q('scanner-input'));
+    await scan('SYN-EM1');
+    await until(() => !!q('stock-v1'));
+    expect(q('stock-v1')!.textContent).toBe('10');
+    expect(q('cart-line-v1')!.textContent).toContain('18%');
+    expect(q('counter-place')!.textContent).toMatch(/All shops|Bills are recorded for/);
+  });
 });

@@ -6,6 +6,8 @@ interface DiscountControlsProps {
   invoiceDiscountValue?: number;
   subtotal: number;
   onChange: (type?: DiscountType, value?: number) => void;
+  /** P5d: the counter calls it "Bill discount"; the POS page keeps "Invoice Discount". */
+  label?: string;
 }
 
 export default function DiscountControls({
@@ -13,12 +15,13 @@ export default function DiscountControls({
   invoiceDiscountValue,
   subtotal,
   onChange,
+  label = 'Invoice Discount',
 }: DiscountControlsProps) {
   const overLimit = requiresManagerApproval(invoiceDiscountType, invoiceDiscountValue, subtotal);
   return (
     <div style={{ borderTop: '1px solid var(--rs-neutral-300)', paddingTop: '12px', marginTop: '12px' }}>
       <h4 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px 0', color: 'var(--rs-neutral-900)' }}>
-        Invoice Discount
+        {label}
       </h4>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <select

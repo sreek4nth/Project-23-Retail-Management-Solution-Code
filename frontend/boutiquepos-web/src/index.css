@@ -584,3 +584,39 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 /* P5c: the older dialogs in the shared window look (backdrop, white box, shadow); their own content is unchanged. */
 .rms-window.is-legacy { padding: 22px 24px; }
 .rms-window.is-legacy h2, .rms-window.is-legacy h3 { margin-top: 0; font-size: 17px; }
+
+/* P5d: counter as in the design package's counter screen (rebuilt here). The item search is a window (F2); the side
+   column is the bill summary alone, To pay and Pay at its foot. These rules come last and replace the P2b side rules. */
+.rms-counter-place { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ui-nav-text); }
+.rms-counter-place strong { color: #ffffff; }
+.rms-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e0a43a; }
+.rms-dot.is-on { background: #57d39b; }
+.rms-counter-cashier { font-size: 13px; color: var(--ui-nav-text); }
+.rms-counter-body { grid-template-columns: minmax(0, 1fr) 320px; }
+.rms-counter-side { display: flex; flex-direction: column; gap: 0; min-height: 0; overflow: hidden; }
+.rms-counter-side .rms-counter-totals { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rms-counter-side .rms-counter-totals h2 { display: block; }
+.rms-counter-side .rms-counter-totals dl { grid-template-columns: 1fr auto; gap: 10px 12px; padding: 14px; font-size: 14px; }
+.rms-counter-side .rms-counter-painter { padding: 0 14px; }
+.rms-counter-side .rms-counter-discount { padding: 0 14px 12px; }
+.rms-counter-side .rms-counter-discount > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 0 !important; padding-top: 0 !important; }
+.rms-counter-side .rms-counter-discount h4 { flex: 1; margin: 0 !important; font-size: 14px !important; font-weight: 400 !important; color: var(--rs-neutral-600) !important; }
+.rms-counter-side .rms-counter-due { display: block; margin-top: auto; padding: 14px; }
+.rms-counter-side .rms-counter-pay strong { font-size: 34px; }
+.rms-counter-side .rms-counter-due .rms-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-width: 0; min-height: 48px; margin: 10px 0 0; }
+.rms-counter-lines .rms-counter-grid tbody tr:focus-within { box-shadow: inset 3px 0 0 var(--rs-primary); background: var(--rs-primary-tint); }
+.rms-find-back.is-hidden { display: none; }
+.rms-find-window { display: flex; flex-direction: column; width: min(800px, 94vw); height: min(600px, 86vh); padding-bottom: 14px; }
+.rms-find-window .rms-counter-find { flex: 1 1 auto; min-height: 0; padding: 12px 0 0; border: 0; overflow: auto; }
+.rms-find-help { margin: 8px 0 0; font-size: 12.5px; }
+@media (max-width: 1100px) {
+  .rms-counter-body { grid-template-columns: minmax(0, 1fr); }
+  .rms-counter-side .rms-counter-due { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .rms-counter-side .rms-counter-due .rms-button { width: auto; min-width: 140px; margin: 0; }
+}
+.rms-counter-side .rms-counter-totals dl { gap: 8px 12px; padding: 12px 14px; }
+.rms-counter-side .rms-counter-due { padding: 12px 14px; }
+.rms-counter-side .rms-counter-pay strong { font-size: 32px; }
+.rms-counter-side .rms-counter-due .rms-button { min-height: 44px; }
+.rms-counter-keys { gap: 5px; padding: 6px 12px; }
+.rms-counter-keys .rms-button { min-height: 30px; padding: 2px 8px; font-size: 12.5px; }
