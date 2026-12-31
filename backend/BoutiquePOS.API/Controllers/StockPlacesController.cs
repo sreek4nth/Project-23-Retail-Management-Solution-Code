@@ -87,6 +87,7 @@ public class StockPlacesController : ControllerBase
             StockPlaceErrors.Forbidden => StatusCode(StatusCodes.Status403Forbidden, body),
             StockPlaceErrors.KeyConflict => Conflict(body),
             StockPlaceErrors.NotEnough => Conflict(body),
+            StockPlaceErrors.CrossEntity => Conflict(body),
             StockPlaceErrors.PlaceNotFound => NotFound(body),
             StockCountErrors.NotFound => NotFound(body),
             StockCountErrors.Decided => Conflict(body),

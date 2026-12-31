@@ -94,4 +94,32 @@ public class BusinessDayResolver_Tests
         var result = BusinessDayResolver.GetBusinessDate(utc, DefaultConfig());
         Assert.Equal(new DateOnly(2026, 11, 17), result);
     }
+
+    // GAP-W7-005: the 04:00-05:30 IST window (22:30-00:00 UTC). Here the UTC calendar
+    // date is still yesterday while the shop's business day is already today. Tests
+    // must take "today" from TestBusinessDay, never from the UTC date.
+    [Theory]
+    [InlineData(2026, 12, 30, 22, 29, 59, 2026, 12, 30, true)]   // 03:59:59 IST: before cutoff, both 30 Dec
+    [InlineData(2026, 12, 30, 22, 30, 0, 2026, 12, 31, false)]   // 04:00:00 IST: business day 31, UTC date 30
+    [InlineData(2026, 12, 30, 23, 0, 0, 2026, 12, 31, false)]    // 04:30:00 IST (the P5b failed run)
+    [InlineData(2026, 12, 30, 23, 59, 59, 2026, 12, 31, false)]  // 05:29:59 IST: last second of the window
+    [InlineData(2026, 12, 31, 0, 0, 0, 2026, 12, 31, true)]      // 05:30:00 IST: UTC date catches up
+    public void EarlyMorningWindow_BusinessDay_vs_UtcDate(
+        int y, int mo, int d, int h, int mi, int s, int by, int bmo, int bd, bool utcDateMatches)
+    {
+        var utc = new DateTime(y, mo, d, h, mi, s, DateTimeKind.Utc);
+        var expected = new DateOnly(by, bmo, bd);
+
+        Assert.Equal(expected, BusinessDayResolver.GetBusinessDate(utc, DefaultConfig()));
+        Assert.Equal(expected, TestBusinessDay.Of(utc));   // the test helper resolves exactly like the product
+        Assert.Equal(utcDateMatches, DateOnly.FromDateTime(utc) == expected);
+    }
+
+    [Fact]
+    public void TestBusinessDay_DefaultConfig_IsTheProductDefault()
+    {
+        var c = TestBusinessDay.DefaultConfig();
+        Assert.Equal("Asia/Kolkata", c.TimezoneId);
+        Assert.Equal(new TimeSpan(4, 0, 0), c.BusinessDayCutoffLocal);
+    }
 }

@@ -88,7 +88,7 @@ public class CloseShift_Tests
             CashierUserId  = cashierId,
             OpenedByUserId = cashierId,
             OpenedAt       = DateTime.UtcNow,
-            BusinessDate   = DateOnly.FromDateTime(DateTime.UtcNow),
+            BusinessDate   = TestBusinessDay.Today(),
             OpeningFloat   = openingFloat,
             Status         = ShiftStatus.Open,
             CreatedAt      = DateTime.UtcNow,

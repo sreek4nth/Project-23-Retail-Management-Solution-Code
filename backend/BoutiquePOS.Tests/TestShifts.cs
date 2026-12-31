@@ -46,7 +46,7 @@ public static class TestShifts
             CashierUserId  = userId,
             OpenedByUserId = userId,
             OpenedAt       = DateTime.UtcNow,
-            BusinessDate   = DateOnly.FromDateTime(DateTime.UtcNow),
+            BusinessDate   = TestBusinessDay.Today(),
             OpeningFloat   = openingFloat,
             Status         = ShiftStatus.Open,
             CreatedAt      = DateTime.UtcNow,
