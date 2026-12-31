@@ -30,7 +30,7 @@ export default function PurchaseOrderReconciliationPage() {
   if (error || !data) return <div style={{ padding: '32px', color: 'var(--rs-danger)' }}>{error ?? 'Not found.'}</div>;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1280px' }}>
+    <div className="ui-page rms-legacy">
       <button
         onClick={() => navigate(`/purchase-orders/${purchaseOrderId}`)}
         style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}
@@ -39,7 +39,7 @@ export default function PurchaseOrderReconciliationPage() {
       </button>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: 0 }}>
+        <h2 className="ui-title">
           Reconciliation — {data.poNumber}
         </h2>
         <PurchaseOrderStatusBadge status={data.status} />
@@ -50,44 +50,44 @@ export default function PurchaseOrderReconciliationPage() {
       </p>
 
       <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflowX: 'auto', marginBottom: '20px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
-            <tr style={{ background: 'var(--rs-neutral-100)' }}>
+            <tr>
               {['SKU', 'Ordered', 'Received', 'Free', 'Pending', 'Billed', 'Not billed', 'Returned', 'Net in stock', 'Expected Cost', 'Avg Actual Cost', 'Variance'].map(h => (
-                <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: 'var(--rs-neutral-600)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                <th key={h}>
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {data.lines.map((line, i) => (
-              <tr key={line.purchaseOrderLineItemId} style={{ borderBottom: i < data.lines.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{line.sku}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{line.orderedQuantity}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{line.receivedQuantity}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }} data-testid={`free-${line.sku}`}>{line.freeReceivedQuantity ?? 0}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px' }}>
+            {data.lines.map((line) => (
+              <tr key={line.purchaseOrderLineItemId}>
+                <td style={{ fontFamily: 'monospace' }}>{line.sku}</td>
+                <td>{line.orderedQuantity}</td>
+                <td>{line.receivedQuantity}</td>
+                <td data-testid={`free-${line.sku}`}>{line.freeReceivedQuantity ?? 0}</td>
+                <td>
                   <span style={{ color: line.pendingQuantity > 0 ? 'var(--rs-warning)' : 'var(--rs-success)', fontWeight: 500 }}>
                     {line.pendingQuantity}
                   </span>
                 </td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }} data-testid={`billed-${line.sku}`}>
+                <td data-testid={`billed-${line.sku}`}>
                   {line.billedQuantity ?? 0}
                   {(line.billingOnHoldQuantity ?? 0) > 0 && (
                     <div style={{ fontSize: '11px', color: 'var(--rs-warning)' }}>{line.billingOnHoldQuantity} on hold</div>
                   )}
                 </td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: (line.notBilledQuantity ?? 0) > 0 ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }} data-testid={`not-billed-${line.sku}`}>
+                <td style={{ color: (line.notBilledQuantity ?? 0) > 0 ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }} data-testid={`not-billed-${line.sku}`}>
                   {line.notBilledQuantity ?? 0}
                 </td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }} data-testid={`returned-${line.sku}`}>{line.returnedQuantity ?? 0}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontWeight: 500 }} data-testid={`net-${line.sku}`}>{line.netReceivedQuantity ?? line.receivedQuantity}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{currency(line.expectedCostPrice)}</td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>
+                <td data-testid={`returned-${line.sku}`}>{line.returnedQuantity ?? 0}</td>
+                <td style={{ fontWeight: 500 }} data-testid={`net-${line.sku}`}>{line.netReceivedQuantity ?? line.receivedQuantity}</td>
+                <td>{currency(line.expectedCostPrice)}</td>
+                <td>
                   {line.averageActualCostPrice != null ? currency(line.averageActualCostPrice) : '—'}
                 </td>
-                <td style={{ padding: '12px 16px', fontSize: '13px', fontWeight: 500 }}>
+                <td style={{ fontWeight: 500 }}>
                   <span style={{ color: line.costVarianceAmount > 0 ? 'var(--rs-danger)' : line.costVarianceAmount < 0 ? 'var(--rs-success)' : 'var(--rs-neutral-600)' }}>
                     {line.costVarianceAmount === 0 ? '—' : `${line.costVarianceAmount > 0 ? '+' : ''}${currency(line.costVarianceAmount)}`}
                   </span>

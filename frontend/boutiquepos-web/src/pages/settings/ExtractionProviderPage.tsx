@@ -40,10 +40,10 @@ export default function ExtractionProviderPage() {
   const n = (v: string) => (v.trim() === '' ? 0 : Number(v));
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
+    <div className="ui-page rms-legacy">
       <p><Link to="/settings">← Settings</Link></p>
-      <h2 style={{ fontSize: '22px', fontWeight: 600, margin: '0 0 4px 0' }}>Optional outside reading provider</h2>
-      <p data-testid="provider-state" style={{ fontSize: '14px', margin: '0 0 8px 0' }}>
+      <h2 className="ui-title">Optional outside reading provider</h2>
+      <p data-testid="provider-state" className="ui-sub">
         Status: <strong style={{ color: s.isEnabled ? 'var(--rs-success)' : 'var(--rs-neutral-700)' }}>{s.isEnabled ? 'ON' : 'OFF'}</strong>
         {' · '}Connection test: {s.connectionTestPassed ? 'passed' : 'not passed'}
       </p>
@@ -105,19 +105,19 @@ export default function ExtractionProviderPage() {
           {s.monthlyCallLimit > 0 ? ` (limits: ${s.monthlyCallLimit} calls, ${money(s.monthlyCostLimit)})` : ''}
         </p>
         {overview.recentUsage.length === 0 ? <p style={{ fontSize: '13px' }}>No calls yet.</p> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }} data-testid="provider-usage">
-            <thead><tr>{['When', 'Kind', 'Result', 'Adapter / model', 'Time', 'Units in / out', 'Est. cost', 'Note'].map(h => <th key={h} style={{ textAlign: 'left', padding: '4px' }}>{h}</th>)}</tr></thead>
+          <table className="ui-table" data-testid="provider-usage">
+            <thead><tr>{['When', 'Kind', 'Result', 'Adapter / model', 'Time', 'Units in / out', 'Est. cost', 'Note'].map(h => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
               {overview.recentUsage.map((u, i) => (
                 <tr key={i}>
-                  <td style={{ padding: '4px' }}>{new Date(u.occurredAt).toLocaleString('en-IN')}</td>
-                  <td style={{ padding: '4px' }}>{u.kind}</td>
-                  <td style={{ padding: '4px' }}>{u.outcome}</td>
-                  <td style={{ padding: '4px' }}>{u.adapterCode}{u.model ? ` / ${u.model}` : ''}{u.isTestDouble ? ' (test double)' : ''}</td>
-                  <td style={{ padding: '4px' }}>{u.durationMs} ms</td>
-                  <td style={{ padding: '4px' }}>{u.inputUnits} / {u.outputUnits}</td>
-                  <td style={{ padding: '4px' }}>{money(u.estimatedCost)}</td>
-                  <td style={{ padding: '4px' }}>{u.error ?? ''}</td>
+                  <td>{new Date(u.occurredAt).toLocaleString('en-IN')}</td>
+                  <td>{u.kind}</td>
+                  <td>{u.outcome}</td>
+                  <td>{u.adapterCode}{u.model ? ` / ${u.model}` : ''}{u.isTestDouble ? ' (test double)' : ''}</td>
+                  <td>{u.durationMs} ms</td>
+                  <td>{u.inputUnits} / {u.outputUnits}</td>
+                  <td>{money(u.estimatedCost)}</td>
+                  <td>{u.error ?? ''}</td>
                 </tr>
               ))}
             </tbody>

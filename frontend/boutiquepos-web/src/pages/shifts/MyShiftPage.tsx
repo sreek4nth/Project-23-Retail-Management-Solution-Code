@@ -263,7 +263,7 @@ export default function MyShiftPage() {
               )}
               <tr>
                 <td style={{ paddingRight: '24px', fontWeight: 600 }}>Difference</td>
-                <td style={{ fontWeight: 600 }}>
+                <td style={{ fontWeight: 600, color: closed.variance === 0 ? 'var(--rs-neutral-900)' : 'var(--rs-danger)' }}>
                   {closed.variance > 0 ? '+' : ''}{inr(closed.variance)}{closed.variance < 0 ? ' short' : closed.variance > 0 ? ' over' : ''}
                 </td>
               </tr>

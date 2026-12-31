@@ -57,9 +57,9 @@ export default function OperationsPage() {
   useEffect(() => { void load(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px' }}>
-      <h1 style={{ margin: '0 0 4px' }}>Operation status</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--rs-neutral-600)', fontSize: '13px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Operation status</h1>
+      <p className="ui-sub">
         Check whether a bill, return or payment was saved before entering it again.
       </p>
 
@@ -122,7 +122,7 @@ export default function OperationsPage() {
                       {o.userName ?? '—'}
                       {(o.shopName || o.counterName) && <><br /><small>{[o.shopName, o.counterName].filter(Boolean).join(' · ')}</small></>}
                     </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '11px', wordBreak: 'break-all', maxWidth: '220px' }}>
+                    <td style={{ fontFamily: 'monospace', wordBreak: 'break-all', maxWidth: '220px' }}>
                       Key: {o.operationKey}
                       {o.correlationId && <><br />ID: {o.correlationId}</>}
                     </td>

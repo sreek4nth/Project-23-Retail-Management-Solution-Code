@@ -81,11 +81,11 @@ export default function CustomerAnalyticsPage() {
       : filterRows(data?.repeatCustomers ?? []);
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1100px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">
         Customer Analytics
       </h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+      <p className="ui-sub">
         Spend rankings and repeat purchase visibility. Only invoices linked to a registered
         customer are counted.
       </p>
@@ -93,8 +93,7 @@ export default function CustomerAnalyticsPage() {
       <DateRangeFilter onApply={load} loading={loading} />
 
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)',
-                      padding: '12px 16px', color: 'var(--rs-danger)', marginBottom: '20px' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}
@@ -143,9 +142,7 @@ export default function CustomerAnalyticsPage() {
           </div>
 
           {tab === 'repeat' && data.repeatCustomerCount === 0 && !search && (
-            <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)',
-                          padding: '14px 18px', color: 'var(--rs-success)', fontSize: '13px',
-                          marginBottom: '16px' }}>
+            <div className="ui-note is-success">
               No customers made more than one purchase in this period. Expand the date range to see repeat buyers.
             </div>
           )}

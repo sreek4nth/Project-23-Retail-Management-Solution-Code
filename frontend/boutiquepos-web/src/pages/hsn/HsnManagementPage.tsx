@@ -131,8 +131,8 @@ export default function HsnManagementPage() {
 
   if (user?.role === 'Cashier') {
     return (
-      <div style={{ padding: '32px' }}>
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '20px' }}>
+      <div className="ui-page rms-legacy">
+        <div className="ui-note is-danger">
           <p style={{ color: 'var(--rs-danger)', margin: 0 }}>
             Access Denied — HSN Management is restricted to Admin and Manager roles.
           </p>
@@ -144,12 +144,12 @@ export default function HsnManagementPage() {
   return (
     <div style={{ padding: '32px', maxWidth: '900px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+      <div className="ui-head">
         <div>
-          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+          <h2 className="ui-title">
             HSN Management
           </h2>
-          <p style={{ color: 'var(--rs-neutral-600)', fontSize: '14px', margin: 0 }}>
+          <p className="ui-sub">
             Manage HSN codes and tax classifications. These codes appear on GST invoices.
           </p>
         </div>
@@ -162,12 +162,12 @@ export default function HsnManagementPage() {
 
       {/* Success / Error banners */}
       {saveSuccess && (
-        <div style={{ background: 'var(--rs-success-bg)', border: '1px solid var(--rs-success)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--rs-success)' }}>
-          ✅ {saveSuccess}
+        <div className="ui-note is-success">
+          {saveSuccess}
         </div>
       )}
       {error && (
-        <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--rs-danger)' }}>
+        <div className="ui-note is-danger">
           {error}
         </div>
       )}
@@ -257,24 +257,24 @@ export default function HsnManagementPage() {
             {search ? 'No HSN codes match your search.' : 'No HSN codes created yet. Add your first HSN code above.'}
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+          <table className="ui-table">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)' }}>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '13px' }}>HSN Code</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Description</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '13px' }}>GST Rate</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Status</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 600, color: 'var(--rs-neutral-600)', fontSize: '13px' }}>Actions</th>
+              <tr>
+                <th>HSN Code</th>
+                <th>Description</th>
+                <th>GST Rate</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((code, i) => (
-                <tr key={code.id} style={{ borderBottom: i < filtered.length - 1 ? '1px solid var(--rs-neutral-300)' : 'none' }}>
-                  <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontWeight: 600, color: 'var(--rs-primary)' }}>
+              {filtered.map((code) => (
+                <tr key={code.id}>
+                  <td style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--rs-primary)' }}>
                     {code.hsnCode}
                   </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--rs-neutral-900)' }}>{code.description}</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                  <td>{code.description}</td>
+                  <td>
                     <span style={{
                       display: 'inline-block',
                       padding: '2px 10px',
@@ -287,7 +287,7 @@ export default function HsnManagementPage() {
                       {code.gstRatePercent}%
                     </span>
                   </td>
-                  <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                  <td>
                     <span style={{
                       display: 'inline-block',
                       padding: '2px 10px',
@@ -300,7 +300,7 @@ export default function HsnManagementPage() {
                       {code.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                  <td>
                     <button
                       style={{ ...btn('var(--rs-neutral-600)', true), fontSize: '12px', padding: '5px 12px' }}
                       onClick={() => handleEdit(code)}

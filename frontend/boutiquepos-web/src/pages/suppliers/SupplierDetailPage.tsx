@@ -342,14 +342,14 @@ export default function SupplierDetailPage() {
               </thead>
               <tbody>
                 {bills.flatMap(b => b.lines.map((l, i) => (
-                  <tr key={l.supplierBillLineItemId}>
+                  <tr key={l.supplierBillLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: b.state === 'Disputed' ? 'var(--rs-warning-bg)' : undefined }}>
                     <td style={{ fontWeight: 600, fontFamily: 'monospace' }}>
                       {i === 0 ? b.billNumber : ''}
                       {/* W3 slice 3: costing worksheet of the bill */}
                       {i === 0 && <div style={{ fontFamily: 'inherit', fontWeight: 400, fontSize: '12px' }}><Link to={`/supplier-bills/${b.supplierBillId}/costing`}>Costing</Link></div>}
                     </td>
                     <td>{i === 0 ? new Date(b.billDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</td>
-                    <td style={{ fontWeight: 600 }}>{i === 0 ? b.state : ''}</td>
+                    <td style={{ fontWeight: 600, color: b.state === 'Posted' ? 'var(--rs-success)' : b.state === 'Disputed' ? 'var(--rs-warning)' : 'var(--rs-neutral-900)' }}>{i === 0 ? b.state : ''}</td>
                     <td>{l.lineNumber}</td>
                     <td style={{ fontFamily: 'monospace' }}>{l.sku}</td>
                     <td>{l.billedQuantity} @ ₹{l.billedUnitCost.toFixed(2)}</td>

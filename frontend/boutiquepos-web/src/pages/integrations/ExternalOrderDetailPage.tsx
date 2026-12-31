@@ -22,7 +22,7 @@ export default function ExternalOrderDetailPage() {
   if (!order) return <div style={{ padding: '24px', color: 'var(--rs-neutral-600)' }}>Loading...</div>;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '720px' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '720px' }}>
       {/* NEW — back link */}
       <Link
         to="/integrations/orders"
@@ -31,10 +31,10 @@ export default function ExternalOrderDetailPage() {
         ← Back to imported orders
       </Link>
 
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>
+      <h1 className="ui-title">
         Order {order.externalOrderNumber}
       </h1>
-      <p style={{ color: 'var(--rs-neutral-600)', marginBottom: '16px' }}>
+      <p className="ui-sub">
         {order.providerDisplayName} · {new Date(order.orderedAt).toLocaleString()}
       </p>
 
@@ -47,30 +47,30 @@ export default function ExternalOrderDetailPage() {
       </div>
 
       <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '8px', color: 'var(--rs-neutral-900)' }}>Line Items</h3>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table className="ui-table">
         <thead>
           <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)' }}>
-            <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>External SKU/Variant</th>
-            <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Mapped?</th>
-            <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Qty</th>
-            <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Unit Price</th>
-            <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Line Total</th>
+            <th>External SKU/Variant</th>
+            <th>Mapped?</th>
+            <th>Qty</th>
+            <th>Unit Price</th>
+            <th>Line Total</th>
           </tr>
         </thead>
         <tbody>
           {order.items.map((item, idx) => (
-            <tr key={idx} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-              <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{item.externalVariantId}</td>
-              <td style={{ padding: '10px 12px' }}>
+            <tr key={idx}>
+              <td style={{ fontFamily: 'monospace' }}>{item.externalVariantId}</td>
+              <td>
                 {item.isMapped ? (
                   <span style={{ fontSize: '12px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: 'var(--rs-success-bg)', color: 'var(--rs-success)' }}>Mapped</span>
                 ) : (
                   <span style={{ fontSize: '12px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: 'var(--rs-danger-bg)', color: 'var(--rs-danger)' }}>Unmapped</span>
                 )}
               </td>
-              <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{item.quantity}</td>
-              <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{item.unitPrice.toFixed(2)}</td>
-              <td style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{item.lineTotal.toFixed(2)}</td>
+              <td>{item.quantity}</td>
+              <td>{item.unitPrice.toFixed(2)}</td>
+              <td style={{ fontWeight: 500 }}>{item.lineTotal.toFixed(2)}</td>
             </tr>
           ))}
         </tbody>

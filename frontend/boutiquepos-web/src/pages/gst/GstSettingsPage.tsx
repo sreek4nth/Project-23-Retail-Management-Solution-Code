@@ -153,7 +153,7 @@ export default function GstSettingsPage() {
   // Role guard — only Admin and Manager
   if (user?.role === 'Cashier') {
     return (
-      <div style={{ padding: '32px' }}>
+      <div className="ui-page rms-legacy">
         <div style={{ ...card, borderLeft: '4px solid var(--rs-danger)', background: 'var(--rs-danger-bg)' }}>
           <p style={{ color: 'var(--rs-danger)', margin: 0, fontWeight: 500 }}>
             Access Denied — GST Settings are restricted to Admin and Manager roles.
@@ -173,10 +173,10 @@ export default function GstSettingsPage() {
     <div style={{ padding: '32px', maxWidth: '640px' }}>
       {/* Header */}
       <div style={{ marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+        <h2 className="ui-title">
           GST Configuration
         </h2>
-        <p style={{ color: 'var(--rs-neutral-600)', fontSize: '14px', margin: 0 }}>
+        <p className="ui-sub">
           Configure your tenant's GST registration details and tax mode. These settings appear on
           all GST invoices and receipts.
         </p>
@@ -186,7 +186,7 @@ export default function GstSettingsPage() {
       {!config && (
         <div style={{ ...card, background: 'var(--rs-warning-bg)', borderLeft: '4px solid var(--rs-warning)' }}>
           <p style={{ color: 'var(--rs-warning)', margin: 0, fontSize: '13px' }}>
-            ⚠️ GST is not yet configured for this store. Fill in the details below to enable
+            GST is not yet configured for this store. Fill in the details below to enable
             GST invoice generation.
           </p>
         </div>
@@ -195,7 +195,7 @@ export default function GstSettingsPage() {
       {saved && (
         <div style={{ ...card, background: 'var(--rs-success-bg)', borderLeft: '4px solid var(--rs-success)' }}>
           <p style={{ color: 'var(--rs-success)', margin: 0, fontSize: '13px' }}>
-            ✅ GST configuration saved successfully.
+            GST configuration saved successfully.
           </p>
         </div>
       )}

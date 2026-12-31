@@ -193,7 +193,7 @@ export default function PostSupplierBillPage() {
   if (loadError) return <div style={{ padding: '32px', color: 'var(--rs-danger)' }}>{loadError}</div>;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
+    <div className="ui-page rms-legacy">
       <button
         onClick={() => navigate(`/goods-receipts/${goodsReceiptId}`)}
         style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}
@@ -201,10 +201,10 @@ export default function PostSupplierBillPage() {
         ← Back to goods receipt
       </button>
 
-      <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>
+      <h2 className="ui-title">
         Post Supplier Bill
       </h2>
-      <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+      <p className="ui-sub">
         {supplierName} · Against {poNumber}
       </p>
 
@@ -228,11 +228,11 @@ export default function PostSupplierBillPage() {
           </div>
 
           <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', overflowX: 'auto', marginBottom: '20px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="ui-table">
               <thead>
-                <tr style={{ background: 'var(--rs-neutral-100)' }}>
+                <tr>
                   {['SKU', 'Received', 'Billed Qty', 'Free', 'GRN Cost', 'Billed Cost', 'Discount ₹', 'Tax %', 'Line Total'].map((h) => (
-                    <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', textTransform: 'uppercase', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -245,27 +245,27 @@ export default function PostSupplierBillPage() {
                     Number(l.freeQuantity) !== l.receivedFreeQuantity;
                   return (
                     <tr key={l.goodsReceiptLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)', background: mismatched ? 'var(--rs-warning-bg)' : undefined }}>
-                      <td style={{ padding: '8px 12px', fontSize: '13px', fontFamily: 'monospace', color: 'var(--rs-neutral-900)' }}>{l.sku}</td>
-                      <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
+                      <td style={{ fontFamily: 'monospace' }}>{l.sku}</td>
+                      <td>
                         {l.receivedQuantity}{l.receivedFreeQuantity > 0 ? ` + ${l.receivedFreeQuantity} free` : ''}
                       </td>
-                      <td style={{ padding: '8px 12px', width: '100px' }}>
+                      <td style={{ width: '100px' }}>
                         <input type="number" step="0.01" min="0" value={l.billedQuantity} onChange={(e) => updateLine(i, { billedQuantity: e.target.value })} style={inputStyle} data-testid={`billed-qty-${i}`} />
                       </td>
-                      <td style={{ padding: '8px 12px', width: '80px' }}>
+                      <td style={{ width: '80px' }}>
                         <input type="number" step="1" min="0" value={l.freeQuantity} onChange={(e) => updateLine(i, { freeQuantity: e.target.value })} style={inputStyle} data-testid={`free-qty-${i}`} aria-label={`Free ${l.sku}`} />
                       </td>
-                      <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{currency(l.actualCostPrice)}</td>
-                      <td style={{ padding: '8px 12px', width: '110px' }}>
+                      <td>{currency(l.actualCostPrice)}</td>
+                      <td style={{ width: '110px' }}>
                         <input type="number" step="0.01" min="0" value={l.billedUnitCost} onChange={(e) => updateLine(i, { billedUnitCost: e.target.value })} style={inputStyle} data-testid={`billed-cost-${i}`} />
                       </td>
-                      <td style={{ padding: '8px 12px', width: '100px' }}>
+                      <td style={{ width: '100px' }}>
                         <input type="number" step="0.01" min="0" value={l.lineDiscount} onChange={(e) => updateLine(i, { lineDiscount: e.target.value })} style={inputStyle} data-testid={`line-discount-${i}`} aria-label={`Discount ${l.sku}`} />
                       </td>
-                      <td style={{ padding: '8px 12px', width: '80px' }}>
+                      <td style={{ width: '80px' }}>
                         <input type="number" step="0.01" min="0" value={l.lineTaxRatePercent} onChange={(e) => updateLine(i, { lineTaxRatePercent: e.target.value })} style={inputStyle} data-testid={`tax-rate-${i}`} />
                       </td>
-                      <td style={{ padding: '8px 12px', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{currency(lineTotal)}</td>
+                      <td style={{ fontWeight: 500 }}>{currency(lineTotal)}</td>
                     </tr>
                   );
                 })}
@@ -290,7 +290,7 @@ export default function PostSupplierBillPage() {
           </p>
 
           {submitError && (
-            <div style={{ background: 'var(--rs-danger-bg)', border: '1px solid var(--rs-danger)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', color: 'var(--rs-danger)', fontSize: '13px', marginBottom: '16px' }}>
+            <div className="ui-note is-danger">
               {submitError}
             </div>
           )}
@@ -339,20 +339,20 @@ export default function PostSupplierBillPage() {
 
           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '16px' }}>
             <thead>
-              <tr style={{ background: 'var(--rs-neutral-100)' }}>
+              <tr>
                 {['Line', 'Match State', 'Variance Qty', 'Variance Cost', ''].map((h) => (
-                  <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)', textTransform: 'uppercase', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {result.lines.map((lr) => (
-                <tr key={lr.supplierBillLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                  <td style={{ padding: '8px 12px', fontSize: '13px' }}>{lr.lineNumber}</td>
-                  <td style={{ padding: '8px 12px', fontSize: '13px' }}>{lr.matchState}</td>
-                  <td style={{ padding: '8px 12px', fontSize: '13px' }}>{lr.varianceQuantity ?? '—'}</td>
-                  <td style={{ padding: '8px 12px', fontSize: '13px' }}>{lr.varianceUnitCost != null ? currency(lr.varianceUnitCost) : '—'}</td>
-                  <td style={{ padding: '8px 12px' }}>
+                <tr key={lr.supplierBillLineItemId}>
+                  <td>{lr.lineNumber}</td>
+                  <td>{lr.matchState}</td>
+                  <td>{lr.varianceQuantity ?? '—'}</td>
+                  <td>{lr.varianceUnitCost != null ? currency(lr.varianceUnitCost) : '—'}</td>
+                  <td>
                     {lr.matchState === 'DiscrepancyPendingApproval' && (
                       <button
                         onClick={() => setResolvingLine(lr)}

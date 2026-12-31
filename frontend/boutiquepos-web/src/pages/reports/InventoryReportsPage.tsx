@@ -56,11 +56,11 @@ export default function InventoryReportsPage() {
   });
 
   return (
-    <div style={{ padding: '32px', maxWidth: '900px' }}>
-      <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--rs-neutral-900)', margin: '0 0 6px 0' }}>
+    <div className="ui-page rms-legacy">
+      <h2 className="ui-title">
         Inventory Reports
       </h2>
-      <p style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', margin: '0 0 32px 0' }}>
+      <p className="ui-sub">
         Select a report to view. All reports show data for your store only.
       </p>
 

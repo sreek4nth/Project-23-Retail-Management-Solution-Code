@@ -43,7 +43,7 @@ export default function GoodsReceiptDetailPage() {
   if (error || !gr) return <div style={{ padding: '32px', color: 'var(--rs-danger)' }}>{error ?? 'Not found.'}</div>;
 
   return (
-    <div style={{ padding: '32px', maxWidth: '800px' }}>
+    <div className="ui-page rms-legacy" style={{ maxWidth: '800px' }}>
       <button
         onClick={() => navigate(`/purchase-orders/${gr.purchaseOrderId}`)}
         style={{ fontSize: '13px', color: 'var(--rs-neutral-600)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: '16px' }}
@@ -51,10 +51,10 @@ export default function GoodsReceiptDetailPage() {
         ← Back to {gr.poNumber}
       </button>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="ui-head">
         <div>
-          <h2 style={{ fontSize: '22px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 4px 0' }}>{gr.receiptNumber}</h2>
-          <p style={{ fontSize: '14px', color: 'var(--rs-neutral-600)', margin: '0 0 24px 0' }}>
+          <h2 className="ui-title">{gr.receiptNumber}</h2>
+          <p className="ui-sub">
             Against {gr.poNumber} · Received {fmtDate(gr.receivedDate)}
             {gr.receivingLabel && <> · Received at {gr.receivingLabel}</>}
           </p>
@@ -64,9 +64,9 @@ export default function GoodsReceiptDetailPage() {
         <button
           onClick={() => navigate(`/goods-receipts/${gr.goodsReceiptId}/post-supplier-bill`)}
           data-testid="open-post-supplier-bill"
-          style={{ padding: '8px 16px', border: 'none', borderRadius: 'var(--rs-radius)', background: 'var(--rs-primary)', fontSize: '14px', cursor: 'pointer', color: 'var(--rs-white)', fontWeight: 600 }}
+          className="ui-button is-primary"
         >
-          🧾 Post Supplier Bill
+          Post Supplier Bill
         </button>
         )}
       </div>
@@ -80,21 +80,21 @@ export default function GoodsReceiptDetailPage() {
 
       <div style={card}>
         <p style={cardTitle}>Line Items</p>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr>
               {['SKU', 'Received Qty', 'Actual Cost', 'Quality Remarks'].map(h => (
-                <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: 'var(--rs-neutral-600)', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--rs-neutral-300)' }}>{h}</th>
+                <th key={h}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {gr.lineItems.map(li => (
-              <tr key={li.purchaseOrderLineItemId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{li.sku}</td>
-                <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{li.receivedQuantity}</td>
-                <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{currency(li.actualCostPrice)}</td>
-                <td style={{ padding: '8px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{li.qualityRemarks ?? '—'}</td>
+              <tr key={li.purchaseOrderLineItemId}>
+                <td style={{ fontFamily: 'monospace' }}>{li.sku}</td>
+                <td>{li.receivedQuantity}</td>
+                <td>{currency(li.actualCostPrice)}</td>
+                <td>{li.qualityRemarks ?? '—'}</td>
               </tr>
             ))}
           </tbody>

@@ -57,8 +57,8 @@ export default function SupportAccessPage() {
   const others = data?.accounts.filter((a) => !a.isSupportAccount && a.role !== 'BoutiqueOwner' && a.role !== 'SuperAdmin') ?? [];
 
   return (
-    <div style={{ maxWidth: '900px' }}>
-      <h2>Support access</h2>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Support access</h1>
       <p className="rms-muted">
         A support account can log in only while you give it support access, for 1 to 72 hours with a reason.
         You can stop it at any time; it then stops working at once. Everything is written to the Audit Log.

@@ -28,9 +28,9 @@ export default function ExternalOrdersPage() {
   }, []);
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '4px', color: 'var(--rs-neutral-900)' }}>Imported Orders</h1>
-      <p style={{ color: 'var(--rs-neutral-600)', marginBottom: '16px' }}>
+    <div className="ui-page rms-legacy">
+      <h1 className="ui-title">Imported Orders</h1>
+      <p className="ui-sub">
         Orders imported from connected channels, for visibility only — these do not appear in POS Billing or Sales Reports.
       </p>
 
@@ -39,34 +39,34 @@ export default function ExternalOrdersPage() {
       {!loading && orders.length === 0 && <p style={{ color: 'var(--rs-neutral-600)' }}>No orders imported yet.</p>}
 
       {orders.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)' }}>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Order #</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Channel</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Date</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Customer</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Total</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Status</th>
-              <th style={{ padding: '10px 12px' }}></th>
+              <th>Order #</th>
+              <th>Channel</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {orders.map((o) => {
               const style = STATUS_STYLE[o.importStatus] ?? { bg: 'var(--rs-neutral-100)', color: 'var(--rs-neutral-600)' };
               return (
-                <tr key={o.externalOrderId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{o.externalOrderNumber}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{o.providerDisplayName}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{new Date(o.orderedAt).toLocaleDateString()}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{o.customerName || '—'}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)' }}>{o.currency} {o.totalAmount.toFixed(2)}</td>
-                  <td style={{ padding: '10px 12px' }}>
+                <tr key={o.externalOrderId}>
+                  <td style={{ fontFamily: 'monospace' }}>{o.externalOrderNumber}</td>
+                  <td>{o.providerDisplayName}</td>
+                  <td>{new Date(o.orderedAt).toLocaleDateString()}</td>
+                  <td>{o.customerName || '—'}</td>
+                  <td style={{ fontWeight: 500 }}>{o.currency} {o.totalAmount.toFixed(2)}</td>
+                  <td>
                     <span style={{ fontSize: '12px', fontWeight: 500, padding: '2px 10px', borderRadius: '12px', background: style.bg, color: style.color }}>
                       {o.importStatus}
                     </span>
                   </td>
-                  <td style={{ padding: '10px 12px' }}>
+                  <td>
                     <Link to={`/integrations/orders/${o.externalOrderId}`} style={{ color: 'var(--rs-primary)', fontSize: '13px' }}>
                       View
                     </Link>

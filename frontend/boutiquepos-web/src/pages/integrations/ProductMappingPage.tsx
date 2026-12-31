@@ -139,12 +139,12 @@ export default function ProductMappingPage() {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="ui-page rms-legacy">
       <Link to="/integrations" style={{ fontSize: '13px', color: 'var(--rs-primary)', display: 'inline-block', marginBottom: '12px' }}>
         ← Back to Providers
       </Link>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h1 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>Product Mapping</h1>
+      <div className="ui-head">
+        <h1 className="ui-title">Product Mapping</h1>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={() => { setShowForm((prev) => !prev); if (showForm) resetForm(); }}
@@ -270,24 +270,24 @@ export default function ProductMappingPage() {
       )}
 
       {mappings.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="ui-table">
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)', background: 'var(--rs-neutral-100)' }}>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Product</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Local SKU</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>External SKU</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Status</th>
-              <th style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--rs-neutral-600)' }}>Last Synced</th>
+              <th>Product</th>
+              <th>Local SKU</th>
+              <th>External SKU</th>
+              <th>Status</th>
+              <th>Last Synced</th>
             </tr>
           </thead>
           <tbody>
             {mappings.map((m) => (
-              <tr key={m.externalProductMappingId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)' }}>{m.productName}</td>
-                <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{m.sku}</td>
-                <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-900)', fontFamily: 'monospace' }}>{m.externalSku}</td>
-                <td style={{ padding: '10px 12px' }}>{statusBadge(m.syncStatus)}</td>
-                <td style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--rs-neutral-600)' }}>{m.lastSyncedAt ? new Date(m.lastSyncedAt).toLocaleString() : '—'}</td>
+              <tr key={m.externalProductMappingId}>
+                <td>{m.productName}</td>
+                <td style={{ fontFamily: 'monospace' }}>{m.sku}</td>
+                <td style={{ fontFamily: 'monospace' }}>{m.externalSku}</td>
+                <td>{statusBadge(m.syncStatus)}</td>
+                <td>{m.lastSyncedAt ? new Date(m.lastSyncedAt).toLocaleString() : '—'}</td>
               </tr>
             ))}
           </tbody>

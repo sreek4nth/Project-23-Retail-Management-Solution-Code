@@ -42,7 +42,7 @@ export default function SyncLogsPage() {
   const nowrapCell: React.CSSProperties = { padding: '8px', whiteSpace: 'nowrap' };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="ui-page rms-legacy">
       {/* NEW — back link, matching the pattern used on Inventory pages */}
       <Link
         to="/dashboard"
@@ -51,7 +51,7 @@ export default function SyncLogsPage() {
         ← Back to dashboard
       </Link>
 
-      <h1 style={{ fontSize: '22px', fontWeight: 600, marginBottom: '16px', color: 'var(--rs-neutral-900)' }}>
+      <h1 className="ui-title">
         Integration Monitoring
       </h1>
 
@@ -67,22 +67,22 @@ export default function SyncLogsPage() {
           )}
           {errors.length > 0 && (
             <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
-              <table style={{ width: '100%', minWidth: '620px', borderCollapse: 'collapse' }}>
+              <table className="ui-table" style={{ minWidth: '620px' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                    <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Provider</th>
-                    <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Code</th>
-                    <th style={{ padding: '8px' }}>Message</th>
-                    <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Retries</th>
-                    <th style={{ padding: '8px' }}></th>
+                    <th>Provider</th>
+                    <th>Code</th>
+                    <th>Message</th>
+                    <th>Retries</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {errors.map((e) => (
-                    <tr key={e.integrationErrorLogId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                    <tr key={e.integrationErrorLogId}>
                       <td style={nowrapCell}>{e.providerDisplayName}</td>
                       <td style={nowrapCell}>{e.errorCode}</td>
-                      <td style={{ padding: '8px', minWidth: '220px' }}>{e.errorMessage}</td>
+                      <td style={{ minWidth: '220px' }}>{e.errorMessage}</td>
                       <td style={nowrapCell}>{e.retryCount}</td>
                       <td style={nowrapCell}>
                         {e.isRetryable && (
@@ -114,28 +114,28 @@ export default function SyncLogsPage() {
             Sync History
           </h3>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: '760px', borderCollapse: 'collapse' }}>
+            <table className="ui-table" style={{ minWidth: '760px' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--rs-neutral-300)' }}>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Provider</th>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Type</th>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Status</th>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Started</th>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Processed</th>
-                  <th style={{ padding: '8px', whiteSpace: 'nowrap' }}>Failed</th>
-                  <th style={{ padding: '8px' }}>Summary</th>
+                  <th>Provider</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Started</th>
+                  <th>Processed</th>
+                  <th>Failed</th>
+                  <th>Summary</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.map((l) => (
-                  <tr key={l.integrationSyncLogId} style={{ borderBottom: '1px solid var(--rs-neutral-300)' }}>
+                  <tr key={l.integrationSyncLogId}>
                     <td style={nowrapCell}>{l.providerDisplayName}</td>
                     <td style={nowrapCell}>{l.syncType}</td>
                     <td style={{ ...nowrapCell, color: statusColor(l.status) }}>{l.status}</td>
                     <td style={nowrapCell}>{new Date(l.startedAt).toLocaleString()}</td>
                     <td style={nowrapCell}>{l.itemsProcessed}</td>
                     <td style={nowrapCell}>{l.itemsFailed}</td>
-                    <td style={{ padding: '8px', minWidth: '220px' }}>{l.summary}</td>
+                    <td style={{ minWidth: '220px' }}>{l.summary}</td>
                   </tr>
                 ))}
               </tbody>
