@@ -620,3 +620,23 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 .rms-counter-side .rms-counter-due .rms-button { min-height: 44px; }
 .rms-counter-keys { gap: 5px; padding: 6px 12px; }
 .rms-counter-keys .rms-button { min-height: 30px; padding: 2px 8px; font-size: 12.5px; }
+/* P5d (2): one compact row per line; the rate choice sits in the thin row under it; the shift line in the top bar. */
+.rms-cart-table td.unit { width: 120px; }
+.rms-cart-table td.unit select { width: 116px !important; }
+.rms-cart-rate { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; color: var(--rs-neutral-600); }
+.rms-cart-rate select { min-height: 26px; padding: 1px 4px; font-size: 12px; }
+.rms-counter-input .rms-scan-help { display: none; }
+.rms-counter-place .ui-shift { color: var(--ui-nav-text); }
+.rms-counter-place .ui-shift strong { color: #ffffff; }
+.rms-counter-place .ui-shift.is-warning strong { color: var(--rs-neutral-900); }
+.rms-counter-entity { margin-left: 8px; font-size: 12.5px; color: var(--ui-nav-text); }
+.rms-counter-input { align-items: center; }
+.rms-counter-customer { display: flex; }
+.rms-customer-chosen { display: flex; gap: 6px; width: 100%; }
+.rms-customer-box { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 6px 12px; text-align: left; font: inherit; font-size: 14px; color: var(--rs-neutral-900); background: var(--rs-white); border: 1px solid var(--ui-line-strong); border-radius: var(--rs-radius); cursor: pointer; }
+.rms-customer-box.is-empty { color: var(--rs-neutral-600); }
+.rms-customer-box:hover { border-color: var(--rs-primary); }
+.rms-customer-box kbd { padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font: 600 11px/1.5 var(--rs-font); opacity: 0.7; }
+.rms-counter-credit { padding: 0 14px 10px; font-size: 12.5px; }
+.rms-counter-credit > div { flex-wrap: wrap; }
+.rms-customer-window { height: min(480px, 80vh); }

@@ -172,7 +172,7 @@ const ScannerInput = forwardRef<ScannerInputHandle, Props>(function ScannerInput
           </span>
         )}
       </div>
-      <p style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0 }}>
+      <p className="rms-scan-help" style={{ fontSize: '11px', color: 'var(--rs-neutral-600)', margin: 0 }}>
         {profile
           ? <>Scanner profile <strong data-testid="scanner-profile">{profile.alias} v{profile.version}</strong> ({profile.terminator === 'Tab' ? 'ends with Tab' : 'ends with Enter'}{profile.duplicateWindowMs ? `, repeat reads within ${profile.duplicateWindowMs} ms ignored` : ''}). </>
           : <>Scanner sends Enter automatically. </>}
