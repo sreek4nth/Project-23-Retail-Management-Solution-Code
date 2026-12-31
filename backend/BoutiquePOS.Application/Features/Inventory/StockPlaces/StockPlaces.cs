@@ -24,6 +24,7 @@ public static class StockPlaceErrors
     public const string NotEnough = "insufficient_place_stock";
     public const string KeyConflict = "operation_key_conflict";
     public const string NotFound = "transfer_not_found";
+    public const string CrossEntity = "transfer_cross_entity";   // GAP-W7-004
 }
 
 public class StockPlaceItem
@@ -266,6 +267,20 @@ public class PostStockTransfer_Handler : IRequestHandler<PostStockTransfer_Comma
         foreach (var shopId in new[] { from.ShopId, to.ShopId }.Distinct())
             if (!await ShopScopeService.UserHasAsync(_db, tenantId, _user.UserId, _user.Role, shopId, ShopCapability.ManageStock, ct))
                 return Fail("You do not have stock permission (ManageStock) for this shop.", StockPlaceErrors.Forbidden);
+
+        // GAP-W7-004 (DEC-01): shops of different legal entities have different GSTINs, so stock moved between them
+        // is a supply from one business to another. The document and tax for it wait for the customer's CA, so the
+        // server refuses such a transfer, before anything is claimed or moved. Shops and godowns of one entity move freely.
+        if (from.ShopId != to.ShopId)
+        {
+            var entityCount = await _db.Shops.AsNoTracking()
+                .Where(s => s.TenantId == tenantId && (s.Id == from.ShopId || s.Id == to.ShopId))
+                .Select(s => s.LegalEntityId).Distinct().CountAsync(ct);
+            if (entityCount > 1)
+                return Fail("The two places belong to shops of different legal entities (different GSTINs). Moving stock between entities "
+                            + "needs a document between them, which waits for the customer's CA decision (DEC-01), so it cannot be done yet.",
+                    StockPlaceErrors.CrossEntity);
+        }
 
         var variantIds = request.Lines.Select(l => l.ProductVariantId).OrderBy(id => id).ToArray();
         var variants = await _db.ProductVariants.AsNoTracking()
