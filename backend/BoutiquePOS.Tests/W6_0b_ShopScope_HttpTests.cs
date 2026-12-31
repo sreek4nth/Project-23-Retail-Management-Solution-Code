@@ -57,7 +57,8 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
         var tid = Guid.NewGuid();
         var sfx = tid.ToString("N")[..8].ToUpperInvariant();
         var now = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, TimeZoneInfo.FindSystemTimeZoneById("India Standard Time")));
+        var today = TestBusinessDay.Of(now);   // GAP-W7-005: the business day the product stamps, not the IST calendar date
+        var istToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, TimeZoneInfo.FindSystemTimeZoneById("India Standard Time")));   // invoices carry the IST calendar date (SalePostingService)
         await using var db = NewDb(tid);
         db.Tenants.Add(new Tenant { Id = tid, Name = "W6-0b " + sfx, Slug = "w6b-" + sfx.ToLowerInvariant(), IsActive = true });
         User U(UserRole role, string name) => new()
@@ -91,7 +92,7 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
         {
             var sale = new Sale { TenantId = tid, CashierUserId = owner.Id, CustomerId = customer.Id, ShopId = shop, SubTotal = total, TaxableTotal = total / 1.18m, GstTotal = total - total / 1.18m, GrandTotal = total, CreatedAt = now };
             db.Sales.Add(sale);
-            var invoice = new Invoice { TenantId = tid, SaleId = sale.Id, InvoiceNumber = number, InvoiceDate = today, GrandTotal = total, CustomerNameSnapshot = customer.Name };
+            var invoice = new Invoice { TenantId = tid, SaleId = sale.Id, InvoiceNumber = number, InvoiceDate = istToday, GrandTotal = total, CustomerNameSnapshot = customer.Name };
             db.Invoices.Add(invoice);
             invoiceIds[sale.Id] = invoice.Id;
             return sale;
@@ -175,7 +176,7 @@ public class W6_0b_ShopScope_HttpTests : IClassFixture<SecurityApiFactory>
 
     private static IEnumerable<(string Label, string Url)> Probes(World w)
     {
-        var d = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var d = TestBusinessDay.Today().ToString("yyyy-MM-dd");   // GAP-W7-005: business day, not the UTC date
         var from = DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd");
         var to = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
         // Report pages and exports

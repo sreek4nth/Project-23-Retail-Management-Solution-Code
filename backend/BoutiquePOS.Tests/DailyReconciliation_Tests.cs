@@ -81,7 +81,7 @@ public class DailyReconciliation_Tests
             CashierUserId = cashierId,
             OpenedByUserId = cashierId,
             OpenedAt = DateTime.UtcNow,
-            BusinessDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            BusinessDate = TestBusinessDay.Today(),
             OpeningFloat = openingFloat,
             Status = ShiftStatus.Open,
             CreatedAt = DateTime.UtcNow,
@@ -123,7 +123,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
@@ -148,7 +148,7 @@ public class DailyReconciliation_Tests
         var cashierId = await SeedCashier(db, tenantId);
         var shift = await SeedOpenShift(db, tenantId, storeId, cashierId, 500m);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
         var tenant = new TestTenantContext { TenantId = tenantId };
         var cashierContext = new TestUserContext { UserId = cashierId };
 
@@ -294,7 +294,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
@@ -371,7 +371,7 @@ public class DailyReconciliation_Tests
         }, CancellationToken.None);
         Assert.True(closeRes2.IsSuccess);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
         // Only Version 2 (Counted = 520) should be included in CountedCash, NOT 500 + 520
@@ -422,7 +422,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
@@ -480,7 +480,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
@@ -521,7 +521,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
 
@@ -546,7 +546,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var reportA = await service.GetDailyReconciliationAsync(today, storeA, CancellationToken.None);
         Assert.Equal(300m, reportA.OpeningFloat);
@@ -588,7 +588,7 @@ public class DailyReconciliation_Tests
 
         var tenant = new TestTenantContext { TenantId = tenantId };
         var service = new DailyReconciliationService(db, tenant);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TestBusinessDay.Today();
 
         var report = await service.GetDailyReconciliationAsync(today, storeId, CancellationToken.None);
         Assert.Equal(2m, report.ApprovalsConsumedToday);
@@ -611,7 +611,7 @@ public class DailyReconciliation_Tests
         // Validation failure for empty store
         var failRes = await handler.Handle(new GetDailyReconciliation_Query
         {
-            BusinessDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            BusinessDate = TestBusinessDay.Today(),
             StoreId = Guid.Empty,
         }, CancellationToken.None);
         Assert.False(failRes.IsSuccess);
@@ -620,7 +620,7 @@ public class DailyReconciliation_Tests
         // Success for valid store
         var successRes = await handler.Handle(new GetDailyReconciliation_Query
         {
-            BusinessDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            BusinessDate = TestBusinessDay.Today(),
             StoreId = storeId,
         }, CancellationToken.None);
         Assert.True(successRes.IsSuccess);
@@ -1176,4 +1176,49 @@ public class DailyReconciliation_Tests
         Assert.Equal(236m, reportB.CashSales);
     }
 
+    // GAP-W7-005: fixed instants, no wall clock. 04:30 IST on 31 Dec is 23:00 UTC on 30 Dec:
+    // the UTC date is still the 30th, but the money belongs to business day 31 Dec.
+    // 03:59:59 IST (22:29:59 UTC) still belongs to 30 Dec (cutoff 04:00).
+    [Fact]
+    public async Task EarlyMorningWindow_0400To0530Ist_ReportsOnTheShopBusinessDay_NotTheUtcDate()
+    {
+        var tenantId = Guid.NewGuid();
+        var storeId = Guid.NewGuid();
+        using var db = NewDb(tenantId);
+        var cashierId = await SeedCashier(db, tenantId);
+        var cust = new Customer
+        {
+            TenantId = tenantId,
+            Name = "Window Customer",
+            MobileNumber = "9" + Guid.NewGuid().ToString("N").Substring(0, 9),
+            IsActive = true,
+        };
+        db.Customers.Add(cust);
+        await db.SaveChangesAsync();
+
+        var inWindow = new DateTime(2026, 12, 30, 23, 0, 0, DateTimeKind.Utc);       // 31 Dec 04:30 IST
+        var beforeCutoff = new DateTime(2026, 12, 30, 22, 29, 59, DateTimeKind.Utc); // 31 Dec 03:59:59 IST
+        Assert.Equal(new DateOnly(2026, 12, 30), DateOnly.FromDateTime(inWindow));   // the UTC date the old tests used
+        Assert.Equal(new DateOnly(2026, 12, 31), TestBusinessDay.Of(inWindow));
+        Assert.Equal(new DateOnly(2026, 12, 30), TestBusinessDay.Of(beforeCutoff));
+
+        db.CustomerCollections.Add(new CustomerCollection
+        {
+            TenantId = tenantId, CustomerId = cust.Id, CollectedByUserId = cashierId,
+            Amount = 50m, PaymentMode = PaymentMode.UPI, CollectedAt = inWindow, IdempotencyKey = Guid.NewGuid(),
+        });
+        db.CustomerCollections.Add(new CustomerCollection
+        {
+            TenantId = tenantId, CustomerId = cust.Id, CollectedByUserId = cashierId,
+            Amount = 7m, PaymentMode = PaymentMode.UPI, CollectedAt = beforeCutoff, IdempotencyKey = Guid.NewGuid(),
+        });
+        await db.SaveChangesAsync();
+
+        var service = new DailyReconciliationService(db, new TestTenantContext { TenantId = tenantId });
+        var day31 = await service.GetDailyReconciliationAsync(new DateOnly(2026, 12, 31), storeId, CancellationToken.None);
+        var day30 = await service.GetDailyReconciliationAsync(new DateOnly(2026, 12, 30), storeId, CancellationToken.None);
+
+        Assert.Equal(50m, day31.CollectionNonCash);
+        Assert.Equal(7m, day30.CollectionNonCash);
+    }
 }
