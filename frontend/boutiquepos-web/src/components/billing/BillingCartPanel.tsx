@@ -97,7 +97,8 @@ export default function BillingCartPanel({
               const lineDiscount = calculateLineDiscountAmount(lineSubtotal, item.lineDiscountType, item.lineDiscountValue);
               const lineOverLimit = requiresManagerApproval(item.lineDiscountType, item.lineDiscountValue, lineSubtotal);
               const fixed = !!item.estimateLineId;
-              const notes = overridden || lineOverLimit || !!priceErrors[item.productVariantId] || fixed;
+              const hasRates = !!(onUpdateRate && item.rates && item.rates.length > 0 && !fixed);
+              const notes = overridden || lineOverLimit || !!priceErrors[item.productVariantId] || fixed || hasRates;
               return [
                 <tr key={item.productVariantId} data-testid={`cart-line-${item.productVariantId}`}>
                   <td>{index + 1}</td>
@@ -131,13 +132,6 @@ export default function BillingCartPanel({
                         onChange={(e) => setPriceDrafts((d) => ({ ...d, [item.productVariantId]: e.target.value }))}
                         onBlur={() => commitPrice(item)} onKeyDown={(e) => { if (e.key === 'Enter') commitPrice(item); }} />
                     ) : <>{effectiveUnitPrice(item).toFixed(2)}</>}
-                    {onUpdateRate && item.rates && item.rates.length > 0 && !fixed && (
-                      <select id={`rate-${item.productVariantId}`} aria-label={`Rate for ${item.sku}`} value={item.rateSlot ?? ''}
-                        onChange={(e) => onUpdateRate(item.productVariantId, e.target.value === '' ? undefined : Number(e.target.value))}>
-                        <option value="">Selling price ₹{item.sellingPrice.toFixed(2)}</option>
-                        {item.rates.map((r) => <option key={r.slot} value={r.slot}>{rateNames[r.slot - 1]} ₹{r.price.toFixed(2)}</option>)}
-                      </select>
-                    )}
                   </td>
                   <td>
                     <select aria-label={`Discount for ${item.sku}`} value={item.lineDiscountType ?? ''}
@@ -160,6 +154,15 @@ export default function BillingCartPanel({
                   <tr key={`${item.productVariantId}-notes`} className="rms-cart-notes">
                     <td />
                     <td colSpan={9}>
+                      {hasRates && (
+                        <label className="rms-cart-rate">Rate{' '}
+                          <select id={`rate-${item.productVariantId}`} aria-label={`Rate for ${item.sku}`} value={item.rateSlot ?? ''}
+                            onChange={(e) => onUpdateRate!(item.productVariantId, e.target.value === '' ? undefined : Number(e.target.value))}>
+                            <option value="">Selling price ₹{item.sellingPrice.toFixed(2)}</option>
+                            {item.rates!.map((r) => <option key={r.slot} value={r.slot}>{rateNames[r.slot - 1]} ₹{r.price.toFixed(2)}</option>)}
+                          </select>{' '}
+                        </label>
+                      )}
                       {fixed && <span data-testid={`estimate-note-${item.productVariantId}`}>From estimate {item.estimateNumber}: quantity, unit and price are fixed. </span>}
                       {overridden && <span className="warn">Price change needs manager approval (list ₹{listUnitPrice(item).toFixed(2)}). <button type="button" className="ui-button is-text" onClick={() => clearPrice(item)}>{item.rateName ? `Use ${item.rateName}` : 'Use catalogue price'}</button> </span>}
                       {lineOverLimit && <span className="warn">&gt;10% requires manager approval. </span>}

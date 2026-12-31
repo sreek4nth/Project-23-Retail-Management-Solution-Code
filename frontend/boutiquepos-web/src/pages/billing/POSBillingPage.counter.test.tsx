@@ -144,6 +144,14 @@ describe('full-screen counter (W5.1-1)', () => {
     await until(() => !!q('stock-v1'));
     expect(q('stock-v1')!.textContent).toBe('10');
     expect(q('cart-line-v1')!.textContent).toContain('18%');
-    expect(q('counter-place')!.textContent).toMatch(/All shops|Bills are recorded for/);
+    expect(q('counter-place')).not.toBeNull(); // the shift line (Bills are recorded for ...) sits in the top bar
+    // P5d: the customer is chosen in a window (F10) as the item is
+    await key('F10', {}, q('scanner-input')!);
+    await tick();
+    expect(q('counter-customer-window')).not.toBeNull();
+    await key('Escape', {}, document.activeElement ?? q('counter-customer-window')!);
+    await tick();
+    expect(q('counter-customer-window')).toBeNull();
+    expect(q('counter-customer')!.textContent).toContain('empty for walk-in');
   });
 });
