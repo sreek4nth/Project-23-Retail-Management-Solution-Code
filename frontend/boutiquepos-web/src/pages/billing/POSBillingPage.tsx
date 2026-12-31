@@ -120,6 +120,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // P5d: at the counter the item search is a window (F2), as in the design package; it stays mounted while hidden,
   // so an unknown scan can still put its code in the search without moving the focus out of the scan box.
   const [findOpen, setFindOpen] = useState(false);
+  const [customerOpen, setCustomerOpen] = useState(false); // P5d: Find a customer window at the counter
   // W5.1-1: full-screen counter (route /counter). Same bill, same checks; only the layout and the keys differ.
   const navigate = useNavigate();
   const customerBoxRef = useRef<HTMLDivElement>(null);
@@ -501,7 +502,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // W5.1-1: at the counter only Esc stays with the page keys; the other keys are the counter's own (below).
   useKeyboardShortcuts(counterMode ? { Escape: shortcuts.Escape } : shortcuts);
 
-  const counterDialogOpen = findOpen || tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
+  const counterDialogOpen = findOpen || customerOpen || tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
     || !!pendingApproval || !!overLimit || !!invoice;
   const backToScan = () => window.setTimeout(() => scannerRef.current?.focus(), 0);
   // P2: the same actions for the keys and for the buttons of the key bar.
@@ -514,7 +515,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     recall: () => { if (!resuming) void handleResumeDraft(); },
     tender: () => { if (cartItems.length > 0) setTenderOpen(true); },
     complete: () => { if (!completeBlocked) handleCompleteSale(); },
-    customer: () => customerBoxRef.current?.querySelector<HTMLInputElement>('input')?.focus(),
+    customer: () => { if (counterMode) { setCustomerOpen(true); window.setTimeout(() => document.querySelector<HTMLInputElement>('.rms-customer-window input')?.focus(), 0); } else customerBoxRef.current?.querySelector<HTMLInputElement>('input')?.focus(); },
     clearBill: () => { if (cartItems.length > 0) setConfirmClearOpen(true); },
   };
   useCounterKeys(counterKeys, counterActions, counterMode && !counterDialogOpen);
@@ -852,9 +853,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
         <header className="rms-counter-top">
           <strong className="rms-counter-name"><Icon name="sales" /> Counter</strong>
           <span data-testid="counter-place" className="rms-counter-place">
-            {payeeShop
-              ? <><i className="rms-dot is-on" aria-hidden="true" /> Bills are recorded for <strong>{payeeShop.code} – {payeeShop.name}</strong> · {payeeShop.legalEntityName}</>
-              : <><i className="rms-dot" aria-hidden="true" /> All shops: choose a shop before billing</>}
+            <ShiftStatusBanner inline refreshKey={shiftCheck} />
+            {payeeShop && <span className="rms-counter-entity">{payeeShop.legalEntityName}</span>}
           </span>
           <span className="grow" />
           <span className="rms-counter-cashier">{user?.fullName ?? ''}</span>
@@ -867,9 +867,22 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           <div data-counter-keys>
             <ScannerInput ref={scannerRef} onScan={handleScan} profile={scannerProfile} />
           </div>
-          <div ref={customerBoxRef} data-counter-keys className="rms-counter-customer">{customerBar}</div>
+          {/* P5d: the customer is chosen in a window (F10), as the item is; the box shows who is on the bill. */}
+          <div ref={customerBoxRef} data-counter-keys className="rms-counter-customer">
+            {selectedCustomer ? (
+              <div className="rms-customer-chosen" data-testid="counter-customer">
+                <button type="button" className="rms-customer-box" onClick={() => counterActions.customer()}>
+                  <strong>{selectedCustomer.name}</strong>{selectedCustomer.mobileNumber ? <span> · {selectedCustomer.mobileNumber}</span> : null}
+                </button>
+                <button type="button" className="rms-button" aria-label="Remove customer" onClick={() => { setSelectedCustomer(null); setSellOnCredit(false); }}>×</button>
+              </div>
+            ) : (
+              <button type="button" className="rms-customer-box is-empty" data-testid="counter-customer" onClick={() => counterActions.customer()}>
+                Customer (name or mobile), empty for walk-in <kbd>{k.customer}</kbd>
+              </button>
+            )}
+          </div>
           <div className="full">
-            <ShiftStatusBanner refreshKey={shiftCheck} />
             {topNotices}
             {counterNote && (
               <p role="alert" data-testid="counter-note" className="ui-note is-danger">
@@ -884,7 +897,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
                 Credit of ₹{creditPortion.toFixed(2)} is above the available credit of ₹{creditInfo.availableCredit.toFixed(2)}. A second owner or manager must approve it when you complete the sale.
               </p>
             )}
-            {cartError && <p className="rms-error">{cartError}</p>}
+            {cartError && cartItems.length > 0 && <p className="rms-error">{cartError}</p>}
             {draftWarnings.length > 0 && (
               <p className="rms-error">Draft warnings - review before completing: {draftWarnings.join(' · ')}</p>
             )}
@@ -908,6 +921,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
                 <dt>GST</dt><dd>₹{calc.gstTotal.toFixed(2)}</dd>
               </dl>
               <div className="rms-counter-painter">{painterBox}</div>
+              {selectedCustomer && canSellOnCredit && <div className="rms-counter-credit">{creditControls}</div>}
               <div className="rms-counter-discount">
                 <DiscountControls label="Bill discount" invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
               </div>
@@ -944,6 +958,19 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
             <p className="rms-muted rms-find-help">Type a name or code. Up / Down, then Enter. Esc: back.</p>
           </div>
         </div>
+        {customerOpen && (
+          <div className="rms-window-back" data-testid="counter-customer-window"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) { setCustomerOpen(false); backToScan(); } }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setCustomerOpen(false); backToScan(); } }}>
+            <div className="rms-window rms-find-window rms-customer-window" role="dialog" aria-modal="true" aria-label="Find a customer">
+              <div className="rms-window-head"><h2>Find a customer</h2></div>
+              <div className="rms-counter-find">
+                <CustomerSearchWidget onSelect={(c) => { setSelectedCustomer(c); setCustomerOpen(false); backToScan(); }} placeholder="Name or mobile number" />
+              </div>
+              <p className="rms-muted rms-find-help">Type a name or mobile number and choose. Esc: back (walk-in).</p>
+            </div>
+          </div>
+        )}
         {tenderOpen && (
           <CounterTenderDialog
             payable={calc.grandTotal} lines={cartItems.length} quantity={quantity}
@@ -1036,18 +1063,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
     </>
   );
 
-  const customerBar = (
+  const creditControls = (
     <>
-      <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>Customer</span>
-        {selectedCustomer ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--rs-primary-tint)', borderRadius: '20px', padding: '4px 12px 4px 10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-primary)' }}>{selectedCustomer.name}</span>
-            <button onClick={() => setSelectedCustomer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rs-neutral-600)' }}>X</button>
-          </div>
-        ) : null}
-        {/* W5 slice 1: painter who brought the bill (optional). P2b: on the counter it sits in the bill summary. */}
-        {!counterMode && painterBox}
         {/* C4 final run, G-02: credit sale - owner/manager, selected customer only */}
         {selectedCustomer && canSellOnCredit ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--rs-neutral-600)' }} data-testid="pos-credit-controls">
@@ -1068,6 +1085,22 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
             ) : <span>Checking credit...</span>}
           </div>
         ) : null}
+    </>
+  );
+
+  const customerBar = (
+    <>
+      <div style={{ background: 'var(--rs-white)', border: '1px solid var(--rs-neutral-300)', borderRadius: 'var(--rs-radius)', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--rs-neutral-900)', whiteSpace: 'nowrap' }}>Customer</span>
+        {selectedCustomer ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--rs-primary-tint)', borderRadius: '20px', padding: '4px 12px 4px 10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rs-primary)' }}>{selectedCustomer.name}</span>
+            <button onClick={() => setSelectedCustomer(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rs-neutral-600)' }}>X</button>
+          </div>
+        ) : null}
+        {/* W5 slice 1: painter who brought the bill (optional). P2b: on the counter it sits in the bill summary. */}
+        {!counterMode && painterBox}
+        {!counterMode && creditControls}
         {!selectedCustomer ? (
           <div style={{ flex: 1, maxWidth: '380px' }}>
             <CustomerSearchWidget onSelect={(c) => setSelectedCustomer(c)} placeholder="Search customer (optional - skip for walk-in)" />

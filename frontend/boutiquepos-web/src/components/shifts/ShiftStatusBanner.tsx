@@ -13,6 +13,8 @@ import type { CurrentShift } from '../../types/shifts';
 interface Props {
   // Bump to re-check (e.g. after the server refused a sale with no_open_shift).
   refreshKey?: number;
+  /** P5d: one line for the counter's top bar (the design package's "Bills are recorded for …"), no box. */
+  inline?: boolean;
 }
 
 const box = (warning: boolean): React.CSSProperties => ({
@@ -28,7 +30,7 @@ const box = (warning: boolean): React.CSSProperties => ({
   gap: '12px',
 });
 
-export default function ShiftStatusBanner({ refreshKey = 0 }: Props) {
+export default function ShiftStatusBanner({ refreshKey = 0, inline = false }: Props) {
   const [state, setState] = useState<'unknown' | 'open' | 'none'>('unknown');
   const [shift, setShift] = useState<CurrentShift | null>(null);
   const { scope, currentShop } = useShop();
@@ -46,6 +48,21 @@ export default function ShiftStatusBanner({ refreshKey = 0 }: Props) {
       .catch(() => { if (!cancelled) setState('unknown'); });
     return () => { cancelled = true; };
   }, [refreshKey]);
+
+  if (inline) {
+    if (state === 'none') return <span role="status" className="ui-shift is-warning">Shift not open · <Link to="/shifts/mine">Open shift</Link></span>;
+    if (state === 'open' && shift && shopsInUse && !shift.shopId) return <span role="status" className="ui-shift is-warning">Shift has no shop · <Link to="/shifts/mine">My shift</Link></span>;
+    if (state === 'open' && shift?.shopId) {
+      const otherShop = currentShop && currentShop.shopId !== shift.shopId;
+      return (
+        <span role="status" className={`ui-shift${otherShop ? ' is-warning' : ''}`} data-testid="shift-billing-location">
+          Bills are recorded for <strong>{shift.shopName}</strong> · Counter <strong>{shift.counterName}</strong>
+          {otherShop && <> (not the shop chosen at the top)</>}
+        </span>
+      );
+    }
+    return null;
+  }
 
   if (state === 'none') {
     return (
