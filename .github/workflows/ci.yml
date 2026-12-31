@@ -1,11 +1,16 @@
 # W1 B3: automated validation of every pushed commit (private repository).
 # Builds and tests the exact commit, builds the container images, runs a containerised
 # smoke test and produces a sanitized Repomix with SHA-256. No deployment step.
+# CI minutes (31 Dec 2026): a branch push and its pull request ran the same tests twice. Now CI runs on every pull
+# request to main (its tested checkpoint before the merge) and on main after the merge (the merged commit's
+# checkpoint and Repomix). A branch without a pull request can still be run by hand (Actions -> CI -> Run workflow).
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
