@@ -49,7 +49,7 @@ describe('BillingCartPanel table layout (P2b)', () => {
     expect(onQty).toHaveBeenCalledWith('v1', 10);
     await act(async () => (rows[1].querySelector('button[aria-label="Remove"]') as HTMLButtonElement).click());
     expect(onRemove).toHaveBeenCalledWith('v2');
-    expect(box.textContent).toContain('Subtotal (before discounts)₹400.00');
+    expect(box.textContent).not.toContain('Subtotal (before discounts)'); // P5d: shown in the counter's bill summary
   });
 
   it('a changed price shows the approval note under the line and can be put back', async () => {

@@ -117,6 +117,9 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // C3 DEC-05: refs for F2 (search focus) and F4 (scanner focus).
   const scannerRef = useRef<ScannerInputHandle>(null);
   const searchPanelRef = useRef<ProductSearchPanelHandle>(null);
+  // P5d: at the counter the item search is a window (F2), as in the design package; it stays mounted while hidden,
+  // so an unknown scan can still put its code in the search without moving the focus out of the scan box.
+  const [findOpen, setFindOpen] = useState(false);
   // W5.1-1: full-screen counter (route /counter). Same bill, same checks; only the layout and the keys differ.
   const navigate = useNavigate();
   const customerBoxRef = useRef<HTMLDivElement>(null);
@@ -498,13 +501,13 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // W5.1-1: at the counter only Esc stays with the page keys; the other keys are the counter's own (below).
   useKeyboardShortcuts(counterMode ? { Escape: shortcuts.Escape } : shortcuts);
 
-  const counterDialogOpen = tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
+  const counterDialogOpen = findOpen || tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
     || !!pendingApproval || !!overLimit || !!invoice;
   const backToScan = () => window.setTimeout(() => scannerRef.current?.focus(), 0);
   // P2: the same actions for the keys and for the buttons of the key bar.
   const counterActions: Record<CounterAction, () => void> = {
     help: () => setKeysOpen(true),
-    search: () => searchPanelRef.current?.focus(),
+    search: () => { if (counterMode) { setFindOpen(true); window.setTimeout(() => searchPanelRef.current?.focus(), 0); } else searchPanelRef.current?.focus(); },
     previousBills: () => { setCounterBills(listCounterBills()); setPreviousOpen(true); },
     scan: () => scannerRef.current?.focus(),
     hold: () => { if (cartItems.length > 0 && !holding && !completing) void handleHoldDraft(); },
@@ -848,11 +851,13 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
       <div data-testid="counter" className="rms-counter-page">
         <header className="rms-counter-top">
           <strong className="rms-counter-name"><Icon name="sales" /> Counter</strong>
-          <span data-testid="counter-place">
-            {payeeShop ? <>{payeeShop.legalEntityName} · <strong>{payeeShop.name}</strong></> : 'All shops'}
+          <span data-testid="counter-place" className="rms-counter-place">
+            {payeeShop
+              ? <><i className="rms-dot is-on" aria-hidden="true" /> Bills are recorded for <strong>{payeeShop.code} – {payeeShop.name}</strong> · {payeeShop.legalEntityName}</>
+              : <><i className="rms-dot" aria-hidden="true" /> All shops: choose a shop before billing</>}
           </span>
-          <span className="rms-muted">Cashier <strong>{user?.fullName ?? ''}</strong></span>
           <span className="grow" />
+          <span className="rms-counter-cashier">{user?.fullName ?? ''}</span>
           <button type="button" className="rms-button" onClick={() => { if (billOpen) { setCounterNote('Hold or clear the open bill before leaving the counter.'); return; } navigate('/billing/pos'); }}>
             <Icon name="exit" size={16} /> Leave counter
           </button>
@@ -887,30 +892,24 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           </div>
         </section>
 
-        <div className="rms-counter-body is-with-search">
+        <div className="rms-counter-body">
           <div data-testid="counter-grid" className="rms-counter-lines">
             <BillingCartPanel layout="table" items={cartItems} onUpdateQuantity={handleUpdateQuantity} onRemove={handleRemove} onUpdateLineDiscount={handleUpdateLineDiscount} onUpdatePrice={handleUpdatePrice} onUpdateRate={canChooseRate ? handleUpdateRate : undefined} rateNames={rateNames} onUpdateUnit={handleUpdateUnit} />
             <GstSummaryPanel items={cartItems} invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} />
           </div>
           <div className="rms-counter-side">
-            {/* P2b: item search on top of the side column, the bill summary and Pay under it. */}
-            <div className="rms-counter-find" data-counter-keys aria-label="Find item">
-              <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
-                if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
-                const added = handleSelect(item); backToScan(); return added === true;
-              }} />
-            </div>
             <section className="rms-counter-totals" aria-label="Bill summary" data-counter-keys data-testid="counter-payable-bar">
               <h2>Bill summary</h2>
               <dl>
                 <dt>Items</dt><dd>{cartItems.length} {cartItems.length === 1 ? 'line' : 'lines'} · qty {quantity}</dd>
+                <dt>Before discount</dt><dd>₹{calc.subTotal.toFixed(2)}</dd>
                 <dt>Discount</dt><dd>₹{off.toFixed(2)}</dd>
                 <dt>Taxable value</dt><dd>₹{calc.taxableTotal.toFixed(2)}</dd>
                 <dt>GST</dt><dd>₹{calc.gstTotal.toFixed(2)}</dd>
               </dl>
               <div className="rms-counter-painter">{painterBox}</div>
               <div className="rms-counter-discount">
-                <DiscountControls invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
+                <DiscountControls label="Bill discount" invoiceDiscountType={invoiceDiscountType} invoiceDiscountValue={invoiceDiscountValue} subtotal={calc.subTotal} onChange={(type, value) => { setInvoiceDiscountType(type); setInvoiceDiscountValue(value); }} />
               </div>
               <div className="rms-counter-due">
                 <div className="rms-counter-pay" aria-live="polite">To pay <strong data-testid="counter-net-payable">₹{summary.payable.toFixed(2)}</strong></div>
@@ -929,6 +928,22 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           clearBill: cartItems.length > 0, recall: !resuming,
         }} />
         {sharedDialogs}
+        {/* P5d: Find an item (F2) as a window over the bill, in the design package's look. Always mounted so an
+            unknown scan can fill it; Up / Down, Enter adds and returns to the scan box; Esc goes back. */}
+        <div className={`rms-window-back rms-find-back${findOpen ? '' : ' is-hidden'}`} data-testid="counter-find"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) { setFindOpen(false); backToScan(); } }}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setFindOpen(false); backToScan(); } }}>
+          <div className="rms-window rms-find-window" role="dialog" aria-modal="true" aria-label="Find an item" aria-hidden={!findOpen}>
+            <div className="rms-window-head"><h2>Find an item</h2></div>
+            <div className="rms-counter-find" data-counter-keys>
+              <ProductSearchPanel ref={searchPanelRef} onSelect={(item) => {
+                if (invoiceRef.current) { setCounterNote('Not added: the saved bill is still shown. Press Esc for the next bill.'); return false; }
+                const added = handleSelect(item); setFindOpen(false); backToScan(); return added === true;
+              }} />
+            </div>
+            <p className="rms-muted rms-find-help">Type a name or code. Up / Down, then Enter. Esc: back.</p>
+          </div>
+        </div>
         {tenderOpen && (
           <CounterTenderDialog
             payable={calc.grandTotal} lines={cartItems.length} quantity={quantity}

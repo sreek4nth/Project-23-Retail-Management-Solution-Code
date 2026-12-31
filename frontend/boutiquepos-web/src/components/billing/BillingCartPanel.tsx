@@ -83,13 +83,13 @@ export default function BillingCartPanel({
         <table className="rms-counter-grid" aria-label="Bill lines">
           <thead>
             <tr>
-              <th>#</th><th>Item</th><th>Unit</th><th className="right">Qty</th><th className="right">Price ₹</th>
-              <th>Discount</th><th className="right">Amount ₹</th><th><span className="rms-visually-hidden">Remove</span></th>
+              <th>#</th><th>Item</th><th className="right">Stock</th><th className="right">Qty</th><th>Unit</th><th className="right">Price ₹</th>
+              <th>Discount</th><th className="right">GST</th><th className="right">Amount ₹</th><th><span className="rms-visually-hidden">Remove</span></th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 && (
-              <tr><td colSpan={8} className="empty">No items added yet. Scan a barcode or press F2 to find an item.</td></tr>
+              <tr><td colSpan={10} className="empty">No items added yet. Scan a barcode or press F2 to find an item.</td></tr>
             )}
             {items.map((item, index) => {
               const lineSubtotal = effectiveUnitPrice(item) * item.quantity;
@@ -102,12 +102,19 @@ export default function BillingCartPanel({
                 <tr key={item.productVariantId} data-testid={`cart-line-${item.productVariantId}`}>
                   <td>{index + 1}</td>
                   <td className="item">
-                    {item.productName} <span className="rms-muted">{item.sku}{item.size ? ` · ${item.size}${item.color ? `, ${item.color}` : ''}` : ''}</span>
+                    <strong>{item.productName}</strong> <span className="rms-muted">{item.sku}{item.size ? ` · ${item.size}${item.color ? `, ${item.color}` : ''}` : ''}</span>
                     {item.unitId && item.unitFactor && (
                       <div className="rms-muted" data-testid={`unit-price-${item.productVariantId}`}>
                         ₹{(effectiveUnitPrice(item) * item.unitFactor).toFixed(2)} per {item.unitCode} ({item.quantity} in base unit)
                       </div>
                     )}
+                  </td>
+                  <td className="right" data-testid={`stock-${item.productVariantId}`}>{item.unitId && item.unitFactor ? Math.floor(item.quantityAvailable / item.unitFactor) : item.quantityAvailable}</td>
+                  <td className="right">
+                    <input type="number" aria-label="Quantity" className="rms-cart-qty" min={1}
+                      max={item.unitId && item.unitFactor ? Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor)) : item.quantityAvailable}
+                      value={item.unitId ? item.enteredQuantity ?? 1 : item.quantity} disabled={fixed}
+                      onChange={(e) => handleQuantityChange(item, e.target.value)} />
                   </td>
                   <td className="unit">
                     {onUpdateUnit && item.productId && !fixed
@@ -115,12 +122,6 @@ export default function BillingCartPanel({
                           quantity={item.enteredQuantity ?? item.quantity} noteAbout="price"
                           onChange={(unit) => onUpdateUnit(item.productVariantId, unit, unit ? 1 : undefined)} />
                       : <span>{item.unitCode ?? ''}</span>}
-                  </td>
-                  <td className="right">
-                    <input type="number" aria-label="Quantity" className="rms-cart-qty" min={1}
-                      max={item.unitId && item.unitFactor ? Math.max(1, Math.floor(item.quantityAvailable / item.unitFactor)) : item.quantityAvailable}
-                      value={item.unitId ? item.enteredQuantity ?? 1 : item.quantity} disabled={fixed}
-                      onChange={(e) => handleQuantityChange(item, e.target.value)} />
                   </td>
                   <td className="right">
                     {onUpdatePrice && !fixed ? (
@@ -148,6 +149,7 @@ export default function BillingCartPanel({
                         onChange={(e) => onUpdateLineDiscount(item.productVariantId, item.lineDiscountType, Number(e.target.value) || undefined)} />
                     )}
                   </td>
+                  <td className="right">{item.gstRate}%</td>
                   <td className="right">
                     <strong>{(lineSubtotal - lineDiscount).toFixed(2)}</strong>
                     {lineDiscount > 0 && <div className="rms-muted">−{lineDiscount.toFixed(2)}</div>}
@@ -157,7 +159,7 @@ export default function BillingCartPanel({
                 notes && (
                   <tr key={`${item.productVariantId}-notes`} className="rms-cart-notes">
                     <td />
-                    <td colSpan={7}>
+                    <td colSpan={9}>
                       {fixed && <span data-testid={`estimate-note-${item.productVariantId}`}>From estimate {item.estimateNumber}: quantity, unit and price are fixed. </span>}
                       {overridden && <span className="warn">Price change needs manager approval (list ₹{listUnitPrice(item).toFixed(2)}). <button type="button" className="ui-button is-text" onClick={() => clearPrice(item)}>{item.rateName ? `Use ${item.rateName}` : 'Use catalogue price'}</button> </span>}
                       {lineOverLimit && <span className="warn">&gt;10% requires manager approval. </span>}
@@ -169,7 +171,7 @@ export default function BillingCartPanel({
             })}
           </tbody>
         </table>
-        <div className="rms-cart-subtotal"><span>Subtotal (before discounts)</span><span>₹{subtotal.toFixed(2)}</span></div>
+        {/* P5d: the counter shows "Before discount" in the bill summary, so the table has no subtotal line. */}
       </div>
     );
   }
