@@ -34,8 +34,8 @@ export default function CreditOverLimitApproval({ customerId, creditAmount, onAp
 
   return (
     <div role="dialog" aria-label="Approve credit above the limit" data-testid="credit-over-limit"
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <form onSubmit={submit} onKeyDown={e => { if (e.key === 'Escape' && !busy) onCancel(); }} style={{ background: 'var(--rs-white)', padding: '20px', borderRadius: 'var(--rs-radius)', width: '360px' }}>
+      className="rms-window-back" style={{ alignItems: 'center', zIndex: 50 }}>
+      <form onSubmit={submit} onKeyDown={e => { if (e.key === 'Escape' && !busy) onCancel(); }} className="rms-window is-legacy" style={{ width: '360px' }}>
         <h3 style={{ marginTop: 0, fontSize: '16px' }}>Credit above the limit</h3>
         <p style={{ fontSize: '13px' }}>
           {inr(creditAmount)} on credit takes this customer above the approved limit. Another owner or manager must approve this sale.

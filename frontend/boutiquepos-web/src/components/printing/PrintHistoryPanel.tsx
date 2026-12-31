@@ -39,7 +39,7 @@ export default function PrintHistoryPanel({ saleId }: PrintHistoryPanelProps) {
       padding: '16px',
     }}>
       <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#374151', margin: '0 0 12px 0' }}>
-        🖨️ Print History
+        Print History
       </h4>
 
       {loading && <p style={{ fontSize: '13px', color: '#6b7280', margin: 0 }}>Loading…</p>}

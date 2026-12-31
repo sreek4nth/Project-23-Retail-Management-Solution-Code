@@ -88,8 +88,8 @@ export default function OpeningImportPage() {
   const isDues = kind === 'CustomerDues' || kind === 'SupplierDues' || isStock;   // money per business
 
   return (
-    <div className="rms-page">
-      <h2>Opening data import</h2>
+    <div className="ui-page rms-page">
+      <h1 className="ui-title">Opening data import</h1>
       <p className="rms-muted">
         Preview first: it only checks the file and saves nothing. Import then saves only the rows marked New. Running the same
         file again adds nothing. Import customers before customer dues, and suppliers before supplier dues.

@@ -50,9 +50,9 @@ function ApproveDialog({ entry, onDone, onCancel }: {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+    <div className="rms-window-back" style={{ alignItems: 'center', zIndex: 1000 }}>
       <form onSubmit={submit} role="dialog" data-testid="credit-limit-approve-dialog"
-        style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '24px', width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '14px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        className="rms-window is-legacy" style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--rs-neutral-900)' }}>Approve credit limit {inr(entry.requestedAmount)}</h3>
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
           A manager or owner other than the person who requested it must approve with their PIN.

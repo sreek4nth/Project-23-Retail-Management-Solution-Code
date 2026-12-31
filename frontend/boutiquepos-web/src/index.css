@@ -554,3 +554,33 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 .rms-attention-empty { margin: 0; padding: 18px 16px 6px; text-align: center; color: var(--rs-neutral-600); }
 .rms-attention-scope { margin: 0; padding: 8px 16px 12px; font-size: 12px; color: var(--rs-neutral-600); }
 .rms-owner-dash .ui-kpis { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+
+/* P5c: sign-in page (design-package layout, rebuilt here). */
+.rms-login { display: grid; grid-template-columns: minmax(280px, 5fr) 7fr; min-height: 100vh; background: var(--rs-white, #fff); }
+.rms-login-side { display: flex; flex-direction: column; justify-content: space-between; padding: 40px; color: #fff; background: #13293a; }
+.rms-login-side .rms-brand { display: flex; align-items: center; gap: 10px; }
+.rms-login-side .rms-brand strong { font-size: 17px; }
+.rms-login-pitch h2 { max-width: 330px; margin: 0 0 14px; font-size: 30px; line-height: 1.2; color: #fff; }
+.rms-login-pitch p { max-width: 380px; margin: 0; color: #c9d4dc; font-size: 15px; line-height: 1.5; }
+.rms-login-bars { display: grid; gap: 8px; }
+.rms-login-bars i { display: block; height: 10px; border-radius: 3px; }
+.rms-login-bars i:nth-child(1) { width: 70%; background: #3bb3a5; }
+.rms-login-bars i:nth-child(2) { width: 42%; background: #f2b35b; }
+.rms-login-bars i:nth-child(3) { width: 52%; background: #e26d5a; }
+.rms-login-main { display: grid; place-items: center; padding: 32px 20px; }
+.rms-login-form { display: flex; flex-direction: column; width: min(360px, 100%); }
+.rms-login-form .ui-sub { margin: 4px 0 18px; }
+.rms-login-form label { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: var(--rs-neutral-900); }
+.rms-login-form input { min-height: 40px; padding: 8px 10px; font-size: 14px; border: 1px solid var(--rs-neutral-300); border-radius: var(--rs-radius); }
+.rms-login-form .ui-button { min-height: 42px; margin-top: 22px; font-size: 15px; }
+.rms-login-form .ui-note { margin: 0 0 6px; }
+@media (max-width: 760px) {
+  .rms-login { grid-template-columns: 1fr; }
+  .rms-login-side { padding: 20px; gap: 16px; }
+  .rms-login-pitch h2 { font-size: 22px; }
+  .rms-login-bars { display: none; }
+}
+
+/* P5c: the older dialogs in the shared window look (backdrop, white box, shadow); their own content is unchanged. */
+.rms-window.is-legacy { padding: 22px 24px; }
+.rms-window.is-legacy h2, .rms-window.is-legacy h3 { margin-top: 0; font-size: 17px; }

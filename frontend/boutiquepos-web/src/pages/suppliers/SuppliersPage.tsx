@@ -243,8 +243,8 @@ export default function SuppliersPage() {
 
       {/* ── Create Modal ── */}
       {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 100, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px', overflowY: 'auto' }}>
-          <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', width: '100%', maxWidth: '640px', padding: '28px' }}>
+        <div className="rms-window-back" style={{ zIndex: 100, alignItems: 'flex-start', padding: '40px 16px', overflowY: 'auto' }}>
+          <div className="rms-window is-legacy" style={{ width: '100%', maxWidth: '640px' }}>
             <h3 style={{ fontSize: '18px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 20px 0' }}>
               New Supplier
             </h3>

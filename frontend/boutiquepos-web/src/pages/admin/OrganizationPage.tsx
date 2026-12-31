@@ -147,8 +147,8 @@ export default function OrganizationPage() {
   if (!canView) return <div className="rms-page">Only owners and managers can open this page.</div>;
 
   return (
-    <div className="rms-page">
-      <h2>Shops &amp; Counters</h2>
+    <div className="ui-page rms-page">
+      <h1 className="ui-title">Shops &amp; Counters</h1>
       {message && <p className="rms-success" role="status">{message}</p>}
       {error && (
         <p className="rms-error" role="alert">

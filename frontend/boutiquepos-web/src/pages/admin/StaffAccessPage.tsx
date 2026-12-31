@@ -62,9 +62,9 @@ export default function StaffAccessPage() {
   if (!isOwner) return <div className="rms-page">Only the owner can open this page.</div>;
 
   return (
-    <div className="rms-page">
-      <h2>Staff Access</h2>
-      <p>Choose which shops each manager or cashier can see. Owners always see all shops.</p>
+    <div className="ui-page rms-page">
+      <h1 className="ui-title">Staff Access</h1>
+      <p className="ui-sub">Choose which shops each manager or cashier can see. Owners always see all shops.</p>
       {/* GAP-W1-021: remove this line when transactions check shop permissions. */}
       <p className="rms-muted">
         Any permission lets the person see that shop. Selling, refunds and stock changes are checked for each shop.

@@ -58,12 +58,12 @@ export default function ResolveDiscrepancyDialog({
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+    <div className="rms-window-back" style={{ alignItems: 'center', zIndex: 1000 }}>
       <form
         onSubmit={handleSubmit}
         role="dialog"
         data-testid="resolve-discrepancy-dialog"
-        style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '24px', width: '100%', maxWidth: '420px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: '16px' }}
+        className="rms-window is-legacy" style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '16px' }}
       >
         <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--rs-neutral-900)', margin: 0 }}>
           Manager Approval — Bill Discrepancy
