@@ -70,16 +70,6 @@ export default function CustomersPage() {
   const openCreate = () => { setFormError(''); setModal({ mode: 'create' }); };
   const openEdit = (c: Customer) => { setFormError(''); setModal({ mode: 'edit', customer: c }); };
 
-  const overlayStyle: React.CSSProperties = {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200,
-  };
-
-  const modalBoxStyle: React.CSSProperties = {
-    background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '28px',
-    width: '480px', maxWidth: '95vw', boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
-  };
-
   return (
     <div className="ui-page rms-legacy">
 
@@ -214,8 +204,8 @@ export default function CustomersPage() {
 
       {/* Create / Edit Modal */}
       {modal && (
-        <div style={overlayStyle} onClick={(e) => e.target === e.currentTarget && setModal(null)}>
-          <div style={modalBoxStyle}>
+        <div className="rms-window-back" style={{ zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && setModal(null)}>
+          <div className="rms-window is-legacy" style={{ width: '480px', maxWidth: '95vw' }}>
             <h2 style={{ margin: '0 0 20px', fontSize: '17px', fontWeight: 700, color: 'var(--rs-neutral-900)' }}>
               {modal.mode === 'edit' ? 'Edit Customer' : 'Add New Customer'}
             </h2>

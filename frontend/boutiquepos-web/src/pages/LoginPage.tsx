@@ -33,84 +33,50 @@ navigate('/dashboard');
     }
   };
 
+  // P5c (productization): the design package's sign-in layout (a dark side with the product name, the form on the
+  // right), rebuilt here. Same fields, same call, same Store ID memory and expiry message. The fields are now a form,
+  // so Enter signs in, and each label is tied to its box.
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!loading) void handleLogin(); };
   return (
-    <div style={{
-      minHeight: '100vh',
-            background: 'var(--rs-primary)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center'
-    }}>
-      <div style={{
-        background: 'white',
-        padding: '40px',
-        borderRadius: '12px',
-                width: 'min(380px, 92vw)',
-        boxSizing: 'border-box',
-        boxShadow: '0 10px 40px rgba(0,0,0,0.3)'
-      }}>
-                <h1 style={{ fontSize: '24px', margin: '0 0 8px' }}>Retail Management Solution</h1>
-        <p style={{ color: '#666', marginBottom: '24px' }}>Sign in to your account</p>
-
-        {expired && !error && (
-          <div role="status" data-testid="login-expired" style={{ background: '#fffbeb', color: '#92400e', padding: '10px', borderRadius: '6px', marginBottom: '16px' }}>
-            Your login has ended. Please sign in again.
-          </div>
-        )}
-
-        {error && (
-          <div style={{ background: '#fee', color: '#e94560', padding: '10px', borderRadius: '6px', marginBottom: '16px' }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ marginBottom: '16px' }}>
-          <label style={{ display: 'block', marginBottom: '6px', color: '#333' }}>Store ID</label>
-          <input
-            value={tenantSlug}
-            onChange={e => setTenantSlug(e.target.value)}
-            placeholder="your-store-id"
-            style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px', boxSizing: 'border-box' }}
-          />
+    <div className="rms-login">
+      <aside className="rms-login-side">
+        <div className="rms-brand">
+          <span className="rms-brand-mark" aria-hidden="true"><i /><i /><i /></span>
+          <strong>Retail Management Solution</strong>
         </div>
-
-        <div style={{ marginBottom: '16px' }}>
-          <label style={{ display: 'block', marginBottom: '6px', color: '#333' }}>Email</label>
-          <input
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px', boxSizing: 'border-box' }}
-          />
+        <div className="rms-login-pitch">
+          <h2>Counter, stock and accounts in one place.</h2>
+          <p>Sign in with the store ID and the account that the owner of your shop gave you.</p>
         </div>
+        <div className="rms-login-bars" aria-hidden="true"><i /><i /><i /></div>
+      </aside>
 
-        <div style={{ marginBottom: '24px' }}>
-          <label style={{ display: 'block', marginBottom: '6px', color: '#333' }}>Password</label>
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            placeholder="••••••••"
-            style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px', boxSizing: 'border-box' }}
-          />
-        </div>
+      <main className="rms-login-main">
+        <form className="rms-login-form" onSubmit={submit} noValidate>
+          <h1 className="ui-title">Sign in</h1>
+          <p className="ui-sub">Use your own account, so every bill carries the right name.</p>
 
-        <button
-          onClick={handleLogin}
-          disabled={loading}
-          style={{
-            width: '100%',
-            padding: '12px',
-                        background: 'var(--rs-primary)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            fontSize: '16px',
-            cursor: loading ? 'not-allowed' : 'pointer'
-          }}>
-          {loading ? 'Signing in...' : 'Sign In'}
-        </button>
-      </div>
+          {expired && !error && (
+            <div role="status" data-testid="login-expired" className="ui-note is-warning">
+              Your login has ended. Please sign in again.
+            </div>
+          )}
+          {error && <div role="alert" className="ui-note is-danger">{error}</div>}
+
+          <label htmlFor="login-store">Store ID</label>
+          <input id="login-store" value={tenantSlug} onChange={e => setTenantSlug(e.target.value)} placeholder="your-store-id" autoComplete="organization" />
+
+          <label htmlFor="login-email">Email</label>
+          <input id="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="username" />
+
+          <label htmlFor="login-password">Password</label>
+          <input id="login-password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+
+          <button type="submit" className="ui-button is-primary" disabled={loading}>
+            {loading ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      </main>
     </div>
   );
 };

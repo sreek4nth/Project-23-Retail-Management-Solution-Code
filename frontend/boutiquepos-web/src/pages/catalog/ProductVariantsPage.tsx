@@ -249,24 +249,8 @@ export default function ProductVariantsPage() {
       )}
 
       {modal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.4)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 50,
-          padding: '16px'
-        }}>
-          <div style={{
-            background: 'var(--rs-white)',
-            borderRadius: 'var(--rs-radius)',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-            width: '100%',
-            maxWidth: '440px',
-            padding: '24px'
-          }}>
+        <div className="rms-window-back" style={{ alignItems: 'center', zIndex: 50, padding: '16px' }}>
+          <div className="rms-window is-legacy" style={{ width: '100%', maxWidth: '440px' }}>
             <h2 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--rs-neutral-900)', margin: '0 0 16px 0' }}>
               {modal.mode === 'edit' ? 'Edit Variant' : 'New Variant'}
             </h2>

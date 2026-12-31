@@ -1,3 +1,4 @@
+import Icon from '../ui/Icon';
 // src/components/suppliers/SupplierSearchWidget.tsx
 // Phase 8 — Reusable supplier search, used in Stock Entry supplier picker.
 // Phase 10 UI/UX: colors switched to design tokens. Logic unchanged.
@@ -64,8 +65,8 @@ export function SupplierSearchWidget({ onSelect, placeholder = 'Search supplier 
             color: 'var(--rs-neutral-900)',
           }}
         />
-        <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--rs-neutral-600)', fontSize: '16px', pointerEvents: 'none' }}>
-          🔍
+        <span aria-hidden="true" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--rs-neutral-600)', display: 'flex', pointerEvents: 'none' }}>
+          <Icon name="search" size={16} />
         </span>
         {loading && (
           <span style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--rs-neutral-600)', fontSize: '12px' }}>

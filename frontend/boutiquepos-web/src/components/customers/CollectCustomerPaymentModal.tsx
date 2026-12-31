@@ -114,32 +114,14 @@ export default function CollectCustomerPaymentModal({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.4)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
+      className="rms-window-back" style={{ alignItems: 'center', zIndex: 1000 }}
     >
       <form
         onSubmit={handleSubmit}
         role="dialog"
         aria-labelledby="collect-payment-title"
         data-testid="collect-customer-payment-dialog"
-        style={{
-          background: 'var(--rs-white)',
-          borderRadius: 'var(--rs-radius)',
-          padding: '24px',
-          width: '100%',
-          maxWidth: '440px',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
+        className="rms-window is-legacy" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexDirection: 'column', gap: '16px' }}
       >
         <h3
           id="collect-payment-title"

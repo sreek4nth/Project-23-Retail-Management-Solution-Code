@@ -1065,8 +1065,8 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   const sharedDialogs = (
     <>
       {draftPickerOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '20px', width: '560px', maxHeight: '70vh', overflowY: 'auto' }}>
+        <div className="rms-window-back" style={{ alignItems: 'center', zIndex: 1000 }}>
+          <div className="rms-window is-legacy" style={{ width: '560px', maxHeight: '70vh' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <h3 style={{ margin: 0, color: 'var(--rs-neutral-900)' }}>Resume a Draft</h3>
               <button onClick={() => setDraftPickerOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--rs-neutral-600)' }}>X</button>

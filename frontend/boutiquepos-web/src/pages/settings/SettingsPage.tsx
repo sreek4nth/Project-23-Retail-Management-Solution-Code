@@ -68,8 +68,8 @@ export default function SettingsPage() {
   }, [scope.id, scope.shopId, refresh]);
 
   return (
-    <div className="rms-page">
-      <h2>Settings</h2>
+    <div className="ui-page rms-page">
+      <h1 className="ui-title">Settings</h1>
             {/* Update this line when more screens use these values. */}
       <p className="rms-muted">Values are saved. Used so far: "Brand is required for products" (Products page) and the rate names (Rates on the Variants page).</p>
 

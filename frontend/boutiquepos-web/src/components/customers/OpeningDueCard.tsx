@@ -51,9 +51,9 @@ function ReverseDialog({ customerId, entry, onDone, onCancel }: {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+    <div className="rms-window-back" style={{ alignItems: 'center', zIndex: 1000 }}>
       <form onSubmit={submit} role="dialog" data-testid="opening-due-reverse-dialog"
-        style={{ background: 'var(--rs-white)', borderRadius: 'var(--rs-radius)', padding: '24px', width: '100%', maxWidth: '440px', display: 'flex', flexDirection: 'column', gap: '14px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        className="rms-window is-legacy" style={{ width: '100%', maxWidth: '440px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Reverse opening due {inr(entry.amount)}</h3>
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
           Manager approval required. A compensating entry is written; the original record is kept.

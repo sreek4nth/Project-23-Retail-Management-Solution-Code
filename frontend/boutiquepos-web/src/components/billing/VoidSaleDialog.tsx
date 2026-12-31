@@ -43,8 +43,8 @@ export default function VoidSaleDialog({ saleId, invoiceNumber, grandTotal, onVo
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="void-title"
-      style={{ position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <div style={{ background: 'white', borderRadius: '12px', padding: '24px', width: '420px', maxWidth: '92vw' }}>
+      className="rms-window-back" style={{ alignItems: 'center', zIndex: 50 }}>
+      <div className="rms-window is-legacy" style={{ width: '420px', maxWidth: '92vw' }}>
         <h3 id="void-title" style={{ margin: 0, fontSize: '17px' }}>Void sale {invoiceNumber || '(invoice details unavailable)'}</h3>
         <p style={{ fontSize: '13px', color: '#4b5563' }}>
           This reverses the whole sale{grandTotal !== undefined && <> of INR {grandTotal.toFixed(2)}</>}: stock goes back on the shelf and the payment is handed back.
