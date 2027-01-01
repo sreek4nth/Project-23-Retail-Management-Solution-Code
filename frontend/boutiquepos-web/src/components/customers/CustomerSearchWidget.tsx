@@ -5,11 +5,17 @@ import type { Customer } from '../../types/customer';
 interface CustomerSearchWidgetProps {
   onSelect: (customer: Customer) => void;
   placeholder?: string;
+  /** ENH-03 / REQ-01: when set and nothing matches, the widget offers the typed text as a new customer. Other pages leave it out. */
+  onCreateNew?: (searchTerm: string) => void;
+  /** ENH-03: tells the parent what is typed (the counter's "New customer" button in the window head uses it). */
+  onSearchTermChange?: (searchTerm: string) => void;
 }
 
 export function CustomerSearchWidget({
   onSelect,
   placeholder = 'Search by name or mobile number...',
+  onCreateNew,
+  onSearchTermChange,
 }: CustomerSearchWidgetProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<Customer[]>([]);
@@ -62,7 +68,7 @@ export function CustomerSearchWidget({
       <input
         type="text"
         value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
+        onChange={(e) => { setSearchTerm(e.target.value); onSearchTermChange?.(e.target.value); }}
         placeholder={placeholder}
         style={{
           width: '100%',
@@ -142,6 +148,14 @@ export function CustomerSearchWidget({
           marginTop: '4px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
         }}>
           No customers found for "{searchTerm}"
+          {onCreateNew && (
+            <div style={{ marginTop: '8px' }}>
+              <button type="button" className="ui-button is-primary" data-testid="customer-add-typed"
+                onMouseDown={(e) => e.preventDefault()} onClick={() => onCreateNew(searchTerm.trim())}>
+                Add "{searchTerm.trim()}" as a new customer
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
