@@ -640,3 +640,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 .rms-counter-credit { padding: 0 14px 10px; font-size: 12.5px; }
 .rms-counter-credit > div { flex-wrap: wrap; }
 .rms-customer-window { height: min(480px, 80vh); }
+/* ENH-03: New customer from the counter's customer window */
+.rms-customer-head { gap: 12px; }

@@ -6,6 +6,8 @@ import GstSummaryPanel from '../../components/billing/GstSummaryPanel';
 import PaymentCapturePanel from '../../components/billing/PaymentCapturePanel';
 import InvoiceView from '../../components/billing/InvoiceView';
 import { CustomerSearchWidget } from '../../components/customers/CustomerSearchWidget';
+import { CustomerForm } from '../../components/customers/CustomerForm';
+import { customerService } from '../../services/customer/customerService';
 import { calculateSale } from '../../services/billing/saleCalculator';
 import { getReconciliationError, getCreditSaleError } from '../../services/billing/paymentValidator';
 import { checkCreditSale } from '../../services/billing/creditSaleCheck';
@@ -35,7 +37,7 @@ import type {
   PaymentSplitEntry,
   InvoicePreview,
 } from '../../types/billing';
-import type { Customer } from '../../types/customer';
+import type { Customer, CustomerFormData } from '../../types/customer';
 
 import ScannerInput from '../../components/billing/ScannerInput';
 import { useNavigate } from 'react-router-dom';
@@ -121,6 +123,11 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // so an unknown scan can still put its code in the search without moving the focus out of the scan box.
   const [findOpen, setFindOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false); // P5d: Find a customer window at the counter
+  // ENH-03 / REQ-01: add a new customer from the Find a customer window; null = searching.
+  const [newCustomer, setNewCustomer] = useState<Partial<CustomerFormData> | null>(null);
+  const [newCustomerSaving, setNewCustomerSaving] = useState(false);
+  const [newCustomerError, setNewCustomerError] = useState('');
+  const [customerTerm, setCustomerTerm] = useState(''); // what is typed in the Find a customer window
   // W5.1-1: full-screen counter (route /counter). Same bill, same checks; only the layout and the keys differ.
   const navigate = useNavigate();
   const customerBoxRef = useRef<HTMLDivElement>(null);
@@ -502,6 +509,29 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   // W5.1-1: at the counter only Esc stays with the page keys; the other keys are the counter's own (below).
   useKeyboardShortcuts(counterMode ? { Escape: shortcuts.Escape } : shortcuts);
 
+  // ENH-03: the typed search text becomes the mobile number when it looks like one, otherwise the name.
+  const newCustomerPrefill = (term: string): Partial<CustomerFormData> =>
+    /^[+\d][\d\s-]*$/.test(term) ? { mobileNumber: term.replace(/[\s-]/g, '') } : { name: term };
+  const closeCustomerWindow = () => { setCustomerOpen(false); setNewCustomer(null); setNewCustomerError(''); setCustomerTerm(''); backToScan(); };
+  const backToCustomerSearch = () => {
+    setNewCustomer(null); setNewCustomerError(''); setCustomerTerm('');
+    window.setTimeout(() => document.querySelector<HTMLInputElement>('.rms-customer-window input')?.focus(), 0);
+  };
+  const createCustomerAtCounter = async (data: CustomerFormData) => {
+    setNewCustomerSaving(true); setNewCustomerError('');
+    try {
+      // Same server endpoint and checks as the Customers page (duplicate mobile refused there).
+      const created = await customerService.create(data);
+      const full = await customerService.getById(created.data.id).then((r) => r.data).catch(() => created.data);
+      setSelectedCustomer(full);
+      closeCustomerWindow();
+    } catch (err: unknown) {
+      const apiErr = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      setNewCustomerError(apiErr ?? 'The customer could not be saved. Please try again.');
+    } finally {
+      setNewCustomerSaving(false);
+    }
+  };
   const counterDialogOpen = findOpen || customerOpen || tenderOpen || previousOpen || keysOpen || confirmClearOpen || draftPickerOpen
     || !!pendingApproval || !!overLimit || !!invoice;
   const backToScan = () => window.setTimeout(() => scannerRef.current?.focus(), 0);
@@ -960,14 +990,38 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
         </div>
         {customerOpen && (
           <div className="rms-window-back" data-testid="counter-customer-window"
-            onMouseDown={(e) => { if (e.target === e.currentTarget) { setCustomerOpen(false); backToScan(); } }}
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setCustomerOpen(false); backToScan(); } }}>
-            <div className="rms-window rms-find-window rms-customer-window" role="dialog" aria-modal="true" aria-label="Find a customer">
-              <div className="rms-window-head"><h2>Find a customer</h2></div>
-              <div className="rms-counter-find">
-                <CustomerSearchWidget onSelect={(c) => { setSelectedCustomer(c); setCustomerOpen(false); backToScan(); }} placeholder="Name or mobile number" />
+            onMouseDown={(e) => { if (e.target === e.currentTarget && !newCustomerSaving) closeCustomerWindow(); }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              e.stopPropagation();
+              if (newCustomer) { if (!newCustomerSaving) backToCustomerSearch(); } else closeCustomerWindow();
+            }}>
+            <div className="rms-window rms-find-window rms-customer-window" role="dialog" aria-modal="true" aria-label={newCustomer ? 'New customer' : 'Find a customer'}>
+              <div className="rms-window-head rms-customer-head">
+                <h2>{newCustomer ? 'New customer' : 'Find a customer'}</h2>
+                {!newCustomer && (
+                  <button type="button" className="ui-button is-primary" data-testid="customer-new"
+                    onClick={() => { setNewCustomerError(''); setNewCustomer(newCustomerPrefill(customerTerm.trim())); }}>
+                    + New customer
+                  </button>
+                )}
               </div>
-              <p className="rms-muted rms-find-help">Type a name or mobile number and choose. Esc: back (walk-in).</p>
+              {newCustomer ? (
+                <div className="rms-counter-find" data-testid="counter-new-customer">
+                  <CustomerForm prefill={newCustomer} submitting={newCustomerSaving} error={newCustomerError}
+                    onCancel={backToCustomerSearch} onSubmit={createCustomerAtCounter} />
+                </div>
+              ) : (
+                <div className="rms-counter-find">
+                  <CustomerSearchWidget onSelect={(c) => { setSelectedCustomer(c); closeCustomerWindow(); }}
+                    onCreateNew={(term) => { setNewCustomerError(''); setNewCustomer(newCustomerPrefill(term)); }}
+                    onSearchTermChange={setCustomerTerm}
+                    placeholder="Name or mobile number" />
+                </div>
+              )}
+              <p className="rms-muted rms-find-help">{newCustomer
+                ? 'Name and mobile number are needed. Create Customer saves it and puts it on this bill. Esc: back to search.'
+                : 'Type a name or mobile number and choose, or add a new customer. Esc: back (walk-in).'}</p>
             </div>
           </div>
         )}

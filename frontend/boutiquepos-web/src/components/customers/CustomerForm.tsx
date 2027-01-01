@@ -7,11 +7,13 @@ interface CustomerFormProps {
   onCancel: () => void;
   submitting: boolean;
   error: string;
+  /** ENH-03: values typed elsewhere (the counter's customer search) for a new customer. */
+  prefill?: Partial<CustomerFormData>;
 }
 
-export function CustomerForm({ initial, onSubmit, onCancel, submitting, error }: CustomerFormProps) {
-  const [name, setName] = useState(initial?.name ?? '');
-  const [mobileNumber, setMobileNumber] = useState(initial?.mobileNumber ?? '');
+export function CustomerForm({ initial, onSubmit, onCancel, submitting, error, prefill }: CustomerFormProps) {
+  const [name, setName] = useState(initial?.name ?? prefill?.name ?? '');
+  const [mobileNumber, setMobileNumber] = useState(initial?.mobileNumber ?? prefill?.mobileNumber ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
 
@@ -51,12 +53,14 @@ export function CustomerForm({ initial, onSubmit, onCancel, submitting, error }:
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
         <div>
-          <label style={labelStyle}>
+          <label htmlFor="customer-form-name" style={labelStyle}>
             Customer Name <span style={{ color: 'var(--rs-danger)' }}>*</span>
           </label>
           <input
             type="text"
             value={name}
+            id="customer-form-name"
+            autoFocus={!!prefill && !prefill.name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Priya Sharma"
             required
@@ -65,12 +69,14 @@ export function CustomerForm({ initial, onSubmit, onCancel, submitting, error }:
         </div>
 
         <div>
-          <label style={labelStyle}>
+          <label htmlFor="customer-form-mobile" style={labelStyle}>
             Mobile Number <span style={{ color: 'var(--rs-danger)' }}>*</span>
           </label>
           <input
             type="tel"
             value={mobileNumber}
+            id="customer-form-mobile"
+            autoFocus={!!prefill?.name}
             onChange={(e) => setMobileNumber(e.target.value)}
             placeholder="e.g. 9876543210"
             required
