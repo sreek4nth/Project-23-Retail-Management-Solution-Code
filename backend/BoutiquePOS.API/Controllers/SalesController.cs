@@ -3,6 +3,7 @@ using BoutiquePOS.Application.Common.Operations;
 using BoutiquePOS.API.Authorization;
 using BoutiquePOS.Application.Features.Billing.CompleteSale;
 using BoutiquePOS.Application.Features.Billing.GetSaleById;
+using BoutiquePOS.Application.Features.Billing.NextInvoiceNumber;
 using BoutiquePOS.Application.Features.Billing.VoidSale;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -52,6 +53,18 @@ public class SalesController : ControllerBase
         if (result.Data is { IsReplay: true })
             Response.Headers["Idempotent-Replayed"] = "true";
 
+        return Ok(result.Data);
+    }
+
+    /// <summary>
+    /// ENH-16: the number the next saved bill would get now (read only, nothing reserved). The counter shows it
+    /// as "next"; the bill gets its real number when it is saved.
+    /// </summary>
+    [HttpGet("next-invoice-number")]
+    [Authorize(Policy = PolicyNames.RequireCashier)]
+    public async Task<IActionResult> GetNextInvoiceNumber(CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetNextInvoiceNumber_Query(), cancellationToken);
         return Ok(result.Data);
     }
 

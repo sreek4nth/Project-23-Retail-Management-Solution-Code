@@ -47,6 +47,8 @@ import CounterTenderDialog from '../../components/counter/CounterTenderDialog';
 import PreviousBillsDialog from '../../components/counter/PreviousBillsDialog';
 import CounterKeysDialog from '../../components/counter/CounterKeysDialog';
 import CounterDialog from '../../components/counter/CounterDialog';
+import CounterBillHeader, { type LastSavedBill } from '../../components/counter/CounterBillHeader';
+import { invoiceNumberService } from '../../services/billing/invoiceNumberService';
 import { loadCounterKeys, useCounterKeys, type CounterAction, type CounterKeyMap } from '../../services/billing/counterKeys';
 import { tenderSummary } from '../../services/billing/tenderSummary';
 import { timed } from '../../services/operations/perfLog';
@@ -128,6 +130,14 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
   const [newCustomerSaving, setNewCustomerSaving] = useState(false);
   const [newCustomerError, setNewCustomerError] = useState('');
   const [customerTerm, setCustomerTerm] = useState(''); // what is typed in the Find a customer window
+  // ENH-16 / REQ-08: the number the next bill would get (read only) and the last bill saved at this counter.
+  const [nextInvoiceNumber, setNextInvoiceNumber] = useState<string | null>(null);
+  const [lastSavedBill, setLastSavedBill] = useState<LastSavedBill | null>(null);
+  const refreshNextInvoiceNumber = () => {
+    if (!counterMode) return;
+    invoiceNumberService.next().then(setNextInvoiceNumber).catch(() => setNextInvoiceNumber(null));
+  };
+  useEffect(() => { refreshNextInvoiceNumber(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // W5.1-1: full-screen counter (route /counter). Same bill, same checks; only the layout and the keys differ.
   const navigate = useNavigate();
   const customerBoxRef = useRef<HTMLDivElement>(null);
@@ -448,6 +458,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
 
   const resetForNextSale = () => {
     salesService.startNextBill(); // W5.1-0b (F-68): the next bill gets its own operation key
+    refreshNextInvoiceNumber();   // ENH-16: the number the new bill would get now
     invoiceRef.current = false;
     setCartItems([]);
     setPainter({ id: '', name: '' });
@@ -813,6 +824,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
       });
       setSellOnCredit(false);
       // W5.1-1 (POS-13): keep it in this counter's list of previous bills (this browser session only).
+      if (data.invoiceNumber) setLastSavedBill({ invoiceNumber: data.invoiceNumber, at: new Date(), grandTotal: data.grandTotal }); // ENH-16
       if (data.saleId && data.invoiceNumber) {
         recordCounterBill({ saleId: data.saleId, invoiceNumber: data.invoiceNumber, grandTotal: data.grandTotal, at: new Date().toISOString() });
         setCounterBills(listCounterBills());
@@ -943,6 +955,7 @@ export default function POSBillingPage({ counterMode = false }: { counterMode?: 
           <div className="rms-counter-side">
             <section className="rms-counter-totals" aria-label="Bill summary" data-counter-keys data-testid="counter-payable-bar">
               <h2>Bill summary</h2>
+              <CounterBillHeader nextNumber={nextInvoiceNumber} lastSaved={lastSavedBill} />
               <dl>
                 <dt>Items</dt><dd>{cartItems.length} {cartItems.length === 1 ? 'line' : 'lines'} · qty {quantity}</dd>
                 <dt>Before discount</dt><dd>₹{calc.subTotal.toFixed(2)}</dd>

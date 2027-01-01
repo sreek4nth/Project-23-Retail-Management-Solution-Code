@@ -55,4 +55,30 @@ public class InvoiceNumberGenerator : IInvoiceNumberGenerator
 
         return $"{series.Prefix}/{fyShort}/{series.CurrentNumber:D4}";
     }
+
+    /// <summary>
+    /// ENH-16: the number the next saved bill would get now, read only. Nothing is reserved or written, so the
+    /// series keeps no gaps; another counter may save first, and that bill then gets the following number.
+    /// Same series as GenerateNextInvoiceNumberAsync: tenant, store Guid.Empty, Indian financial year, "INV".
+    /// </summary>
+    public static async Task<string> PeekNextInvoiceNumberAsync(IAppDbContext context, Guid tenantId, DateTime utcNow, CancellationToken cancellationToken = default)
+    {
+        var istZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+        var istNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, istZone);
+        var fyStartYear = istNow.Month >= 4 ? istNow.Year : istNow.Year - 1;
+        var fyShort = $"{fyStartYear.ToString()[2..]}-{(fyStartYear + 1).ToString()[2..]}";
+        var storeId = Guid.Empty;
+        const string seriesCode = "INV";
+        const string prefix = "INV";
+
+        var current = await context.InvoiceSeries
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.StoreId == storeId && s.FinancialYear == fyShort && s.SeriesCode == seriesCode)
+            .Select(s => new { s.Prefix, s.CurrentNumber })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return current == null
+            ? $"{prefix}/{fyShort}/{1:D4}"
+            : $"{current.Prefix}/{fyShort}/{current.CurrentNumber + 1:D4}";
+    }
 }

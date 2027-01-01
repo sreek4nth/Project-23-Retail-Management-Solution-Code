@@ -642,3 +642,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 .rms-customer-window { height: min(480px, 80vh); }
 /* ENH-03: New customer from the counter's customer window */
 .rms-customer-head { gap: 12px; }
+/* ENH-16: bill number, date and time, last bill in the counter's Bill summary */
+.rms-bill-head { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 8px 14px; font-size: 13px; background: #f3f8f8; border-bottom: 1px solid var(--rs-neutral-300); }
+.rms-bill-head strong { font-weight: 650; }
+.rms-bill-tag { margin-left: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; border-radius: 9px; vertical-align: 1px; }
+.rms-bill-tag.is-next { color: #7a4f00; background: #fff1cc; }
+.rms-bill-tag.is-saved { color: #1c6b3c; background: #d9f0e3; }
