@@ -15,9 +15,13 @@ export interface StockAtPlaceRow {
   productVariantId: string;
   productName: string;
   sku: string;
+  categoryName?: string; // ENH-31b
+  brandName?: string | null;
   quantityHere: number;
   companyQuantity: number;
 }
+
+export interface StockFilterOption { id: string; name: string }
 
 export interface StockAtPlace {
   place: StockPlace;
@@ -25,6 +29,10 @@ export interface StockAtPlace {
   totalCount: number;
   page: number;
   pageSize: number;
+  // ENH-31b: every category and brand of active items, for the filter lists.
+  categories?: StockFilterOption[];
+  brands?: StockFilterOption[];
+  hasItemsWithoutBrand?: boolean;
 }
 
 export interface StockTransferLine {

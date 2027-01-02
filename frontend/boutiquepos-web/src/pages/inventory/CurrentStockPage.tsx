@@ -9,12 +9,24 @@ import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../../services/inventory/inventoryService';
 import type { CurrentStockItem } from '../../types/inventory';
 
+const NO_BRAND = '__none__';
+
+// Unique [id, name] pairs, sorted by name (empty ids dropped).
+function uniqueOptions(pairs: string[][]): string[][] {
+  const seen = new Map<string, string>();
+  pairs.forEach(([id, name]) => { if (id && !seen.has(id)) seen.set(id, name || '(no name)'); });
+  return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+}
+
 export default function CurrentStockPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState<CurrentStockItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  // ENH-31: filter by category and brand; the units and the stock value total follow the filter.
+  const [categoryId, setCategoryId] = useState('');
+  const [brandId, setBrandId] = useState(''); // '' = all, NO_BRAND = products without a brand
 
   useEffect(() => {
     inventoryService
@@ -24,11 +36,18 @@ export default function CurrentStockPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const categories = uniqueOptions(items.map((i) => [i.categoryId ?? '', i.categoryName ?? '']));
+  const brands = uniqueOptions(items.filter((i) => i.brandId).map((i) => [i.brandId as string, i.brandName ?? '']));
+  const hasNoBrand = items.some((i) => !i.brandId);
+
   const filtered = items.filter(
     (i) =>
-      i.productName.toLowerCase().includes(search.toLowerCase()) ||
-      i.sku.toLowerCase().includes(search.toLowerCase()),
+      (i.productName.toLowerCase().includes(search.toLowerCase()) ||
+        i.sku.toLowerCase().includes(search.toLowerCase())) &&
+      (!categoryId || i.categoryId === categoryId) &&
+      (!brandId || (brandId === NO_BRAND ? !i.brandId : i.brandId === brandId)),
   );
+  const filterOn = !!(search || categoryId || brandId);
 
   // W2 slice 3: the server leaves cost out for users who may not see it.
   const costHidden = filtered.some((i) => i.inventoryValue == null);
@@ -65,24 +84,31 @@ export default function CurrentStockPage() {
         </div>
       )}
 
-      <div style={{ marginBottom: '16px' }}>
+      <div className="rms-stock-filters">
         <input
           type="text"
+          className="ui-input"
+          aria-label="Search by product name or SKU"
           placeholder="Search by product name or SKU..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{
-            width: '100%',
-            maxWidth: '360px',
-            border: '1px solid var(--rs-neutral-300)',
-            borderRadius: 'var(--rs-radius)',
-            padding: '8px 12px',
-            fontSize: '13px',
-            color: 'var(--rs-neutral-900)',
-            background: 'var(--rs-white)',
-            boxSizing: 'border-box',
-          }}
         />
+        <select className="ui-input" aria-label="Category" data-testid="stock-filter-category"
+          value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">All categories</option>
+          {categories.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+        <select className="ui-input" aria-label="Brand" data-testid="stock-filter-brand"
+          value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+          <option value="">All brands</option>
+          {brands.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {hasNoBrand && <option value={NO_BRAND}>No brand</option>}
+        </select>
+        {filterOn && (
+          <button type="button" className="ui-button" onClick={() => { setSearch(''); setCategoryId(''); setBrandId(''); }}>
+            Clear filters
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -149,9 +175,9 @@ export default function CurrentStockPage() {
             fontSize: '12px',
             color: 'var(--rs-neutral-600)'
           }}>
-            <span>{filtered.length} variants · {totalUnits.toLocaleString()} units</span>
-            <span style={{ fontWeight: '500', color: 'var(--rs-neutral-900)' }}>
-              Total: {costHidden ? COST_HIDDEN : costText(totalValue)}
+            <span data-testid="stock-filter-count">{filtered.length} variants · {totalUnits.toLocaleString()} units{filterOn ? ' (filtered)' : ''}</span>
+            <span data-testid="stock-filter-total" style={{ fontWeight: '500', color: 'var(--rs-neutral-900)' }}>
+              {filterOn ? 'Total (filtered)' : 'Total'}: {costHidden ? COST_HIDDEN : costText(totalValue)}
             </span>
           </div>
         </div>

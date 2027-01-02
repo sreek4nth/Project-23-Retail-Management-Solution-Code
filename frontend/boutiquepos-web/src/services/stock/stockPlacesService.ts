@@ -13,7 +13,7 @@ export function parsePlace(value: string): { kind: StockLocationKind; locationId
 
 export const stockPlacesService = {
   places: () => apiClient.get<StockPlace[]>('/stock-places'),
-  stockAt: (kind: StockLocationKind, id: string, params: { search?: string; page?: number; pageSize?: number }) =>
+  stockAt: (kind: StockLocationKind, id: string, params: { search?: string; categoryId?: string; brandId?: string; noBrand?: boolean; page?: number; pageSize?: number }) =>
     apiClient.get<StockAtPlace>(`/stock-places/${kind}/${id}/stock`, { params }),
   transfers: (params: { page?: number; pageSize?: number }) =>
     apiClient.get<{ items: StockTransfer[]; totalCount: number; page: number; pageSize: number }>('/stock-transfers', { params }),

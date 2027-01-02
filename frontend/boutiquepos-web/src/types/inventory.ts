@@ -62,6 +62,11 @@ export interface CurrentStockItem {
   productVariantId: string;
   productName: string;
   sku: string;
+  // ENH-31: category and brand (brand null when the product has none).
+  categoryId?: string;
+  categoryName?: string;
+  brandId?: string | null;
+  brandName?: string | null;
   size?: string;
   color?: string;
   material?: string;

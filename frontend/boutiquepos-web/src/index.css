@@ -642,6 +642,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rs-primary); }
 .rms-customer-window { height: min(480px, 80vh); }
 /* ENH-03: New customer from the counter's customer window */
 .rms-customer-head { gap: 12px; }
+/* ENH-31: Current Stock filters */
+.rms-stock-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.rms-stock-filters .ui-input { width: auto; }
+.rms-stock-filters input.ui-input { flex: 1 1 280px; max-width: 360px; }
+.rms-stock-filters select.ui-input { flex: 0 1 200px; }
 /* ENH-16: bill number, date and time, last bill in the counter's Bill summary */
 .rms-bill-head { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 8px 14px; font-size: 13px; background: #f3f8f8; border-bottom: 1px solid var(--rs-neutral-300); }
 .rms-bill-head strong { font-weight: 650; }
