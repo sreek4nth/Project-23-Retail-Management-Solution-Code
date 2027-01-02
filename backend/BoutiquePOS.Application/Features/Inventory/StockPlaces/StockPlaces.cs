@@ -97,6 +97,10 @@ public class GetStockAtPlace_Query : IRequest<Result<StockAtPlace_Response>>
     public StockLocationKind Kind { get; set; }
     public Guid LocationId { get; set; }
     public string? Search { get; set; }
+    // ENH-31b: filter by category and brand on the server (the list is paged). NoBrand = products without a brand.
+    public Guid? CategoryId { get; set; }
+    public Guid? BrandId { get; set; }
+    public bool NoBrand { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
 }
@@ -106,8 +110,16 @@ public class StockAtPlaceRow
     public Guid ProductVariantId { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public string? BrandName { get; set; }
     public decimal QuantityHere { get; set; }
     public decimal CompanyQuantity { get; set; }
+}
+
+public class StockFilterOption
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
 }
 
 public class StockAtPlace_Response
@@ -117,6 +129,10 @@ public class StockAtPlace_Response
     public int TotalCount { get; set; }
     public int Page { get; set; }
     public int PageSize { get; set; }
+    // ENH-31b: the categories and brands of active items, for the filter lists (not only the ones on this page).
+    public List<StockFilterOption> Categories { get; set; } = new();
+    public List<StockFilterOption> Brands { get; set; } = new();
+    public bool HasItemsWithoutBrand { get; set; }
 }
 
 public class GetStockAtPlace_Handler : IRequestHandler<GetStockAtPlace_Query, Result<StockAtPlace_Response>>
@@ -147,6 +163,22 @@ public class GetStockAtPlace_Handler : IRequestHandler<GetStockAtPlace_Query, Re
             variants = variants.Where(v => v.Sku.ToLower().Contains(s) || v.Product.Name.ToLower().Contains(s));
         }
 
+        // ENH-31b: the filter lists come from all active items, before the category and brand filter.
+        var active = _db.ProductVariants.AsNoTracking().Where(v => v.TenantId == tenantId && v.IsActive);
+        var categories = (await active.Select(v => new { Id = v.Product.CategoryId, v.Product.Category.Name }).Distinct().ToListAsync(ct))
+            .OrderBy(o => o.Name).Select(o => new StockFilterOption { Id = o.Id, Name = o.Name }).ToList();
+        var brands = (await active.Where(v => v.Product.BrandId != null)
+                .Select(v => new { Id = v.Product.BrandId!.Value, v.Product.Brand!.Name }).Distinct().ToListAsync(ct))
+            .OrderBy(o => o.Name).Select(o => new StockFilterOption { Id = o.Id, Name = o.Name }).ToList();
+        var hasNoBrand = await active.AnyAsync(v => v.Product.BrandId == null, ct);
+
+        if (request.CategoryId.HasValue)
+            variants = variants.Where(v => v.Product.CategoryId == request.CategoryId.Value);
+        if (request.NoBrand)
+            variants = variants.Where(v => v.Product.BrandId == null);
+        else if (request.BrandId.HasValue)
+            variants = variants.Where(v => v.Product.BrandId == request.BrandId.Value);
+
         var total = await variants.CountAsync(ct);
         var rows = await variants.OrderBy(v => v.Product.Name).ThenBy(v => v.Sku)
             .Skip((page - 1) * pageSize).Take(pageSize)
@@ -155,6 +187,8 @@ public class GetStockAtPlace_Handler : IRequestHandler<GetStockAtPlace_Query, Re
                 ProductVariantId = v.Id,
                 ProductName = v.Product.Name,
                 Sku = v.Sku,
+                CategoryName = v.Product.Category.Name,
+                BrandName = v.Product.Brand != null ? v.Product.Brand.Name : null,
                 CompanyQuantity = _db.InventoryStocks.Where(i => i.TenantId == tenantId && i.ProductVariantId == v.Id)
                     .Select(i => (decimal?)i.QuantityOnHand).FirstOrDefault() ?? 0m,
             })
@@ -176,6 +210,7 @@ public class GetStockAtPlace_Handler : IRequestHandler<GetStockAtPlace_Query, Re
         return Result<StockAtPlace_Response>.Success(new StockAtPlace_Response
         {
             Place = place, Items = rows, TotalCount = total, Page = page, PageSize = pageSize,
+            Categories = categories, Brands = brands, HasItemsWithoutBrand = hasNoBrand,
         });
     }
 }

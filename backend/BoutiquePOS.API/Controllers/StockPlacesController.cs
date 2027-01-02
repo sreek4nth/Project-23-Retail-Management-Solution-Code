@@ -24,8 +24,13 @@ public class StockPlacesController : ControllerBase
 
     [HttpGet("api/stock-places/{kind}/{id:guid}/stock")]
     public async Task<IActionResult> StockAt(StockLocationKind kind, Guid id, [FromQuery] string? search,
+        [FromQuery] Guid? categoryId, [FromQuery] Guid? brandId, [FromQuery] bool noBrand = false,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
-        Answer(await _mediator.Send(new GetStockAtPlace_Query { Kind = kind, LocationId = id, Search = search, Page = page, PageSize = pageSize }, ct));
+        Answer(await _mediator.Send(new GetStockAtPlace_Query
+        {
+            Kind = kind, LocationId = id, Search = search, CategoryId = categoryId, BrandId = brandId, NoBrand = noBrand,
+            Page = page, PageSize = pageSize,
+        }, ct));
 
     [HttpGet("api/stock-transfers")]
     public async Task<IActionResult> Transfers([FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>

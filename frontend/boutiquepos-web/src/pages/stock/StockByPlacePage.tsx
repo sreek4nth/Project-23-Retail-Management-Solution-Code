@@ -6,6 +6,8 @@ import type { StockAtPlace, StockPlace } from '../../types/stockPlaces';
 
 const qty = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
+const NO_BRAND = '__none__';
+
 export default function StockByPlacePage() {
   const [places, setPlaces] = useState<StockPlace[]>([]);
   const [selected, setSelected] = useState('');
@@ -13,16 +15,25 @@ export default function StockByPlacePage() {
   const [linked] = useState(() => new URLSearchParams(window.location.search));
   const [search, setSearch] = useState(linked.get('q') ?? '');
   const [data, setData] = useState<StockAtPlace | null>(null);
+  // ENH-31b: category and brand filter, applied on the server (the list is paged). NO_BRAND = without a brand.
+  const [categoryId, setCategoryId] = useState('');
+  const [brandId, setBrandId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const load = async (value: string, page: number, term: string) => {
+  const load = async (value: string, page: number, term: string, cat = categoryId, brand = brandId) => {
     const place = parsePlace(value);
     if (!place) return;
     setLoading(true);
     setError(null);
     try {
-      const { data: result } = await stockPlacesService.stockAt(place.kind, place.locationId, { search: term || undefined, page, pageSize: 50 });
+      const { data: result } = await stockPlacesService.stockAt(place.kind, place.locationId, {
+        search: term || undefined,
+        categoryId: cat || undefined,
+        brandId: brand && brand !== NO_BRAND ? brand : undefined,
+        noBrand: brand === NO_BRAND ? true : undefined,
+        page, pageSize: 50,
+      });
       setData(result);
     } catch (err) {
       setError(getApiError(err, 'Could not load stock.').message);
@@ -66,7 +77,28 @@ export default function StockByPlacePage() {
           <label style={{ flex: 1, minWidth: '200px' }}>Item name or SKU<br />
             <input aria-label="Item name or SKU" style={{ width: '100%' }} value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
+          <label>Category<br />
+            <select aria-label="Category" data-testid="place-filter-category" value={categoryId}
+              onChange={(e) => { setCategoryId(e.target.value); void load(selected, 1, search.trim(), e.target.value, brandId); }}>
+              <option value="">All categories</option>
+              {(data?.categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label>Brand<br />
+            <select aria-label="Brand" data-testid="place-filter-brand" value={brandId}
+              onChange={(e) => { setBrandId(e.target.value); void load(selected, 1, search.trim(), categoryId, e.target.value); }}>
+              <option value="">All brands</option>
+              {(data?.brands ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {data?.hasItemsWithoutBrand && <option value={NO_BRAND}>No brand</option>}
+            </select>
+          </label>
           <button type="submit" className="rms-button">Show</button>
+          {(categoryId || brandId) && (
+            <button type="button" className="rms-button"
+              onClick={() => { setCategoryId(''); setBrandId(''); void load(selected, 1, search.trim(), '', ''); }}>
+              Clear filters
+            </button>
+          )}
         </form>
       )}
       {error && <div role="alert" style={{ color: 'var(--rs-danger)', marginBottom: '12px' }}>{error}</div>}
@@ -76,7 +108,7 @@ export default function StockByPlacePage() {
           <table className="ui-table">
             <thead>
               <tr style={{ textAlign: 'left' }}>
-                <th>Item</th><th>SKU</th>
+                <th>Item</th><th>SKU</th><th>Category</th><th>Brand</th>
                 <th style={{ textAlign: 'right', paddingRight: '24px' }}>Here</th>
                 <th className="num">Whole business</th>
               </tr>
@@ -86,6 +118,8 @@ export default function StockByPlacePage() {
                 <tr key={r.productVariantId} data-testid={`place-row-${r.sku}`}>
                   <td>{r.productName}</td>
                   <td>{r.sku}</td>
+                  <td>{r.categoryName ?? ''}</td>
+                  <td>{r.brandName ?? <span className="rms-muted">No brand</span>}</td>
                   <td className="num" style={{ paddingRight: '24px', color: r.quantityHere < 0 ? 'var(--rs-danger)' : undefined }}>
                     {qty(r.quantityHere)}
                   </td>
@@ -96,7 +130,7 @@ export default function StockByPlacePage() {
           </table>
           {data.items.length === 0 && (
             <p data-testid="place-empty" style={{ fontSize: '13px', color: 'var(--rs-neutral-600)' }}>
-              No items found{search.trim() ? ` for "${search.trim()}"` : ''} at this place. Check the name or SKU.
+              No items found{search.trim() ? ` for "${search.trim()}"` : ''}{categoryId || brandId ? ' with this category or brand' : ''} at this place. Check the name or SKU.
             </p>
           )}
           {data.items.some((r) => r.quantityHere < 0) && (
